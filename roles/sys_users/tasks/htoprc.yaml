@@ -1,0 +1,19 @@
+---
+- name: Create the htop configuration directory
+  ansible.builtin.file:
+    path: "{{ _sys_users_account.home }}/.config/htop"
+    state: directory
+    owner: "{{ _sys_users_account.item.username }}"
+    group: "{{ _sys_users_account.group }}"
+    mode: "0755"
+
+# htop rewrites this file when a setting is changed in its interface, so an
+# existing file is kept.
+- name: Copy the htop configuration
+  ansible.builtin.copy:
+    src: "{{ sys_users_htoprc_src }}"
+    dest: "{{ _sys_users_account.home }}/.config/htop/htoprc"
+    owner: "{{ _sys_users_account.item.username }}"
+    group: "{{ _sys_users_account.group }}"
+    mode: "0644"
+    force: false
