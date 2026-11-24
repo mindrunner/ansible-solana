@@ -1,0 +1,27 @@
+---
+argument_specs:
+  main:
+    short_description: Turns automatic security updates on or off
+    options:
+      sys_unattended_upgrades_state:
+        type: str
+        default: present
+        choices:
+          - present
+          - absent
+        description:
+          - With V(present) the role installs unattended-upgrades and lets it run daily with the origins the distribution configures.
+          - With V(absent) the role stops and masks the apt timers and the service, removes the configuration and purges the package.
+      sys_unattended_upgrades_package_blacklist:
+        type: list
+        elements: str
+        default: []
+        description: Packages that unattended-upgrades never upgrades, as Python regular expressions that match the package name from its start.
+      sys_unattended_upgrades_automatic_reboot:
+        type: bool
+        default: false
+        description: Whether unattended-upgrades may reboot the host after an upgrade that asks for a reboot.
+      sys_unattended_upgrades_config_file:
+        type: path
+        default: /etc/apt/apt.conf.d/52unattended-upgrades-local
+        description: File the role writes its settings to. The name has to sort after C(50unattended-upgrades) to override it.

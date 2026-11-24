@@ -1,0 +1,7 @@
+// Managed by Ansible, do not edit.
+Unattended-Upgrade::Automatic-Reboot "{{ sys_unattended_upgrades_automatic_reboot | string | lower }}";
+Unattended-Upgrade::Package-Blacklist {
+{% for package in sys_unattended_upgrades_package_blacklist %}
+  "{{ package }}";
+{% endfor %}
+};

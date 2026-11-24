@@ -1,0 +1,47 @@
+---
+# In check mode the unit of a first install is not there yet, and
+# systemd_service fails when it has to start a unit it cannot find.
+- name: Read the state of the unit
+  ansible.builtin.systemd_service:
+    name: unattended-upgrades.service
+  register: _sys_unattended_upgrades_unit
+
+- name: Install unattended-upgrades
+  ansible.builtin.apt:
+    name: unattended-upgrades
+    state: present
+
+- name: Remove the file that turns the daily apt run off
+  ansible.builtin.file:
+    path: /etc/apt/apt.conf.d/99disable-auto-upgrades
+    state: absent
+
+- name: Turn on the daily list update and upgrade run
+  ansible.builtin.copy:
+    dest: /etc/apt/apt.conf.d/20auto-upgrades
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Write the reboot setting and the package blacklist
+  ansible.builtin.template:
+    src: unattended-upgrades.conf.j2
+    dest: "{{ sys_unattended_upgrades_config_file }}"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Enable the apt timers and the unattended-upgrades service
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    enabled: true
+    masked: false
+    state: started
+  loop:
+    - apt-daily.timer
+    - apt-daily-upgrade.timer
+    - unattended-upgrades.service
+  when: not ansible_check_mode or _sys_unattended_upgrades_unit.status.LoadState != 'not-found'
