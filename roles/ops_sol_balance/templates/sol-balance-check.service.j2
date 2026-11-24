@@ -1,0 +1,37 @@
+# Managed by Ansible, do not edit.
+[Unit]
+Description=Solana balance checker
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User={{ ops_sol_balance_user }}
+Group={{ ops_sol_balance_group }}
+{% if ops_sol_balance_textfile_group | length > 0 %}
+SupplementaryGroups={{ ops_sol_balance_textfile_group }}
+{% endif %}
+EnvironmentFile={{ ops_sol_balance_config_dir }}/env
+ExecStart=/usr/local/bin/sol-balance-check.sh
+UMask=0027
+
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectHostname=true
+ProtectClock=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+SystemCallArchitectures=native
+ReadWritePaths={{ ops_sol_balance_textfile_dir }}

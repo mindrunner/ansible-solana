@@ -1,0 +1,11 @@
+# Managed by Ansible, do not edit.
+[Unit]
+Description=Solana balance checker timer
+
+[Timer]
+OnBootSec=60
+OnUnitActiveSec={{ ops_sol_balance_interval }}
+RandomizedDelaySec=30
+
+[Install]
+WantedBy=timers.target
