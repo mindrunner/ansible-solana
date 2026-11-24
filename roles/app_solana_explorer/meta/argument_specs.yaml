@@ -1,0 +1,41 @@
+---
+argument_specs:
+  main:
+    short_description: Runs a Solana explorer web interface in a container
+    options:
+      app_solana_explorer_image:
+        type: str
+        required: true
+        description:
+          - Image of the explorer, with a tag. The role has no default.
+          - The image has to listen on port 3000 and read the RPC URL from the environment variables C(RPC_URL) and C(NEXT_PUBLIC_RPC_URL).
+      app_solana_explorer_instance:
+        type: str
+        default: solana-explorer
+        description: Name of the Compose service.
+      app_solana_explorer_port:
+        type: int
+        default: 3000
+        description: Port on 127.0.0.1 where the explorer is served.
+      app_solana_explorer_rpc_url:
+        type: str
+        default: "{{ solana_rpc_url }}"
+        description:
+          - RPC URL the explorer uses. The default is the shared variable C(solana_rpc_url).
+          - The explorer hands the URL to every browser that opens it, so do not use an endpoint with a secret in its URL.
+      app_solana_explorer_env:
+        type: dict
+        default: {}
+        description: More environment variables for the container.
+      app_solana_explorer_dir:
+        type: path
+        default: "/opt/{{ app_solana_explorer_instance }}"
+        description: Directory of the Compose project.
+      app_solana_explorer_user:
+        type: str
+        default: root
+        description: Owner of the project directory and the Compose file.
+      app_solana_explorer_group:
+        type: str
+        default: root
+        description: Group of the project directory and the Compose file.

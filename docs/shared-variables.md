@@ -4,4 +4,5 @@ Some values are the same for every role on a host. They have collection-wide nam
 
 | Variable | Meaning |
 |---|---|
+| `solana_rpc_url` | RPC endpoint that tools use to read from the chain and to send transactions, such as `https://rpc.example.com`. |
 | `solana_unit` | Systemd unit of the validator, such as `agave.service`. |
