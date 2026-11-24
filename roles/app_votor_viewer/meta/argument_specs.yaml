@@ -1,0 +1,33 @@
+---
+argument_specs:
+  main:
+    short_description: Serves a static page that shows a votor vote history file
+    options:
+      app_votor_viewer_version:
+        type: str
+        default: 1.30.8-alpine
+        description: Tag of the nginx image.
+      app_votor_viewer_image:
+        type: str
+        default: "nginx:{{ app_votor_viewer_version }}"
+        description: Image with its tag. Any web server image that serves C(/usr/share/nginx/html) on port 80 works.
+      app_votor_viewer_instance:
+        type: str
+        default: votor-viewer
+        description: Name of the Compose service.
+      app_votor_viewer_port:
+        type: int
+        default: 8088
+        description: Port on 127.0.0.1 where the page is served.
+      app_votor_viewer_dir:
+        type: path
+        default: "/opt/{{ app_votor_viewer_instance }}"
+        description: Directory of the Compose project and the page.
+      app_votor_viewer_user:
+        type: str
+        default: root
+        description: Owner of the project directory and its files.
+      app_votor_viewer_group:
+        type: str
+        default: root
+        description: Group of the project directory and its files.

@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Votor vote history viewer</title>
+<style>
+  :root{
+    --bg:#0f1115; --panel:#171a21; --panel2:#1e222b; --line:#2a2f3a;
+    --text:#e7e9ee; --muted:#9aa3b2; --faint:#6b7382;
+    --teal:#1D9E75; --green:#639922; --coral:#E07a4f; --coraldim:#5a3326;
+    --amber:#EF9F27; --pink:#D4537E; --blue:#378ADD;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--text);
+    font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    line-height:1.5;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:980px;margin:0 auto;padding:32px 20px 64px}
+  h1{font-size:22px;font-weight:600;margin:0 0 4px}
+  .sub{color:var(--muted);font-size:14px;margin:0 0 24px}
+  .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  .drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;
+    border:1.5px dashed var(--line);border-radius:16px;background:var(--panel);
+    padding:48px 24px;text-align:center;transition:border-color .15s,background .15s;cursor:pointer}
+  .drop.over{border-color:var(--teal);background:var(--panel2)}
+  .drop svg{width:34px;height:34px;stroke:var(--faint);margin-bottom:2px;transition:stroke .15s}
+  .drop.over svg{stroke:var(--teal)}
+  .drop h2{font-size:16px;font-weight:500;margin:0}
+  .drop p{color:var(--muted);font-size:13px;margin:0}
+  .drop .pick{margin-top:12px;border:1px solid var(--line);border-radius:8px;
+    padding:9px 18px;font-size:14px;color:var(--text);background:var(--panel2)}
+  .drop .pick:hover{border-color:var(--teal);color:#fff}
+  input[type=file]{display:none}
+  .err{margin-top:16px;border:1px solid #5a2230;background:#2a151a;color:#f3b6c2;
+    border-radius:10px;padding:12px 14px;font-size:13px;display:none}
+  #out{display:none;margin-top:28px}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px;margin-bottom:24px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .card .k{font-size:12px;color:var(--muted);margin-bottom:4px}
+  .card .v{font-size:21px;font-weight:600}
+  .card .v small{font-size:13px;font-weight:400;color:var(--muted)}
+  .section{margin:26px 0}
+  .section h3{font-size:14px;font-weight:600;margin:0 0 10px;color:var(--text)}
+  .legend{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--muted);margin-bottom:10px;align-items:center}
+  .legend .sw{display:inline-flex;align-items:center;gap:6px}
+  .legend .box{width:12px;height:12px;border-radius:3px;display:inline-block;position:relative}
+  .legend .dot{position:absolute;inset:30%;border-radius:50%;background:var(--blue)}
+  #strip{display:grid;grid-template-columns:repeat(auto-fill,minmax(13px,1fr));gap:3px}
+  #strip .cell{width:100%;aspect-ratio:1;border-radius:3px;position:relative}
+  #strip .cell .prd{position:absolute;inset:30%;border-radius:50%;background:var(--blue)}
+  .axis{display:flex;justify-content:space-between;font-size:11px;color:var(--faint);margin-top:6px}
+  #readout{font-size:13px;color:var(--muted);margin-bottom:8px;min-height:18px}
+  .meta{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;font-size:13px}
+  .meta .row{display:flex;justify-content:space-between;gap:16px;padding:5px 0;border-bottom:1px solid var(--line)}
+  .meta .row:last-child{border-bottom:none}
+  .meta .row .k{color:var(--muted)}
+  .meta .row .vv{text-align:right;word-break:break-all}
+  .ok{color:var(--teal)} .bad{color:#f08a9a}
+  .btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+  .btn{border:1px solid var(--line);background:var(--panel2);color:var(--text);
+    border-radius:8px;padding:8px 14px;font-size:13px;cursor:pointer}
+  .btn:hover{border-color:var(--teal)}
+  pre#json{display:none;margin-top:14px;background:#0b0d11;border:1px solid var(--line);
+    border-radius:10px;padding:14px;font-size:12px;max-height:380px;overflow:auto;white-space:pre}
+  .foot{margin-top:40px;color:var(--faint);font-size:12px;border-top:1px solid var(--line);padding-top:16px}
+  a{color:var(--blue)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Votor vote history viewer</h1>
+  <p class="sub">Drop a <span class="mono">vote_history-&lt;pubkey&gt;.bin</span> file to deserialize and visualize the votor state. Parsing runs entirely in your browser &mdash; nothing is uploaded.</p>
+
+  <label class="drop" id="drop" for="file">
+    <svg viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4m0 0L7 9m5-5l5 5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+    <h2>Drop vote_history.bin here</h2>
+    <p>or click to choose a file</p>
+    <span class="pick">Choose file</span>
+    <input type="file" id="file" accept=".bin">
+  </label>
+  <div class="err" id="err"></div>
+
+  <div id="out">
+    <div class="cards" id="cards"></div>
+
+    <div class="section">
+      <h3>Vote timeline (root &rarr; latest)</h3>
+      <div class="legend">
+        <span class="sw"><span class="box" style="background:var(--teal)"></span>Finalized</span>
+        <span class="sw"><span class="box" style="background:var(--green)"></span>Notarized</span>
+        <span class="sw"><span class="box" style="background:var(--coral)"></span>Skip</span>
+        <span class="sw"><span class="box" style="background:var(--amber)"></span>Notar-fallback</span>
+        <span class="sw"><span class="box" style="background:var(--pink)"></span>Skip-fallback</span>
+        <span class="sw"><span class="box" style="background:var(--coral)"><span class="dot"></span></span>Parent-ready</span>
+      </div>
+      <div id="readout"></div>
+      <div id="strip"></div>
+      <div class="axis"><span id="axmin" class="mono"></span><span id="axmax" class="mono"></span></div>
+    </div>
+
+    <div class="section">
+      <h3>State details</h3>
+      <div class="meta" id="meta"></div>
+      <div class="btns">
+        <button class="btn" id="togglejson">Show raw JSON</button>
+        <button class="btn" id="downloadjson">Download JSON</button>
+      </div>
+      <pre id="json" class="mono"></pre>
+    </div>
+  </div>
+
+  <div class="foot">
+    Format: wincode-serialized <span class="mono">SavedVoteHistoryVersions::Current</span> &rarr; signed <span class="mono">VoteHistory</span>
+    (AshwinSekar/solana @ <span class="mono">ag-v0.4.4</span>). Fixed-int little-endian: u32 enum tags, u64 length prefixes.
+  </div>
+</div>
+
+<script>
+"use strict";
+(function(){
+  const B58="123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+  function b58(bytes){
+    let zeros=0; while(zeros<bytes.length && bytes[zeros]===0) zeros++;
+    const digits=[0];
+    for(let i=zeros;i<bytes.length;i++){
+      let carry=bytes[i];
+      for(let j=0;j<digits.length;j++){ const x=(digits[j]<<8)+carry; digits[j]=x%58; carry=(x/58)|0; }
+      while(carry){ digits.push(carry%58); carry=(carry/58)|0; }
+    }
+    let s=""; for(let k=0;k<zeros;k++) s+="1";
+    for(let k=digits.length-1;k>=0;k--) s+=B58[digits[k]];
+    return s||"1";
+  }
+  const fmt=n=>Number(n).toLocaleString("en-US");
+
+  function Cur(buf){
+    const dv=new DataView(buf.buffer,buf.byteOffset,buf.byteLength);
+    let o=0;
+    return {
+      get o(){return o;},
+      left(){return buf.length-o;},
+      take(n){ if(o+n>buf.length) throw new Error("unexpected end of data at "+o+" (need "+n+", have "+(buf.length-o)+")"); const v=buf.subarray(o,o+n); o+=n; return v; },
+      u32(){ const v=dv.getUint32(o,true); o+=4; return v; },
+      u64(){ const v=dv.getBigUint64(o,true); o+=8; return v; },
+      u64n(){ const v=dv.getBigUint64(o,true); o+=8; return Number(v); },
+    };
+  }
+
+  const VOTE_NAMES={0:"Notarize",1:"Finalize",2:"Skip",3:"NotarizeFallback",4:"SkipFallback",5:"Genesis"};
+  const VOTE_HAS_BLOCK={0:1,3:1,5:1};
+
+  function readSetU64(c){ const n=c.u64n(); const a=new Array(n); for(let i=0;i<n;i++) a[i]=c.u64n(); a.sort((x,y)=>x-y); return a; }
+  function readMapU64Hash(c){ const n=c.u64n(); const m={}; for(let i=0;i<n;i++){ const s=c.u64n(); const h=b58(c.take(32)); m[s]=h; } return m; }
+  function readSetHash(c){ const n=c.u64n(); const a=new Array(n); for(let i=0;i<n;i++) a[i]=b58(c.take(32)); return a; }
+  function readMapU64SetHash(c){ const n=c.u64n(); const m={}; for(let i=0;i<n;i++){ const s=c.u64n(); m[s]=readSetHash(c); } return m; }
+  function readVote(c){ const tag=c.u32(); const slot=c.u64n(); const v={type:VOTE_NAMES[tag]||("?"+tag),slot}; if(VOTE_HAS_BLOCK[tag]) v.block_id=b58(c.take(32)); else if(!(tag in VOTE_NAMES)) throw new Error("unknown vote tag "+tag); return v; }
+  function readMapU64VecVote(c){ const n=c.u64n(); const m={}; for(let i=0;i<n;i++){ const s=c.u64n(); const vl=c.u64n(); const arr=new Array(vl); for(let j=0;j<vl;j++) arr[j]=readVote(c); m[s]=arr; } return m; }
+  function readBlock(c){ const s=c.u64n(); const h=b58(c.take(32)); return [s,h]; }
+  function readSetBlock(c){ const n=c.u64n(); const a=new Array(n); for(let i=0;i<n;i++) a[i]=readBlock(c); return a; }
+  function readMapU64SetBlock(c){ const n=c.u64n(); const m={}; for(let i=0;i<n;i++){ const s=c.u64n(); m[s]=readSetBlock(c); } return m; }
+
+  function deserialize(bytes, filename){
+    const c=Cur(bytes);
+    const outerTag=c.u32();
+    if(outerTag!==0) throw new Error("unexpected SavedVoteHistoryVersions tag "+outerTag+" (expected 0 = Current)");
+    const signature=b58(c.take(64));
+    const dataLen=c.u64n();
+    const data=c.take(dataLen);
+    const outerEnd=c.o;
+    if(outerEnd!==bytes.length) throw new Error("outer frame did not consume file: "+outerEnd+" != "+bytes.length);
+
+    const d=Cur(data);
+    const node_pubkey=b58(d.take(32));
+    const voted=readSetU64(d);
+    const voted_notar=readMapU64Hash(d);
+    const voted_notar_fallback=readMapU64SetHash(d);
+    const voted_skip_fallback=readSetU64(d);
+    const skipped=readSetU64(d);
+    const its_over=readSetU64(d);
+    const votes_cast=readMapU64VecVote(d);
+    const notarized_blocks=readSetBlock(d);
+    const parent_ready_slots=readMapU64SetBlock(d);
+    const root=d.u64n();
+    const innerConsumed=d.o;
+
+    let fnamePk=null;
+    if(filename){ const m=/vote_history-([1-9A-HJ-NP-Za-km-z]+)\.bin$/.exec(filename); if(m) fnamePk=m[1]; }
+
+    const errors=[];
+    if(innerConsumed!==dataLen) errors.push("inner blob not fully consumed: "+innerConsumed+" != "+dataLen);
+    if(fnamePk && fnamePk!==node_pubkey) errors.push("node_pubkey "+node_pubkey+" != filename "+fnamePk);
+
+    let totalVotes=0; const tally={};
+    for(const s in votes_cast){ for(const v of votes_cast[s]){ totalVotes++; tally[v.type]=(tally[v.type]||0)+1; } }
+
+    return {
+      file_size:bytes.length,
+      outer:{version:"Current",signature_base58:signature,inner_data_len:dataLen},
+      vote_history:{
+        node_pubkey,root,
+        counts:{
+          voted:voted.length,voted_notar:Object.keys(voted_notar).length,
+          voted_notar_fallback:Object.keys(voted_notar_fallback).length,
+          voted_skip_fallback:voted_skip_fallback.length,skipped:skipped.length,
+          its_over:its_over.length,votes_cast_slots:Object.keys(votes_cast).length,
+          votes_cast_total:totalVotes,notarized_blocks:notarized_blocks.length,
+          parent_ready_slots:Object.keys(parent_ready_slots).length
+        },
+        vote_type_tally:tally,
+        voted,voted_notar,voted_notar_fallback,voted_skip_fallback,skipped,its_over,
+        votes_cast,notarized_blocks,parent_ready_slots
+      },
+      verification:{
+        outer_consumed_full_file:outerEnd===bytes.length,
+        inner_consumed_full_blob:innerConsumed===dataLen,
+        pubkey_matches_filename:fnamePk?fnamePk===node_pubkey:null,
+        errors
+      }
+    };
+  }
+
+  // ---- rendering ----
+  const $=id=>document.getElementById(id);
+  let lastResult=null;
+
+  function classify(vh){
+    const notar=new Set(Object.keys(vh.voted_notar).map(Number));
+    const nfb=new Set(Object.keys(vh.voted_notar_fallback).map(Number));
+    const sfb=new Set(vh.voted_skip_fallback);
+    const skip=new Set(vh.skipped);
+    const over=new Set(vh.its_over);
+    const pr=new Set(Object.keys(vh.parent_ready_slots).map(Number));
+    return {notar,nfb,sfb,skip,over,pr};
+  }
+  const TYPE_COLOR={finalized:"var(--teal)",notarized:"var(--green)",skip:"var(--coral)",notar_fallback:"var(--amber)",skip_fallback:"var(--pink)",none:"var(--coraldim)"};
+  function slotType(s,cl){
+    if(cl.over.has(s)) return "finalized";
+    if(cl.notar.has(s)) return "notarized";
+    if(cl.nfb.has(s)) return "notar_fallback";
+    if(cl.sfb.has(s)) return "skip_fallback";
+    if(cl.skip.has(s)) return "skip";
+    return "none";
+  }
+
+  function render(res){
+    lastResult=res;
+    const vh=res.vote_history, c=vh.counts;
+    $("err").style.display="none";
+    $("out").style.display="block";
+
+    const cards=[
+      ["Root slot",fmt(vh.root)],
+      ["Voted slots",fmt(c.voted)],
+      ["Finalized",fmt(c.its_over)+" <small>block"+(c.its_over===1?"":"s")+"</small>"],
+      ["Notarized",fmt(c.voted_notar)],
+      ["Skips",fmt(c.skipped)],
+      ["Parent-ready",fmt(c.parent_ready_slots)],
+    ];
+    $("cards").innerHTML=cards.map(([k,v])=>`<div class="card"><div class="k">${k}</div><div class="v">${v}</div></div>`).join("");
+
+    // timeline
+    const strip=$("strip"); strip.innerHTML="";
+    const readout=$("readout");
+    const cl=classify(vh);
+    let lo=vh.root, hi=vh.root;
+    if(vh.voted.length){ lo=Math.min(vh.root,vh.voted[0]); hi=Math.max(vh.voted[vh.voted.length-1],vh.root); }
+    const allSlots=Object.keys(vh.parent_ready_slots).map(Number).concat(Object.keys(vh.votes_cast).map(Number));
+    for(const s of allSlots){ if(s>hi) hi=s; }
+    const MAXCELLS=4000;
+    if(hi-lo>MAXCELLS){ hi=lo+MAXCELLS; }
+    const frag=document.createDocumentFragment();
+    const notarBlock = Object.values(vh.voted_notar)[0] || (vh.notarized_blocks[0]&&vh.notarized_blocks[0][1]);
+    for(let s=lo;s<=hi;s++){
+      const cell=document.createElement("div");
+      cell.className="cell";
+      const t=slotType(s,cl);
+      cell.style.background=TYPE_COLOR[t];
+      const isPR=cl.pr.has(s);
+      if(isPR){ const dot=document.createElement("span"); dot.className="prd"; cell.appendChild(dot); }
+      const votes=vh.votes_cast[s];
+      let lbl="slot "+fmt(s)+" — "+t.replace("_"," ");
+      if(votes&&votes.length){ lbl="slot "+fmt(s)+" — "+votes.map(v=>v.type).join(", ").toLowerCase(); }
+      const blk=vh.voted_notar[s]||(cl.over.has(s)&&notarBlock);
+      if(blk) lbl+=" · block "+String(blk).slice(0,8)+"…";
+      if(isPR) lbl+=" · parent-ready";
+      cell.addEventListener("mouseenter",()=>{readout.textContent=lbl;});
+      frag.appendChild(cell);
+    }
+    strip.appendChild(frag);
+    $("axmin").textContent=fmt(lo)+" (root)";
+    $("axmax").textContent=fmt(hi);
+    readout.textContent=vh.voted.length? "Hover a cell for slot detail — "+fmt(vh.voted.length)+" voted slots from "+fmt(vh.voted[0])+" to "+fmt(vh.voted[vh.voted.length-1]) : "No votes recorded since root.";
+
+    // meta
+    const ver=res.verification;
+    const vrow=(ok,txt)=>`<span class="${ok?'ok':'bad'}">${ok?'✓':'✗'} ${txt}</span>`;
+    const tallyStr=Object.entries(vh.vote_type_tally).map(([k,v])=>k+" "+fmt(v)).join(" · ")||"none";
+    const rows=[
+      ["Node pubkey",`<span class="mono">${vh.node_pubkey}</span>`],
+      ["Root slot",fmt(vh.root)],
+      ["Votes cast (total)",fmt(c.votes_cast_total)+" across "+fmt(c.votes_cast_slots)+" slots"],
+      ["Vote types",tallyStr],
+      ["Notarized blocks",c.notarized_blocks?vh.notarized_blocks.map(b=>fmt(b[0])+" → "+b[1].slice(0,8)+"…").join("<br>"):"none"],
+      ["Signature",`<span class="mono">${res.outer.signature_base58.slice(0,16)}…</span>`],
+      ["File size",fmt(res.file_size)+" bytes (inner "+fmt(res.outer.inner_data_len)+")"],
+      ["Verification",[vrow(ver.outer_consumed_full_file,"full file consumed"),vrow(ver.inner_consumed_full_blob,"inner blob consumed"),ver.pubkey_matches_filename===null?'<span class="ok">— filename check skipped</span>':vrow(ver.pubkey_matches_filename,"pubkey matches filename")].join("&nbsp;&nbsp;")],
+    ];
+    $("meta").innerHTML=rows.map(([k,v])=>`<div class="row"><span class="k">${k}</span><span class="vv">${v}</span></div>`).join("");
+
+    $("json").textContent=JSON.stringify(res,(k,v)=>typeof v==="bigint"?Number(v):v,2);
+    $("json").style.display="none";
+    $("togglejson").textContent="Show raw JSON";
+  }
+
+  function handleFile(file){
+    const reader=new FileReader();
+    reader.onload=()=>{
+      try{
+        const bytes=new Uint8Array(reader.result);
+        const res=deserialize(bytes,file.name);
+        render(res);
+        if(res.verification.errors.length){
+          const e=$("err"); e.style.display="block";
+          e.textContent="Parsed, but with warnings: "+res.verification.errors.join("; ");
+        }
+      }catch(ex){
+        $("out").style.display="none";
+        const e=$("err"); e.style.display="block";
+        e.textContent="Could not deserialize "+file.name+": "+ex.message;
+      }
+    };
+    reader.onerror=()=>{ const e=$("err"); e.style.display="block"; e.textContent="Failed to read file."; };
+    reader.readAsArrayBuffer(file);
+  }
+
+  const drop=$("drop"), fileInput=$("file");
+  fileInput.addEventListener("change",e=>{ if(e.target.files[0]) handleFile(e.target.files[0]); });
+  ["dragenter","dragover"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add("over");}));
+  ["dragleave","drop"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove("over");}));
+  drop.addEventListener("drop",e=>{ const f=e.dataTransfer.files[0]; if(f) handleFile(f); });
+
+  $("togglejson").addEventListener("click",()=>{
+    const j=$("json"); const show=j.style.display==="none";
+    j.style.display=show?"block":"none"; $("togglejson").textContent=show?"Hide raw JSON":"Show raw JSON";
+  });
+  $("downloadjson").addEventListener("click",()=>{
+    if(!lastResult) return;
+    const blob=new Blob([JSON.stringify(lastResult,(k,v)=>typeof v==="bigint"?Number(v):v,2)],{type:"application/json"});
+    const a=document.createElement("a"); a.href=URL.createObjectURL(blob);
+    a.download=(lastResult.vote_history.node_pubkey||"vote_history")+"_state.json"; a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  });
+
+  window.__votorDeserialize=deserialize; // exposed for headless tests
+})();
+</script>
+</body>
+</html>
