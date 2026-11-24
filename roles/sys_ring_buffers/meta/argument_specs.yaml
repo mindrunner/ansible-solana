@@ -1,0 +1,27 @@
+---
+argument_specs:
+  main:
+    short_description: Sets the RX and TX ring buffer sizes of network interfaces
+    options:
+      sys_ring_buffers_interfaces:
+        type: list
+        elements: dict
+        default: []
+        description:
+          - The interfaces to set, each with its ring sizes.
+          - If the list is empty, the role takes every physical interface. That is every entry in C(/sys/class/net) except C(lo) that has a C(device) directory.
+          - Each of them gets the maximum RX and TX size that C(ethtool -g) reports, rounded down to a power of two.
+          - An interface that C(ethtool -g) cannot query is left out.
+        options:
+          interface:
+            type: str
+            required: true
+            description: Name of the interface.
+          rx:
+            type: int
+            required: true
+            description: Number of entries of the RX ring.
+          tx:
+            type: int
+            required: true
+            description: Number of entries of the TX ring.

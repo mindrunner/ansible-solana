@@ -1,0 +1,83 @@
+---
+# In check mode the unit of a first install is not there yet, and
+# systemd_service fails when it has to start a unit it cannot find.
+- name: Read the state of the unit
+  ansible.builtin.systemd_service:
+    name: ethtool-ring-buffers.service
+  register: _sys_ring_buffers_unit
+
+- name: Install ethtool
+  ansible.builtin.package:
+    name: ethtool
+    state: present
+
+# Read-only, so it also runs in check mode and the tasks below can show a diff.
+- name: Find the largest ring sizes of the physical interfaces
+  ansible.builtin.shell:
+    cmd: |
+      set -euo pipefail
+      floor_power_of_two() {
+        local value="$1"
+        local power=1
+        while (( power * 2 <= value )); do
+          power=$((power * 2))
+        done
+        printf '%d' "$power"
+      }
+
+      for iface in /sys/class/net/*; do
+        iface=$(basename "$iface")
+        [ "$iface" = "lo" ] && continue
+        [ -d "/sys/class/net/$iface/device" ] || continue
+        out=$(ethtool -g "$iface" 2>/dev/null) || continue
+        max_rx=$(echo "$out" | awk '/^Pre-set maximums:/,/^Current/ { if (/^RX:/) print $2 }' | head -1)
+        max_tx=$(echo "$out" | awk '/^Pre-set maximums:/,/^Current/ { if (/^TX:/) print $2 }' | head -1)
+        [ -n "$max_rx" ] && [ -n "$max_tx" ] || continue
+        rx=$(floor_power_of_two "$max_rx")
+        tx=$(floor_power_of_two "$max_tx")
+        printf '{"interface":"%s","rx":%d,"tx":%d}\n' "$iface" "$rx" "$tx"
+      done
+    executable: /bin/bash
+  register: _sys_ring_buffers_discovered
+  changed_when: false
+  check_mode: false
+  when: sys_ring_buffers_interfaces | length == 0
+
+- name: Choose the ring sizes to set
+  ansible.builtin.set_fact:
+    _sys_ring_buffers_sizes: >-
+      {{ sys_ring_buffers_interfaces if sys_ring_buffers_interfaces | length > 0
+         else _sys_ring_buffers_discovered.stdout_lines | map('from_json') | list }}
+
+- name: Set the ring sizes now and at boot
+  when: _sys_ring_buffers_sizes | length > 0
+  block:
+    - name: Install the script that sets the ring sizes
+      ansible.builtin.template:
+        src: ethtool-ring-buffers.sh.j2
+        dest: /usr/local/bin/ethtool-ring-buffers.sh
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Install the systemd unit that runs the script at boot
+      ansible.builtin.template:
+        src: ethtool-ring-buffers.service.j2
+        dest: /etc/systemd/system/ethtool-ring-buffers.service
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Run the script to set the ring sizes now
+      ansible.builtin.command:
+        cmd: /usr/local/bin/ethtool-ring-buffers.sh
+      register: _sys_ring_buffers_apply
+      changed_when: _sys_ring_buffers_apply.stdout | length > 0
+
+    - name: Enable and start the unit
+      ansible.builtin.systemd_service:
+        name: ethtool-ring-buffers.service
+        enabled: true
+        state: started
+        daemon_reload: true
+      when: not ansible_check_mode or _sys_ring_buffers_unit.status.LoadState != 'not-found'
