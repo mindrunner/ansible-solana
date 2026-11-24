@@ -1,0 +1,28 @@
+# Managed by Ansible, do not edit.
+
+{% if sys_chrony_preferred_servers | length > 0 %}
+# Preferred servers
+{% for server in sys_chrony_preferred_servers %}
+server {{ server }} iburst prefer
+{% endfor %}
+{% endif %}
+
+{% if sys_chrony_pools | length > 0 %}
+# Pools
+{% for pool in sys_chrony_pools %}
+pool {{ pool }} iburst
+{% endfor %}
+{% endif %}
+
+# Record the rate at which the system clock gains/losses time
+driftfile /var/lib/chrony/drift
+
+# Allow the system clock to be stepped in the first updates
+# if its offset is larger than threshold
+makestep {{ sys_chrony_makestep_threshold }} {{ sys_chrony_makestep_limit }}
+
+# Enable kernel synchronization of the real-time clock (RTC)
+rtcsync
+
+# Specify directory for log files
+logdir /var/log/chrony

@@ -1,0 +1,46 @@
+---
+# In check mode the unit of a first install is not there yet, and
+# systemd_service fails when it has to start a unit it cannot find.
+- name: Read the state of the unit
+  ansible.builtin.systemd_service:
+    name: chrony
+  register: _sys_chrony_unit
+
+- name: Check that a time source is set
+  ansible.builtin.assert:
+    that: (sys_chrony_preferred_servers + sys_chrony_pools) | length > 0
+    fail_msg: Set sys_chrony_preferred_servers or sys_chrony_pools, chrony needs a time source.
+    quiet: true
+
+- name: Gather service facts
+  ansible.builtin.service_facts:
+
+# The Ubuntu packages of chrony and systemd-timesyncd conflict, so the unit is
+# gone once chrony is installed.
+- name: Stop and disable systemd-timesyncd
+  ansible.builtin.systemd_service:
+    name: systemd-timesyncd
+    state: stopped
+    enabled: false
+  when: ansible_facts['services']['systemd-timesyncd.service']['status'] | default('not-found') != 'not-found'
+
+- name: Install chrony
+  ansible.builtin.package:
+    name: chrony
+    state: present
+
+- name: Deploy chrony configuration
+  ansible.builtin.template:
+    src: chrony.conf.j2
+    dest: /etc/chrony/chrony.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart chrony
+
+- name: Enable and start chrony
+  ansible.builtin.systemd_service:
+    name: chrony
+    state: started
+    enabled: true
+  when: not ansible_check_mode or _sys_chrony_unit.status.LoadState != 'not-found'
