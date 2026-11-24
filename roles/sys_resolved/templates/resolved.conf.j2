@@ -1,0 +1,6 @@
+# Managed by Ansible, do not edit.
+[Resolve]
+DNS={{ sys_resolved_dns | join(' ') }}
+FallbackDNS={{ sys_resolved_fallback_dns | join(' ') }}
+DNSOverTLS={{ sys_resolved_dns_over_tls }}
+DNSSEC={{ sys_resolved_dnssec }}

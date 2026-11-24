@@ -1,0 +1,39 @@
+---
+argument_specs:
+  main:
+    short_description: Configures systemd-resolved and links /etc/resolv.conf to it
+    options:
+      sys_resolved_dns:
+        type: list
+        elements: str
+        default:
+          - "1.1.1.1"
+          - "1.0.0.1"
+        description:
+          - DNS servers for the C(DNS=) line of the drop-in C(/etc/systemd/resolved.conf.d/dns.conf).
+          - The default is the public resolver of Cloudflare.
+          - With an empty list the role writes no drop-in. It does not remove a drop-in that an earlier run wrote.
+      sys_resolved_fallback_dns:
+        type: list
+        elements: str
+        default:
+          - "8.8.8.8"
+          - "8.8.4.4"
+        description:
+          - DNS servers for the C(FallbackDNS=) line of the drop-in.
+          - The default is the public resolver of Google.
+          - Not used when O(sys_resolved_dns) is empty.
+      sys_resolved_dns_over_tls:
+        type: str
+        default: "no"
+        description:
+          - Value of the C(DNSOverTLS=) line of the drop-in. The man page resolved.conf(5) lists the values.
+          - Quote V(yes) and V(no), or YAML reads them as booleans.
+          - Not used when O(sys_resolved_dns) is empty.
+      sys_resolved_dnssec:
+        type: str
+        default: "no"
+        description:
+          - Value of the C(DNSSEC=) line of the drop-in. The man page resolved.conf(5) lists the values.
+          - Quote V(yes) and V(no), or YAML reads them as booleans.
+          - Not used when O(sys_resolved_dns) is empty.

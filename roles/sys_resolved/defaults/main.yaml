@@ -1,0 +1,11 @@
+---
+# Public resolvers, so the role works without any setting: Cloudflare first,
+# Google as fallback.
+sys_resolved_dns:
+  - "1.1.1.1"
+  - "1.0.0.1"
+sys_resolved_fallback_dns:
+  - "8.8.8.8"
+  - "8.8.4.4"
+sys_resolved_dns_over_tls: "no"
+sys_resolved_dnssec: "no"
