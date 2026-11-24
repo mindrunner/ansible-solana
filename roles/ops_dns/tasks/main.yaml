@@ -1,0 +1,16 @@
+---
+# Runs on the controller, so the API token never reaches the managed host.
+- name: Set the DNS records
+  community.general.cloudflare_dns:
+    zone: "{{ item.zone | default(ops_dns_zone) }}"
+    record: "{{ item.name }}"
+    type: "{{ ops_dns_record_type }}"
+    value: "{{ ops_dns_address if item.state | default('present') == 'present' else omit }}"
+    ttl: "{{ ops_dns_ttl }}"
+    api_token: "{{ ops_dns_api_token }}"
+    state: "{{ item.state | default('present') }}"
+  loop: "{{ ops_dns_records }}"
+  loop_control:
+    label: "{{ item.name }}"
+  delegate_to: localhost
+  become: false

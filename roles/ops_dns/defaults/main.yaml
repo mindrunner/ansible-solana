@@ -1,0 +1,4 @@
+---
+ops_dns_address: "{{ ansible_host }}"
+ops_dns_record_type: A
+ops_dns_ttl: 300

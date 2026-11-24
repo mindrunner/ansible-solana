@@ -1,0 +1,48 @@
+---
+argument_specs:
+  main:
+    short_description: Manages Cloudflare DNS records that point at the host
+    options:
+      ops_dns_api_token:
+        type: str
+        required: true
+        no_log: true
+        description: Cloudflare API token that may edit DNS records of the zones.
+      ops_dns_zone:
+        type: str
+        required: true
+        description: Name of the Cloudflare zone, such as V(example.com). A record can name another zone.
+      ops_dns_records:
+        type: list
+        elements: dict
+        required: true
+        description: The records.
+        options:
+          name:
+            type: str
+            required: true
+            description: Full name of the record, such as V(node1.example.com).
+          zone:
+            type: str
+            description: Cloudflare zone of this record, if it is not O(ops_dns_zone).
+          state:
+            type: str
+            default: present
+            choices:
+              - present
+              - absent
+            description: V(absent) deletes the record.
+      ops_dns_address:
+        type: str
+        default: "{{ ansible_host }}"
+        description:
+          - Value of the records. The default is the address Ansible connects to.
+          - Set it when that is not the public address of the host.
+      ops_dns_record_type:
+        type: str
+        default: A
+        description: Type of the records.
+      ops_dns_ttl:
+        type: int
+        default: 300
+        description: Time to live of the records in seconds.
