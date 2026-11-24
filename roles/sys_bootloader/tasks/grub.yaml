@@ -1,0 +1,22 @@
+---
+# GRUB_CMDLINE_LINUX_DEFAULT is emptied, so the list is the whole command
+# line of every boot entry.
+- name: Set the kernel command line in /etc/default/grub
+  ansible.builtin.lineinfile:
+    path: /etc/default/grub
+    regexp: "^{{ item.key }}="
+    line: '{{ item.key }}="{{ item.value }}"'
+  loop:
+    - key: GRUB_CMDLINE_LINUX
+      value: "{{ sys_bootloader_parameters | join(' ') }}"
+    - key: GRUB_CMDLINE_LINUX_DEFAULT
+      value: ""
+  loop_control:
+    label: "{{ item.key }}"
+  notify: Update the GRUB configuration
+
+# Run now and not at the end of the play. If a later task failed, the file
+# would be changed without a new grub.cfg, and the next run would see no
+# change and never write one.
+- name: Write the GRUB configuration now
+  ansible.builtin.meta: flush_handlers

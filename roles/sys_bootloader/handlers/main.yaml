@@ -1,0 +1,16 @@
+---
+- name: Update the GRUB configuration
+  ansible.builtin.command:
+    cmd: update-grub
+  changed_when: true
+
+- name: Update systemd-boot
+  ansible.builtin.command:
+    cmd: bootctl update
+  register: _sys_bootloader_update
+  # Without --graceful, bootctl fails when the loader in place is the same
+  # version or newer, and prints "Skipping" on stderr. That is no failure here.
+  failed_when:
+    - _sys_bootloader_update.rc != 0
+    - "'Skipping' not in _sys_bootloader_update.stderr"
+  changed_when: _sys_bootloader_update.rc == 0

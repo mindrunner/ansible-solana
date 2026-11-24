@@ -1,0 +1,33 @@
+---
+- name: List the boot entries
+  ansible.builtin.command:
+    cmd: bootctl list --json=short
+  register: _sys_bootloader_entries
+  changed_when: false
+  check_mode: false
+
+- name: Find the selected boot entry
+  ansible.builtin.set_fact:
+    _sys_bootloader_entry_paths: >-
+      {{ _sys_bootloader_entries.stdout | from_json | selectattr('isSelected', 'equalto', true) | map(attribute='path') | list }}
+
+- name: Check that a boot entry is selected
+  ansible.builtin.assert:
+    that: _sys_bootloader_entry_paths | length > 0
+    fail_msg: bootctl lists no selected boot entry on this host.
+    quiet: true
+
+- name: Read the selected boot entry
+  ansible.builtin.slurp:
+    src: "{{ _sys_bootloader_entry_paths[0] }}"
+  register: _sys_bootloader_entry
+
+- name: Add the kernel parameters to the selected boot entry
+  ansible.builtin.lineinfile:
+    path: "{{ _sys_bootloader_entry_paths[0] }}"
+    regexp: "^options "
+    line: "options {{ (_sys_bootloader_current + sys_bootloader_parameters) | unique | join(' ') }}"
+  vars:
+    _sys_bootloader_current: >-
+      {{ _sys_bootloader_entry.content | b64decode | regex_findall('^options (.*)$', multiline=True) | join(' ') | split }}
+  notify: Update systemd-boot
