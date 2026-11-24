@@ -1,0 +1,63 @@
+---
+argument_specs:
+  main:
+    short_description: Runs a Redis on the loopback interface as an in-memory cache
+    options:
+      app_redis_local_package:
+        type: str
+        default: redis-server
+        description: Name of the Redis package.
+      app_redis_local_service:
+        type: str
+        default: redis-server
+        description: Name of the Redis systemd unit.
+      app_redis_local_config_path:
+        type: path
+        default: /etc/redis/redis.conf
+        description: Path of the Redis configuration file. The role replaces the whole file.
+      app_redis_local_bind:
+        type: str
+        default: 127.0.0.1
+        description: Address Redis binds to. The role sets no password, so keep it on the loopback interface.
+      app_redis_local_port:
+        type: int
+        default: 6379
+        description: Port Redis listens on.
+      app_redis_local_protected_mode:
+        type: str
+        default: "yes"
+        choices:
+          - "yes"
+          - "no"
+        description: Value of C(protected-mode).
+      app_redis_local_timeout:
+        type: int
+        default: 0
+        description: Seconds after which Redis closes an idle client connection. V(0) means never.
+      app_redis_local_tcp_keepalive:
+        type: int
+        default: 300
+        description: Value of C(tcp-keepalive) in seconds.
+      app_redis_local_databases:
+        type: int
+        default: 1
+        description: Number of databases.
+      app_redis_local_maxmemory:
+        type: str
+        default: 512mb
+        description: Memory limit, in the notation of C(maxmemory).
+      app_redis_local_maxmemory_policy:
+        type: str
+        default: allkeys-lru
+        description: What Redis evicts when the memory limit is reached.
+      app_redis_local_save:
+        type: str
+        default: ""
+        description: Snapshot schedule in the notation of C(save), such as V(3600 1). Empty means no snapshots.
+      app_redis_local_appendonly:
+        type: str
+        default: "no"
+        choices:
+          - "yes"
+          - "no"
+        description: Value of C(appendonly).

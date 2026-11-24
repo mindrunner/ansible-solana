@@ -1,0 +1,6 @@
+---
+- name: Restart the local Redis
+  ansible.builtin.systemd_service:
+    name: "{{ app_redis_local_service }}"
+    state: restarted
+  when: not ansible_check_mode or _app_redis_local_unit.status.LoadState != 'not-found'
