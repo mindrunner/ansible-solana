@@ -1,0 +1,31 @@
+---
+argument_specs:
+  main:
+    short_description: Sets kernel parameters in a sysctl file
+    options:
+      sys_sysctl_settings:
+        type: list
+        elements: dict
+        default: []
+        description:
+          - Kernel parameters the role manages in the sysctl file.
+          - An entry you delete from this list stays in the file. Set its state to absent to remove it.
+        options:
+          name:
+            type: str
+            required: true
+            description: Name of the kernel parameter.
+          value:
+            type: str
+            description: Value of the kernel parameter. Needed unless state is absent.
+          state:
+            type: str
+            default: present
+            choices:
+              - present
+              - absent
+            description: With present the entry is written to the file, with absent it is removed from the file.
+      sys_sysctl_file:
+        type: path
+        default: /etc/sysctl.d/99-sysctl.conf
+        description: File the entries are written to.
