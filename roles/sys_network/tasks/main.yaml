@@ -1,0 +1,50 @@
+---
+- name: Check that the network has a prefix length
+  ansible.builtin.assert:
+    that: sys_network_cidr.split('/') | length == 2
+    fail_msg: Set sys_network_cidr to the network in CIDR notation, like 192.0.2.0/24.
+    quiet: true
+
+- name: Check that VLAN mode has a VLAN ID
+  ansible.builtin.assert:
+    that: sys_network_mode != 'vlan' or sys_network_vlan_id | int > 0
+    fail_msg: sys_network_mode is vlan, so set sys_network_vlan_id to the ID of the VLAN.
+    quiet: true
+
+- name: Gather network facts
+  ansible.builtin.setup:
+    gather_subset:
+      - network
+
+- name: Check that the interface exists
+  ansible.builtin.assert:
+    that: sys_network_interface in ansible_facts['interfaces']
+    fail_msg: >-
+      The interface '{{ sys_network_interface }}' does not exist on this host.
+      Set sys_network_interface to one of these:
+      {{ ansible_facts['interfaces'] | reject('equalto', 'lo') | sort | join(', ') }}.
+    quiet: true
+
+- name: Find the netplan file
+  ansible.builtin.import_tasks: netplan_file.yaml
+
+- name: Check whether the private network is already configured
+  ansible.builtin.set_fact:
+    _sys_network_configured: >-
+      {{
+        (sys_network_mode == 'vlan' and
+          ('vlan.' ~ sys_network_vlan_id) in ansible_facts['interfaces'])
+        or
+        (sys_network_mode != 'vlan' and
+          (ansible_facts[sys_network_interface] is defined) and
+          (ansible_facts[sys_network_interface].ipv4 is defined) and
+          ((ansible_facts[sys_network_interface].ipv4.address | default('')) == sys_network_address))
+      }}
+
+- name: Set up VLAN support
+  ansible.builtin.import_tasks: vlan.yaml
+  when: sys_network_mode == 'vlan'
+
+- name: Add the private network to the netplan file
+  ansible.builtin.import_tasks: netplan.yaml
+  when: not _sys_network_configured

@@ -1,0 +1,58 @@
+---
+argument_specs:
+  main:
+    short_description: Adds a private network address to the netplan file of the host and applies it
+    options:
+      sys_network_address:
+        type: str
+        required: true
+        description:
+          - IPv4 address the host gets in the private network, without a prefix length.
+          - The role takes the prefix length from O(sys_network_cidr).
+      sys_network_interface:
+        type: str
+        required: true
+        description:
+          - Interface that carries the private network. The role fails if the host does not have it.
+          - In VLAN mode it is the link of the VLAN sub-interface. In direct mode it gets the address itself.
+      sys_network_cidr:
+        type: str
+        required: true
+        description:
+          - The private network in CIDR notation, like V(192.0.2.0/24).
+          - Its prefix length is put on O(sys_network_address), and the route goes to this network.
+      sys_network_vlan_id:
+        type: int
+        default: 0
+        description:
+          - ID of the VLAN the private network is on. V(0) means it is not on a VLAN.
+          - In VLAN mode the sub-interface is named C(vlan.<id>).
+      sys_network_mode:
+        type: str
+        default: "{{ 'vlan' if sys_network_vlan_id | int > 0 else 'direct' }}"
+        choices:
+          - vlan
+          - direct
+        description:
+          - With V(vlan) the address goes on a VLAN sub-interface of O(sys_network_interface), with V(direct) on the interface itself.
+          - The default is V(vlan) when O(sys_network_vlan_id) is larger than 0, and V(direct) when it is not.
+          - In VLAN mode the role changes nothing once an interface named C(vlan.<id>) exists. A later change to the address or the route is not applied.
+          - In direct mode the role changes nothing once the interface has O(sys_network_address).
+      sys_network_route_enabled:
+        type: bool
+        default: "{{ sys_network_mode == 'vlan' }}"
+        description:
+          - Whether the role adds a route to O(sys_network_cidr) through O(sys_network_gateway).
+          - The default is V(true) in VLAN mode and V(false) in direct mode.
+      sys_network_gateway:
+        type: str
+        default: "{{ sys_network_cidr.split('/')[0].split('.')[0:3] | join('.') }}.1"
+        description:
+          - Gateway of the route. It is only used when O(sys_network_route_enabled) is true.
+          - The default is the first three octets of O(sys_network_cidr) followed by C(.1), so V(192.0.2.0/24) gives V(192.0.2.1).
+      sys_network_netplan_file:
+        type: path
+        default: ""
+        description:
+          - The netplan file the role adds the private network to. The role fails if the file does not exist.
+          - If the value is empty, the role takes the only C(*.yaml) file in C(/etc/netplan). It fails when there is none or more than one.

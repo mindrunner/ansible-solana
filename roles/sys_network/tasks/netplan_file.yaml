@@ -1,0 +1,44 @@
+---
+- name: Use the netplan file that was set
+  when: sys_network_netplan_file | length > 0
+  block:
+    - name: Look for the netplan file that was set
+      ansible.builtin.stat:
+        path: "{{ sys_network_netplan_file }}"
+      register: _sys_network_netplan_file_stat
+
+    - name: Check that the netplan file that was set exists
+      ansible.builtin.assert:
+        that: _sys_network_netplan_file_stat.stat.exists
+        fail_msg: >-
+          The file '{{ sys_network_netplan_file }}' does not exist on this host.
+          Set sys_network_netplan_file to an existing netplan file.
+        quiet: true
+
+- name: Find the netplan file in /etc/netplan
+  when: sys_network_netplan_file | length == 0
+  block:
+    - name: List the netplan files
+      ansible.builtin.find:
+        paths: /etc/netplan
+        patterns: "*.yaml"
+        file_type: file
+      register: _sys_network_netplan_found
+
+    - name: Sort the paths of the netplan files
+      ansible.builtin.set_fact:
+        _sys_network_netplan_candidates: "{{ _sys_network_netplan_found.files | map(attribute='path') | sort | list }}"
+
+    - name: Check that there is exactly one netplan file
+      ansible.builtin.assert:
+        that: _sys_network_netplan_candidates | length == 1
+        fail_msg: >-
+          Expected exactly one netplan file in /etc/netplan, found {{ _sys_network_netplan_candidates | length }}:
+          {{ _sys_network_netplan_candidates | join(', ') if _sys_network_netplan_candidates | length > 0 else 'none' }}.
+          Set sys_network_netplan_file to the file the role should change.
+        quiet: true
+
+- name: Select the netplan file
+  ansible.builtin.set_fact:
+    _sys_network_netplan_path: >-
+      {{ sys_network_netplan_file if sys_network_netplan_file | length > 0 else _sys_network_netplan_candidates[0] }}
