@@ -1,0 +1,40 @@
+---
+- name: Set the values of the ramdisk
+  ansible.builtin.set_fact:
+    _sys_disk_init_ram_owner: "{{ _sys_disk_init_ramdisk.owner | default(sys_disk_init_default_owner) }}"
+    _sys_disk_init_ram_group: "{{ _sys_disk_init_ramdisk.group | default(sys_disk_init_default_group) }}"
+    _sys_disk_init_ram_mode: "{{ _sys_disk_init_ramdisk.mode | default('0755') }}"
+
+- name: Create the mount point
+  ansible.builtin.file:
+    path: "{{ _sys_disk_init_ramdisk.mount_path }}"
+    state: directory
+    mode: "{{ _sys_disk_init_ram_mode }}"
+
+- name: Look up the owner
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ _sys_disk_init_ram_owner }}"
+
+- name: Look up the group
+  ansible.builtin.getent:
+    database: group
+    key: "{{ _sys_disk_init_ram_group }}"
+
+- name: Mount the tmpfs and add it to fstab
+  ansible.posix.mount:
+    path: "{{ _sys_disk_init_ramdisk.mount_path }}"
+    src: tmpfs
+    fstype: tmpfs
+    opts: >-
+      size={{ _sys_disk_init_ramdisk.size }},mode={{ _sys_disk_init_ram_mode | regex_replace('^0', '')
+      }},uid={{ ansible_facts['getent_passwd'][_sys_disk_init_ram_owner][1]
+      }},gid={{ ansible_facts['getent_group'][_sys_disk_init_ram_group][1] }},noatime
+    state: mounted
+
+- name: Set owner, group and mode of the mount point
+  ansible.builtin.file:
+    path: "{{ _sys_disk_init_ramdisk.mount_path }}"
+    owner: "{{ _sys_disk_init_ram_owner }}"
+    group: "{{ _sys_disk_init_ram_group }}"
+    mode: "{{ _sys_disk_init_ram_mode }}"

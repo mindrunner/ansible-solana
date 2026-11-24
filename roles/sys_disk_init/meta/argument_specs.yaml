@@ -1,0 +1,131 @@
+---
+argument_specs:
+  main:
+    short_description: Partitions, formats and mounts data drives and mounts tmpfs ramdisks
+    options:
+      sys_disk_init_drives:
+        type: list
+        elements: dict
+        default: "{{ sys_disk_discover_drives | default([]) }}"
+        description:
+          - Drives to set up. The default is the result of the role C(sys_disk_discover), or an empty list without it.
+          - An empty disk gets a GPT partition table with one partition, a file system and a mount by UUID in C(/etc/fstab).
+          - A disk that has a partition or a file system is never partitioned or formatted again.
+        options:
+          device:
+            type: str
+            required: true
+            description: Device path, such as V(/dev/disk/by-id/nvme-example) or V(/dev/nvme1n1).
+          mount_path:
+            type: path
+            required: true
+            description: Mount point.
+          fstype:
+            type: str
+            description: File system. The default is O(sys_disk_init_default_fstype).
+          mount_opts:
+            type: str
+            description:
+              - Mount options.
+              - The default is O(sys_disk_init_xfs_mount_opts) for xfs and O(sys_disk_init_other_mount_opts) for every other file system.
+          owner:
+            type: str
+            description: Owner of the mount point. The default is O(sys_disk_init_default_owner).
+          group:
+            type: str
+            description: Group of the mount point. The default is O(sys_disk_init_default_group).
+          mode:
+            type: str
+            description: Mode of the mount point. The default is O(sys_disk_init_default_mode).
+          name:
+            type: str
+            description: Label of the drive. The role does not use it.
+          size:
+            type: str
+            description: Size of the disk, as C(sys_disk_discover) reports it. The role does not use it.
+          model:
+            type: str
+            description: Model of the disk, as C(sys_disk_discover) reports it. The role does not use it.
+          assigned_by:
+            type: str
+            description: How C(sys_disk_discover) chose the disk. The role does not use it.
+      sys_disk_init_ramdisks:
+        type: list
+        elements: dict
+        default: []
+        description: tmpfs ramdisks to mount. Each one gets an entry in C(/etc/fstab).
+        options:
+          mount_path:
+            type: path
+            required: true
+            description: Mount point.
+          size:
+            type: str
+            required: true
+            description: Size as tmpfs takes it, such as V(64G).
+          owner:
+            type: str
+            description: Owner of the mount point. The default is O(sys_disk_init_default_owner).
+          group:
+            type: str
+            description: Group of the mount point. The default is O(sys_disk_init_default_group).
+          mode:
+            type: str
+            default: "0755"
+            description: Mode of the mount point.
+          name:
+            type: str
+            description: Label of the ramdisk. The role does not use it.
+      sys_disk_init_owner_users:
+        type: list
+        elements: dict
+        default: []
+        description:
+          - Accounts that own mount points and may not exist yet when this role runs.
+          - The role creates them first. Keep the values in line with the role that manages the account.
+        options:
+          name:
+            type: str
+            required: true
+            description: Account name.
+          system:
+            type: bool
+            description: Create a system account.
+          shell:
+            type: str
+            description: Login shell.
+          create_home:
+            type: bool
+            default: true
+            description: Create the home directory.
+      sys_disk_init_default_owner:
+        type: str
+        default: root
+        description: Owner of a mount point that sets none.
+      sys_disk_init_default_group:
+        type: str
+        default: root
+        description: Group of a mount point that sets none.
+      sys_disk_init_default_mode:
+        type: str
+        default: "0755"
+        description: Mode of a drive's mount point that sets none.
+      sys_disk_init_default_fstype:
+        type: str
+        default: xfs
+        description: File system of a drive that sets none.
+      sys_disk_init_xfs_mount_opts:
+        type: str
+        default: rw,noatime,nodiratime,attr2,largeio,inode64,logbufs=8,logbsize=256k,noquota
+        description: Mount options of xfs drives.
+      sys_disk_init_other_mount_opts:
+        type: str
+        default: defaults,noatime
+        description: Mount options of drives with any other file system.
+      sys_disk_init_packages:
+        type: list
+        elements: str
+        default:
+          - parted
+          - xfsprogs
+        description: Packages the role installs when there are drives to set up. Add the tools of the file systems you use.

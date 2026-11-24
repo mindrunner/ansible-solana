@@ -1,0 +1,208 @@
+---
+- name: Set the values of the drive
+  ansible.builtin.set_fact:
+    _sys_disk_init_fstype: "{{ _sys_disk_init_drive.fstype | default(sys_disk_init_default_fstype) }}"
+    _sys_disk_init_owner: "{{ _sys_disk_init_drive.owner | default(sys_disk_init_default_owner) }}"
+    _sys_disk_init_group: "{{ _sys_disk_init_drive.group | default(sys_disk_init_default_group) }}"
+    _sys_disk_init_mode: "{{ _sys_disk_init_drive.mode | default(sys_disk_init_default_mode) }}"
+    _sys_disk_init_mount_opts: >-
+      {{ _sys_disk_init_drive.mount_opts | default(sys_disk_init_xfs_mount_opts
+         if (_sys_disk_init_drive.fstype | default(sys_disk_init_default_fstype)) == 'xfs'
+         else sys_disk_init_other_mount_opts) }}
+
+# The commands that only read run in check mode too, so that a dry run sees
+# the real state of the drive.
+- name: Resolve the device path
+  ansible.builtin.command:
+    argv:
+      - readlink
+      - -f
+      - "{{ _sys_disk_init_drive.device }}"
+  register: _sys_disk_init_readlink
+  check_mode: false
+  changed_when: false
+
+# A RAID array is formatted as a whole, without a partition table.
+- name: Work out the partition device
+  ansible.builtin.set_fact:
+    _sys_disk_init_disk: "{{ _sys_disk_init_readlink.stdout }}"
+    _sys_disk_init_raid: "{{ _sys_disk_init_readlink.stdout is match('/dev/md[0-9]+$') }}"
+    _sys_disk_init_partition: >-
+      {{ _sys_disk_init_readlink.stdout if _sys_disk_init_readlink.stdout is match('/dev/md[0-9]+$')
+         else _sys_disk_init_readlink.stdout
+              ~ ('p1' if ('nvme' in _sys_disk_init_readlink.stdout or 'mmcblk' in _sys_disk_init_readlink.stdout) else '1') }}
+
+# blkid exits with 2 when it finds no signature. Any other error fails the
+# role, so a disk that cannot be read is never taken for an empty one.
+- name: Look for a signature on the disk
+  ansible.builtin.command:
+    argv:
+      - blkid
+      - "{{ _sys_disk_init_disk }}"
+  register: _sys_disk_init_disk_blkid
+  check_mode: false
+  changed_when: false
+  failed_when: _sys_disk_init_disk_blkid.rc not in [0, 2]
+
+- name: Look for partitions on the disk
+  ansible.builtin.shell:
+    cmd: "set -o pipefail && lsblk {{ _sys_disk_init_disk }} -o NAME -n | tail -n +2 || true"
+    executable: /bin/bash
+  register: _sys_disk_init_partitions
+  check_mode: false
+  changed_when: false
+
+- name: Partition a disk that is empty
+  when:
+    - not _sys_disk_init_raid
+    - "' TYPE=' not in _sys_disk_init_disk_blkid.stdout"
+    - _sys_disk_init_partitions.stdout == ""
+  block:
+    - name: Create a GPT partition table
+      ansible.builtin.command:
+        argv:
+          - parted
+          - "{{ _sys_disk_init_disk }}"
+          - --script
+          - mklabel
+          - gpt
+      changed_when: true
+
+    - name: Create one partition over the whole disk
+      ansible.builtin.command:
+        argv:
+          - parted
+          - "{{ _sys_disk_init_disk }}"
+          - --script
+          - mkpart
+          - primary
+          - "{{ _sys_disk_init_fstype }}"
+          - 0%
+          - 100%
+      changed_when: true
+
+    - name: Tell the kernel about the new partition table
+      ansible.builtin.command:
+        argv:
+          - partprobe
+          - "{{ _sys_disk_init_disk }}"
+      changed_when: true
+
+    - name: Wait for the partition device
+      ansible.builtin.wait_for:
+        path: "{{ _sys_disk_init_partition }}"
+        timeout: 10
+
+- name: Look for the partition device
+  ansible.builtin.stat:
+    path: "{{ _sys_disk_init_partition }}"
+    follow: true
+  register: _sys_disk_init_partition_stat
+
+- name: Format, mount and hand over the partition
+  when: _sys_disk_init_partition_stat.stat.exists
+  block:
+    # findmnt exits with 1 when the partition is not mounted.
+    - name: Look for a mount of the partition
+      ansible.builtin.shell:
+        cmd: "set -o pipefail && findmnt -rno TARGET {{ _sys_disk_init_partition }} | head -1"
+        executable: /bin/bash
+      register: _sys_disk_init_mounted_at
+      check_mode: false
+      changed_when: false
+      failed_when: _sys_disk_init_mounted_at.rc not in [0, 1]
+
+    - name: Look for a file system on the partition
+      ansible.builtin.command:
+        argv:
+          - blkid
+          - "{{ _sys_disk_init_partition }}"
+      register: _sys_disk_init_partition_blkid
+      check_mode: false
+      changed_when: false
+      failed_when: _sys_disk_init_partition_blkid.rc not in [0, 2]
+      when: _sys_disk_init_mounted_at.stdout == ""
+
+    - name: Create the file system
+      community.general.filesystem:
+        fstype: "{{ _sys_disk_init_fstype }}"
+        dev: "{{ _sys_disk_init_partition }}"
+      when:
+        - _sys_disk_init_mounted_at.stdout == ""
+        - "'TYPE=' not in _sys_disk_init_partition_blkid.stdout"
+
+# No owner or group here. Once the drive is mounted this path is the root of
+# its file system, and the last task of this file sets both.
+- name: Create the mount point
+  ansible.builtin.file:
+    path: "{{ _sys_disk_init_drive.mount_path }}"
+    state: directory
+    mode: "{{ _sys_disk_init_mode }}"
+
+# In check mode a partition or a file system that is new is not there yet.
+- name: Read the UUID of the partition
+  ansible.builtin.command:
+    argv:
+      - blkid
+      - -s
+      - UUID
+      - -o
+      - value
+      - "{{ _sys_disk_init_partition }}"
+  register: _sys_disk_init_uuid
+  check_mode: false
+  retries: 5
+  delay: 2
+  until: _sys_disk_init_uuid.stdout != "" or ansible_check_mode
+  changed_when: false
+  when: not ansible_check_mode or _sys_disk_init_partition_stat.stat.exists
+
+- name: Mount the partition
+  when: _sys_disk_init_partition_stat.stat.exists
+  block:
+    - name: Look at what is mounted at the mount point
+      ansible.builtin.shell:
+        cmd: |
+          set -o pipefail
+          src=$(findmnt -n -o SOURCE -- "{{ _sys_disk_init_drive.mount_path }}" 2>/dev/null) || exit 0
+          if [ -z "$src" ]; then
+            echo "unmounted"
+            exit 0
+          fi
+          real_src=$(readlink -f "$src")
+          real_part=$(readlink -f "{{ _sys_disk_init_partition }}")
+          if [ "$real_src" = "$real_part" ]; then
+            echo "match"
+          else
+            echo "mismatch:${real_src}"
+          fi
+        executable: /bin/bash
+      register: _sys_disk_init_mount_state
+      check_mode: false
+      changed_when: false
+
+    - name: Check that no other device is mounted at the mount point
+      ansible.builtin.assert:
+        that: _sys_disk_init_mount_state.stdout is not match('^mismatch:')
+        fail_msg: >-
+          {{ _sys_disk_init_drive.mount_path }} is mounted from {{ _sys_disk_init_mount_state.stdout | regex_replace('^mismatch:', '') }},
+          but the drive list assigns {{ _sys_disk_init_drive.device }} (partition {{ _sys_disk_init_partition }}) to it.
+          The role does not mount another disk over a path that is in use.
+        quiet: true
+
+    - name: Mount the partition and add it to fstab
+      ansible.posix.mount:
+        path: "{{ _sys_disk_init_drive.mount_path }}"
+        src: "UUID={{ _sys_disk_init_uuid.stdout }}"
+        fstype: "{{ _sys_disk_init_fstype }}"
+        opts: "{{ _sys_disk_init_mount_opts }}"
+        state: mounted
+      when: _sys_disk_init_mount_state.stdout | default('unmounted') != 'match'
+
+- name: Set owner, group and mode of the mount point
+  ansible.builtin.file:
+    path: "{{ _sys_disk_init_drive.mount_path }}"
+    state: directory
+    owner: "{{ _sys_disk_init_owner }}"
+    group: "{{ _sys_disk_init_group }}"
+    mode: "{{ _sys_disk_init_mode }}"
