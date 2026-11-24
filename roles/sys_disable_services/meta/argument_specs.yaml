@@ -1,0 +1,10 @@
+---
+argument_specs:
+  main:
+    short_description: Stops, disables and masks systemd units
+    options:
+      sys_disable_services_units:
+        type: list
+        elements: str
+        default: []
+        description: Units to stop, disable and mask, such as C(example.socket). A unit that is missing on the host does not fail the role.
