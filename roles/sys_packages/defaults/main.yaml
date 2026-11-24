@@ -1,0 +1,9 @@
+---
+sys_packages_install: []
+sys_packages_install_extra: []
+sys_packages_install_recommends: true
+sys_packages_purge: []
+sys_packages_initramfs_update_enabled: false
+sys_packages_blocked: []
+sys_packages_upgrade_enabled: false
+sys_packages_cache_valid_time: 3600
