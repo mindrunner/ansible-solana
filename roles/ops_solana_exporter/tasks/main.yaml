@@ -1,0 +1,28 @@
+---
+- name: Create the project directory
+  ansible.builtin.file:
+    path: "{{ ops_solana_exporter_dir }}"
+    state: directory
+    owner: "{{ ops_solana_exporter_user }}"
+    group: "{{ ops_solana_exporter_group }}"
+    mode: "0755"
+  register: _ops_solana_exporter_dir
+
+# The RPC URL can carry an access token, so the file is not world-readable
+# and its content is kept out of the play output.
+- name: Write the Compose file
+  ansible.builtin.template:
+    src: docker-compose.yaml.j2
+    dest: "{{ ops_solana_exporter_dir }}/docker-compose.yaml"
+    owner: "{{ ops_solana_exporter_user }}"
+    group: "{{ ops_solana_exporter_group }}"
+    mode: "0600"
+  no_log: true
+
+# In check mode the project directory of a first install is not created, and
+# Compose has nothing to read.
+- name: Start the exporter
+  community.docker.docker_compose_v2:
+    project_src: "{{ ops_solana_exporter_dir }}"
+    state: present
+  when: not (ansible_check_mode and _ops_solana_exporter_dir is changed)

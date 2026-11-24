@@ -1,0 +1,64 @@
+---
+argument_specs:
+  main:
+    short_description: Runs solana-exporter in a container to export validator metrics
+    options:
+      ops_solana_exporter_version:
+        type: str
+        default: v3.2.0
+        description: Tag of the solana-exporter image.
+      ops_solana_exporter_image:
+        type: str
+        default: "ghcr.io/asymmetric-research/solana-exporter:{{ ops_solana_exporter_version }}"
+        description: Image with its tag. Set it if you run your own build.
+      ops_solana_exporter_instance:
+        type: str
+        default: solana-exporter
+        description: Name of the Compose service. Give each instance its own name if you apply the role more than once on a host.
+      ops_solana_exporter_rpc_url:
+        type: str
+        default: http://127.0.0.1:8899
+        description:
+          - RPC URL the exporter queries. The default is the node on the same host.
+          - The URL becomes a command line argument of the exporter, which every user on the host can read. The exporter has no other way to take it.
+      ops_solana_exporter_listen_address:
+        type: str
+        default: 127.0.0.1
+        description: Address the metrics endpoint binds to. An empty string means all interfaces.
+      ops_solana_exporter_listen_port:
+        type: int
+        default: 9179
+        description: Port of the metrics endpoint.
+      ops_solana_exporter_light_mode:
+        type: bool
+        default: true
+        description:
+          - In light mode the exporter reports only the metrics that no other node can report for this one.
+          - Light mode ignores O(ops_solana_exporter_nodekeys) and O(ops_solana_exporter_votekeys).
+      ops_solana_exporter_nodekeys:
+        type: list
+        elements: str
+        default: []
+        description: Identity public keys of validators to monitor. Only used without light mode.
+      ops_solana_exporter_votekeys:
+        type: list
+        elements: str
+        default: []
+        description: Vote account public keys of validators to monitor. Only used without light mode.
+      ops_solana_exporter_active_identities:
+        type: list
+        elements: str
+        default: []
+        description: Identity public keys with which the node counts as active in the metric C(solana_node_is_active).
+      ops_solana_exporter_dir:
+        type: path
+        default: "/opt/{{ ops_solana_exporter_instance }}"
+        description: Directory of the Compose project.
+      ops_solana_exporter_user:
+        type: str
+        default: root
+        description: Owner of the project directory and the Compose file.
+      ops_solana_exporter_group:
+        type: str
+        default: root
+        description: Group of the project directory and the Compose file.

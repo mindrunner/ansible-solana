@@ -1,0 +1,27 @@
+# Managed by Ansible, do not edit.
+services:
+  {{ ops_solana_exporter_instance }}:
+    image: {{ ops_solana_exporter_image }}
+    restart: always
+    network_mode: host
+    command:
+      - -rpc-url
+      - "{{ ops_solana_exporter_rpc_url }}"
+      - -listen-address
+      - "{{ ops_solana_exporter_listen_address }}:{{ ops_solana_exporter_listen_port }}"
+{% if ops_solana_exporter_light_mode %}
+      - -light-mode
+{% else %}
+{% for key in ops_solana_exporter_nodekeys %}
+      - -nodekey
+      - "{{ key }}"
+{% endfor %}
+{% for key in ops_solana_exporter_votekeys %}
+      - -votekey
+      - "{{ key }}"
+{% endfor %}
+{% endif %}
+{% for key in ops_solana_exporter_active_identities %}
+      - -active-identity
+      - "{{ key }}"
+{% endfor %}
