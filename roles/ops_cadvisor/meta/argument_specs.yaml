@@ -1,0 +1,38 @@
+---
+argument_specs:
+  main:
+    short_description: Runs cAdvisor in a container to export container metrics
+    options:
+      ops_cadvisor_version:
+        type: str
+        default: v0.55.1
+        description: Tag of the cAdvisor image.
+      ops_cadvisor_image:
+        type: str
+        default: "gcr.io/cadvisor/cadvisor:{{ ops_cadvisor_version }}"
+        description: Image with its tag. Set it if you pull cAdvisor from another registry.
+      ops_cadvisor_port:
+        type: int
+        default: 18080
+        description: Port on 127.0.0.1 where cAdvisor serves its metrics and its web interface.
+      ops_cadvisor_args:
+        type: list
+        elements: str
+        default: []
+        description: Command line arguments for cAdvisor, such as V(--disable_metrics=percpu,sched).
+      ops_cadvisor_memory_limit:
+        type: str
+        default: ""
+        description: Memory limit of the container, such as V(512m). Empty means no limit.
+      ops_cadvisor_dir:
+        type: path
+        default: /opt/cadvisor
+        description: Directory of the Compose project.
+      ops_cadvisor_user:
+        type: str
+        default: root
+        description: Owner of the project directory and the Compose file.
+      ops_cadvisor_group:
+        type: str
+        default: root
+        description: Group of the project directory and the Compose file.

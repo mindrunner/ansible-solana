@@ -1,0 +1,22 @@
+# Managed by Ansible, do not edit.
+services:
+  cadvisor:
+    image: {{ ops_cadvisor_image }}
+    restart: always
+{% if ops_cadvisor_args | length > 0 %}
+    command: {{ ops_cadvisor_args | to_json }}
+{% endif %}
+{% if ops_cadvisor_memory_limit | length > 0 %}
+    mem_limit: "{{ ops_cadvisor_memory_limit }}"
+{% endif %}
+    ports:
+      - "127.0.0.1:{{ ops_cadvisor_port }}:8080"
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+      - /dev/disk/:/dev/disk:ro
+    devices:
+      - /dev/kmsg
+    privileged: true
