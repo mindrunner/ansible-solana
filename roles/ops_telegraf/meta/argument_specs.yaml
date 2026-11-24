@@ -1,0 +1,52 @@
+---
+argument_specs:
+  main:
+    short_description: Installs Telegraf as a bridge from InfluxDB line protocol to Prometheus
+    options:
+      ops_telegraf_influxdb_address:
+        type: str
+        default: 127.0.0.1
+        description: Address the InfluxDB listener binds to. An empty string means all interfaces. The listener has no authentication.
+      ops_telegraf_influxdb_port:
+        type: int
+        default: 8086
+        description: Port of the InfluxDB listener, where a validator sends its metrics.
+      ops_telegraf_prometheus_address:
+        type: str
+        default: 127.0.0.1
+        description: Address the Prometheus endpoint binds to. An empty string means all interfaces.
+      ops_telegraf_prometheus_port:
+        type: int
+        default: 9273
+        description: Port of the Prometheus endpoint.
+      ops_telegraf_interval:
+        type: str
+        default: 10s
+        description: Collection interval of the Telegraf agent.
+      ops_telegraf_flush_interval:
+        type: str
+        default: 10s
+        description: Flush interval of the Telegraf agent.
+      ops_telegraf_influxdb_outputs:
+        type: list
+        elements: dict
+        default: []
+        description: InfluxDB servers that get a copy of every metric, next to the Prometheus endpoint.
+        options:
+          url:
+            type: str
+            required: true
+            description: URL of the InfluxDB server.
+          database:
+            type: str
+            required: true
+            description: Database to write to. Telegraf does not create it.
+          username:
+            type: str
+            default: ""
+            description: User name.
+          password:
+            type: str
+            default: ""
+            no_log: true
+            description: Password. It goes into C(/etc/default/telegraf), which only root can read, and not into the configuration file.
