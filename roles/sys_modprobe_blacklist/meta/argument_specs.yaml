@@ -1,0 +1,19 @@
+---
+argument_specs:
+  main:
+    short_description: Blacklists kernel modules and unloads them
+    options:
+      sys_modprobe_blacklist_modules:
+        type: list
+        elements: str
+        default: []
+        description: Kernel modules to blacklist. Each one gets the file /etc/modprobe.d/blacklist-<module>.conf.
+      sys_modprobe_blacklist_state:
+        type: str
+        default: present
+        choices:
+          - present
+          - absent
+        description:
+          - With C(present) the role writes the blacklist file of every listed module and tries to unload the module.
+          - With C(absent) the role removes those files. It does not load or unload a module.

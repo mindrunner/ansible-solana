@@ -1,0 +1,32 @@
+---
+- name: Write the blacklist files
+  ansible.builtin.copy:
+    content: "blacklist {{ item }}\n"
+    dest: "/etc/modprobe.d/blacklist-{{ item }}.conf"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ sys_modprobe_blacklist_modules }}"
+  when: sys_modprobe_blacklist_state == "present"
+
+# Best effort: a module that is in use cannot be unloaded and stays loaded
+# until the next reboot, so a failed rmmod must not fail the role.
+# rmmod and not community.general.modprobe: that module runs "modprobe -r",
+# which also removes the modules the named one depends on if they are unused.
+- name: Unload the blacklisted modules
+  ansible.builtin.command:
+    argv:
+      - rmmod
+      - "{{ item }}"
+  loop: "{{ sys_modprobe_blacklist_modules }}"
+  register: _sys_modprobe_blacklist_unload
+  changed_when: _sys_modprobe_blacklist_unload.rc == 0
+  failed_when: false
+  when: sys_modprobe_blacklist_state == "present"
+
+- name: Remove the blacklist files
+  ansible.builtin.file:
+    path: "/etc/modprobe.d/blacklist-{{ item }}.conf"
+    state: absent
+  loop: "{{ sys_modprobe_blacklist_modules }}"
+  when: sys_modprobe_blacklist_state == "absent"

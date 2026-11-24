@@ -1,0 +1,3 @@
+---
+sys_modprobe_blacklist_modules: []
+sys_modprobe_blacklist_state: present
