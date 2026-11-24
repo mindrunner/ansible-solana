@@ -1,0 +1,117 @@
+---
+# In check mode the units of a first install are not there yet, and
+# systemd_service fails when it has to start a unit it cannot find.
+- name: Read the state of the cpupower-performance unit
+  ansible.builtin.systemd_service:
+    name: cpupower-performance.service
+  register: _sys_cpupower_unit_cpupower_performance
+
+- name: Read the state of the cpufrequtils unit
+  ansible.builtin.systemd_service:
+    name: cpufrequtils
+  register: _sys_cpupower_unit_cpufrequtils
+
+# A host without frequency scaling does not have this file.
+- name: Look for the list of available governors
+  ansible.builtin.stat:
+    path: /sys/devices/system/cpu/cpu0/cpufreq/scaling_available_governors
+  register: _sys_cpupower_governors_file
+
+- name: Read the list of available governors
+  ansible.builtin.slurp:
+    src: /sys/devices/system/cpu/cpu0/cpufreq/scaling_available_governors
+  register: _sys_cpupower_governors
+  when: _sys_cpupower_governors_file.stat.exists
+
+- name: Note whether the host offers the governor
+  ansible.builtin.set_fact:
+    _sys_cpupower_governor_available: >-
+      {{ sys_cpupower_governor in (_sys_cpupower_governors.content | default('') | b64decode).split() }}
+
+- name: Set the governor with cpufrequtils (Ubuntu)
+  when: ansible_facts['distribution'] == 'Ubuntu'
+  block:
+    - name: Install cpufrequtils
+      ansible.builtin.apt:
+        name: cpufrequtils
+        state: present
+
+    # No owner, group or mode: the init script belongs to the package.
+    - name: Set the governor in the cpufrequtils init script
+      ansible.builtin.lineinfile:
+        path: /etc/init.d/cpufrequtils
+        regexp: "^#?GOVERNOR=.*"
+        line: "GOVERNOR='{{ sys_cpupower_governor }}'"
+      when: _sys_cpupower_governor_available
+      notify: Restart cpufrequtils
+
+    - name: Enable and start cpufrequtils
+      ansible.builtin.systemd_service:
+        name: cpufrequtils
+        enabled: true
+        state: started
+      when:
+        - _sys_cpupower_governor_available
+        - not ansible_check_mode or _sys_cpupower_unit_cpufrequtils.status.LoadState != 'not-found'
+
+# Debian 13 has no cpufrequtils package. There cpupower sets the governor,
+# from a oneshot unit at boot.
+- name: Set the governor with cpupower (Debian)
+  when: ansible_facts['distribution'] == 'Debian'
+  block:
+    - name: Install linux-cpupower
+      ansible.builtin.apt:
+        name: linux-cpupower
+        state: present
+
+    - name: Install the unit that sets the governor at boot
+      ansible.builtin.template:
+        src: cpupower-performance.service.j2
+        dest: /etc/systemd/system/cpupower-performance.service
+        owner: root
+        group: root
+        mode: "0644"
+      when: _sys_cpupower_governor_available
+      notify: Restart cpupower-performance
+
+    - name: Enable and start the unit
+      ansible.builtin.systemd_service:
+        name: cpupower-performance.service
+        enabled: true
+        state: started
+        daemon_reload: true
+      when:
+        - _sys_cpupower_governor_available
+        - not ansible_check_mode or _sys_cpupower_unit_cpupower_performance.status.LoadState != 'not-found'
+
+# Ubuntu 26.04 ships tuned enabled in auto mode, which picks the "balanced"
+# profile (governor schedutil). At boot tuned and the cpufrequtils init script
+# both write the governor within the same second and the last writer wins per
+# core, so cores can end up on schedutil. A tuned profile that sets the same
+# governor removes the race. A host without a running tuned daemon is left
+# alone.
+- name: Gather service facts
+  ansible.builtin.service_facts:
+
+- name: Keep a running tuned daemon on the same governor
+  when: ansible_facts.services.get('tuned.service', {}).get('state', '') == 'running'
+  block:
+    - name: Look for the active tuned profile
+      ansible.builtin.stat:
+        path: /etc/tuned/active_profile
+      register: _sys_cpupower_active_profile_file
+
+    - name: Read the active tuned profile
+      ansible.builtin.slurp:
+        src: /etc/tuned/active_profile
+      register: _sys_cpupower_active_profile
+      when: _sys_cpupower_active_profile_file.stat.exists
+
+    - name: Pin tuned to the profile
+      ansible.builtin.command:
+        argv:
+          - tuned-adm
+          - profile
+          - "{{ sys_cpupower_tuned_profile }}"
+      changed_when: true
+      when: (_sys_cpupower_active_profile.content | default('') | b64decode | trim) != sys_cpupower_tuned_profile

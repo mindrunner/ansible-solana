@@ -1,0 +1,20 @@
+---
+argument_specs:
+  main:
+    short_description: Sets the CPU frequency governor
+    options:
+      sys_cpupower_governor:
+        type: str
+        default: performance
+        description:
+          - CPU frequency governor to set.
+          - The role sets it only if the host lists it in C(/sys/devices/system/cpu/cpu0/cpufreq/scaling_available_governors).
+          - A host without frequency scaling does not have that file, and the role sets no governor there.
+      sys_cpupower_tuned_profile:
+        type: str
+        default: latency-performance
+        description:
+          - Profile that the role pins a running tuned daemon to, with C(tuned-adm profile).
+          - A host without a running tuned daemon is not touched.
+          - The profile has to set the same governor as O(sys_cpupower_governor).
+          - If it does not, tuned and the role both write the governor at boot and the last writer wins.

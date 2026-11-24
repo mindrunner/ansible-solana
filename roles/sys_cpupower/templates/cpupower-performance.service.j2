@@ -1,0 +1,12 @@
+# Managed by Ansible, do not edit.
+[Unit]
+Description=Set the {{ sys_cpupower_governor }} CPU frequency governor
+After=tuned.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/cpupower frequency-set --governor {{ sys_cpupower_governor }}
+
+[Install]
+WantedBy=multi-user.target

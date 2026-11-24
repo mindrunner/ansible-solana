@@ -1,0 +1,12 @@
+---
+- name: Restart cpufrequtils
+  ansible.builtin.systemd_service:
+    name: cpufrequtils
+    state: restarted
+  when: not ansible_check_mode or _sys_cpupower_unit_cpufrequtils.status.LoadState != 'not-found'
+
+- name: Restart cpupower-performance
+  ansible.builtin.systemd_service:
+    name: cpupower-performance.service
+    state: restarted
+  when: not ansible_check_mode or _sys_cpupower_unit_cpupower_performance.status.LoadState != 'not-found'
