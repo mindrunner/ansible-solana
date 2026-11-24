@@ -1,0 +1,156 @@
+---
+- name: Check that the member list is not empty
+  ansible.builtin.assert:
+    that:
+      - sys_bond_interfaces | length > 0
+    quiet: true
+    fail_msg: sys_bond_interfaces is empty. Set it to the interfaces that form the bond.
+
+- name: Gather network facts
+  ansible.builtin.setup:
+    gather_subset:
+      - network
+
+- name: Create the bond
+  when: sys_bond_name not in ansible_facts['interfaces']
+  block:
+    - name: Check that every member exists on the host
+      ansible.builtin.assert:
+        that:
+          - item in ansible_facts['interfaces']
+        quiet: true
+        fail_msg: >-
+          sys_bond_interfaces member '{{ item }}' does not exist on {{ inventory_hostname }}.
+          Available: {{ ansible_facts['interfaces'] | reject('equalto', 'lo') | sort | join(', ') }}.
+          Set sys_bond_interfaces to interfaces from that list.
+      loop: "{{ sys_bond_interfaces }}"
+
+    - name: Look for the netplan files
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop: "{{ sys_bond_netplan_files }}"
+      register: _sys_bond_netplan_stat
+
+    - name: Collect the netplan files that exist
+      ansible.builtin.set_fact:
+        _sys_bond_netplan_found: "{{ _sys_bond_netplan_stat.results | selectattr('stat.exists') | map(attribute='item') | list }}"
+
+    - name: Check that exactly one netplan file exists
+      ansible.builtin.assert:
+        that:
+          - _sys_bond_netplan_found | length == 1
+        quiet: true
+        fail_msg: >-
+          Exactly one of the files in sys_bond_netplan_files has to exist on {{ inventory_hostname }},
+          found {{ _sys_bond_netplan_found | length }}
+          ({{ _sys_bond_netplan_found | join(', ') if _sys_bond_netplan_found | length > 0 else 'none' }}).
+          Set sys_bond_netplan_files to the one netplan file that configures the members.
+
+    - name: Select the netplan file
+      ansible.builtin.set_fact:
+        _sys_bond_netplan_file: "{{ _sys_bond_netplan_found[0] }}"
+
+    - name: Read the netplan file
+      ansible.builtin.slurp:
+        src: "{{ _sys_bond_netplan_file }}"
+      register: _sys_bond_netplan_raw
+
+    - name: Parse the netplan file
+      ansible.builtin.set_fact:
+        _sys_bond_netplan: "{{ _sys_bond_netplan_raw.content | b64decode | from_yaml }}"
+
+    - name: Find the members that have static addresses
+      ansible.builtin.set_fact:
+        _sys_bond_static_members: >-
+          {{ sys_bond_interfaces
+             | select('in', (_sys_bond_netplan.network.ethernets | default({})).keys() | list)
+             | select('in', (_sys_bond_netplan.network.ethernets | default({}))
+                 | dict2items
+                 | selectattr('value.addresses', 'defined')
+                 | map(attribute='key')
+                 | list)
+             | list }}
+
+    - name: Check that a member has static addresses
+      ansible.builtin.assert:
+        that:
+          - _sys_bond_static_members | length > 0
+        quiet: true
+        fail_msg: >-
+          None of the members ({{ sys_bond_interfaces | join(', ') }}) has an addresses key
+          under ethernets in {{ _sys_bond_netplan_file }}.
+          The bond takes its addresses from a member, so give one of them static addresses
+          in that file or set sys_bond_interfaces to the interfaces that have them.
+
+    - name: Take the configuration of the first member with static addresses
+      ansible.builtin.set_fact:
+        _sys_bond_primary: "{{ _sys_bond_netplan.network.ethernets[_sys_bond_static_members | first] }}"
+
+    - name: Build the bond configuration
+      ansible.builtin.set_fact:
+        _sys_bond_config:
+          interfaces: "{{ sys_bond_interfaces }}"
+          macaddress: "{{ _sys_bond_primary.match.macaddress | default(_sys_bond_primary.macaddress | default(omit)) }}"
+          addresses: "{{ _sys_bond_primary.addresses }}"
+          mtu: "{{ _sys_bond_primary.mtu | default(sys_bond_mtu_fallback) }}"
+          nameservers: "{{ _sys_bond_primary.nameservers | default(omit) }}"
+          parameters:
+            mode: "{{ sys_bond_mode }}"
+            transmit-hash-policy: "{{ sys_bond_transmit_hash_policy }}"
+            lacp-rate: "{{ sys_bond_lacp_rate }}"
+            mii-monitor-interval: "{{ sys_bond_mii_monitor_interval }}"
+            up-delay: "{{ sys_bond_up_delay }}"
+            down-delay: "{{ sys_bond_down_delay }}"
+
+    - name: Copy the gateways and routes to the bond
+      ansible.builtin.set_fact:
+        _sys_bond_config: "{{ _sys_bond_config | combine({item: _sys_bond_primary[item]}) }}"
+      loop:
+        - gateway4
+        - gateway6
+        - routes
+      when: _sys_bond_primary[item] is defined
+
+    # A member keeps only what a bond member may carry. Its addresses, routes
+    # and name servers are on the bond now. Other interfaces stay as they are.
+    - name: Strip the members
+      ansible.builtin.set_fact:
+        _sys_bond_ethernets: >-
+          {{ _sys_bond_ethernets | default(_sys_bond_netplan.network.ethernets | default({})) | combine({
+            item: (_sys_bond_netplan.network.ethernets | default({})).get(item, {})
+                  | dict2items
+                  | selectattr('key', 'in', ['match', 'set-name', 'mtu', 'optional'])
+                  | items2dict
+          }) }}
+      loop: "{{ sys_bond_interfaces }}"
+
+    - name: Add the bond to the netplan configuration
+      ansible.builtin.set_fact:
+        _sys_bond_netplan_new: >-
+          {{ _sys_bond_netplan | combine({
+            'network': _sys_bond_netplan.network | combine({
+              'ethernets': _sys_bond_ethernets,
+              'bonds': (_sys_bond_netplan.network.bonds | default({})) | combine({sys_bond_name: _sys_bond_config})
+            })
+          }) }}
+
+    - name: Write the netplan file
+      ansible.builtin.copy:
+        content: "{{ _sys_bond_netplan_new | to_nice_yaml(indent=2) }}"
+        dest: "{{ _sys_bond_netplan_file }}"
+        owner: root
+        group: root
+        mode: "0600"
+        backup: true
+
+    # The block only runs while the bond is missing, so a successful apply
+    # always changes the host.
+    - name: Apply the netplan configuration
+      ansible.builtin.command:
+        cmd: netplan apply
+      changed_when: true
+
+    - name: Wait until the host answers again
+      ansible.builtin.wait_for_connection:
+        delay: 5
+        timeout: 60

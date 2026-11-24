@@ -1,0 +1,55 @@
+---
+argument_specs:
+  main:
+    short_description: Bonds network interfaces with netplan
+    options:
+      sys_bond_interfaces:
+        type: list
+        elements: str
+        required: true
+        description:
+          - Interfaces that become the members of the bond. Each of them has to exist on the host.
+          - One of them has to have static addresses in the netplan file.
+          - The bond gets the addresses, MTU, name servers, gateways and routes of the first member in this list that has them.
+      sys_bond_name:
+        type: str
+        default: bond0
+        description: Name of the bond interface. If an interface with this name exists on the host, the role changes nothing.
+      sys_bond_mode:
+        type: str
+        default: 802.3ad
+        description: Value of C(mode) in the C(parameters) of the bond.
+      sys_bond_transmit_hash_policy:
+        type: str
+        default: layer3+4
+        description: Value of C(transmit-hash-policy) in the C(parameters) of the bond.
+      sys_bond_lacp_rate:
+        type: str
+        default: fast
+        description: Value of C(lacp-rate) in the C(parameters) of the bond.
+      sys_bond_mii_monitor_interval:
+        type: str
+        default: "100"
+        description: Value of C(mii-monitor-interval) in the C(parameters) of the bond.
+      sys_bond_up_delay:
+        type: str
+        default: "0"
+        description: Value of C(up-delay) in the C(parameters) of the bond.
+      sys_bond_down_delay:
+        type: str
+        default: "0"
+        description: Value of C(down-delay) in the C(parameters) of the bond.
+      sys_bond_mtu_fallback:
+        type: int
+        default: 1500
+        description: MTU of the bond if the member it takes its addresses from has no C(mtu) in the netplan file.
+      sys_bond_netplan_files:
+        type: list
+        elements: str
+        default:
+          - /etc/netplan/99-static-conf.yaml
+          - /etc/netplan/50-cloud-init.yaml
+          - /etc/netplan/01-netcfg.yaml
+        description:
+          - Paths of the netplan files the role looks for.
+          - Exactly one of them has to exist on the host. The role rewrites that file.
