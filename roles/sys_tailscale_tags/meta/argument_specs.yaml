@@ -1,0 +1,25 @@
+---
+argument_specs:
+  main:
+    short_description: Sets the tags of a Tailscale node through the Tailscale API
+    options:
+      sys_tailscale_tags_wanted:
+        type: list
+        elements: str
+        required: true
+        description: Tags the node should have, with or without the C(tag:) prefix. The role replaces the node's tags with this list.
+      sys_tailscale_tags_api_key:
+        type: str
+        required: true
+        no_log: true
+        description:
+          - Credential for the Tailscale API, an OAuth client secret or an API access token.
+          - A value that starts with C(tskey-client-) is used as OAuth client secret and exchanged for an access token first.
+          - Any other value is sent as the API access token itself.
+      sys_tailscale_tags_oauth_owner_tag:
+        type: str
+        default: ""
+        description:
+          - Tag the OAuth access token is requested for, with or without the C(tag:) prefix.
+          - Needed when O(sys_tailscale_tags_api_key) is an OAuth client secret.
+          - The tag has to own the tags in O(sys_tailscale_tags_wanted) in your tailnet policy.
