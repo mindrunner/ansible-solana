@@ -1,0 +1,17 @@
+---
+- name: Stop the units before the reboot
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    state: stopped
+  loop: "{{ sys_reboot_stop_units }}"
+  register: _sys_reboot_stop
+  # The module fails with this message when the host does not have the unit,
+  # which is fine on a host that never ran it. Any other failure has to stop
+  # the role before the reboot.
+  failed_when:
+    - _sys_reboot_stop is failed
+    - "'Could not find the requested service' not in (_sys_reboot_stop.msg | default(''))"
+
+- name: Reboot the host
+  ansible.builtin.reboot:
+    reboot_timeout: "{{ sys_reboot_timeout }}"

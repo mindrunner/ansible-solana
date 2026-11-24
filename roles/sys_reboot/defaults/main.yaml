@@ -1,0 +1,4 @@
+---
+sys_reboot_stop_units: []
+# The default of ansible.builtin.reboot.
+sys_reboot_timeout: 600
