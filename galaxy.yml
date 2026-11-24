@@ -1,0 +1,26 @@
+---
+namespace: mindrunner
+name: solana
+version: 0.1.0
+readme: README.md
+authors:
+  - lukas (mindrunner)
+description: Roles for hosts that run a Solana validator or RPC node
+license:
+  - Apache-2.0
+tags:
+  - solana
+  - validator
+  - blockchain
+  - infrastructure
+  - linux
+  - monitoring
+dependencies: {}
+repository: https://github.com/mindrunner/ansible-solana
+documentation: https://github.com/mindrunner/ansible-solana/tree/main/docs
+homepage: https://github.com/mindrunner/ansible-solana
+issues: https://github.com/mindrunner/ansible-solana/issues
+build_ignore:
+  - .github
+  - .venv
+  - tests
