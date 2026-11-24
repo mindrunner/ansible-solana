@@ -1,0 +1,53 @@
+---
+# The name sorts after the packaged audit.rules, so the settings below are
+# loaded after the packaged ones.
+sys_auditd_rules_file: sys_auditd.rules
+
+sys_auditd_backlog_limit: 8192
+# 0: the kernel does not wait when the backlog limit is reached.
+sys_auditd_backlog_wait_time: 0
+sys_auditd_failure_mode: 1
+
+sys_auditd_watched_files:
+  - path: /etc/passwd
+    perm: wa
+    key: identity
+  - path: /etc/shadow
+    perm: wa
+    key: identity
+  - path: /etc/group
+    perm: wa
+    key: identity
+  - path: /etc/gshadow
+    perm: wa
+    key: identity
+  - path: /etc/sudoers
+    perm: wa
+    key: sudoers
+  - path: /etc/ssh/sshd_config
+    perm: wa
+    key: sshd
+
+sys_auditd_watched_dirs:
+  - path: /etc/sudoers.d
+    perm: wa
+    key: sudoers
+  - path: /etc/ssh/sshd_config.d
+    perm: wa
+    key: sshd
+  - path: /etc/systemd/system
+    perm: wa
+    key: systemd
+  - path: /etc/cron.d
+    perm: wa
+    key: cron
+  - path: /var/spool/cron
+    perm: wa
+    key: cron
+  - path: /root/.ssh
+    perm: wa
+    key: ssh_keys
+
+sys_auditd_extra_watched_dirs: []
+
+sys_auditd_syscall_rules_enabled: true
