@@ -1,0 +1,7 @@
+---
+sys_ufw_docker_allow: []
+sys_ufw_docker_trusted_interfaces: []
+# "+" is the iptables wildcard.
+sys_ufw_docker_bridge_interfaces:
+  - docker0
+  - br-+

@@ -1,0 +1,4 @@
+---
+- name: Reload ufw for the Docker block
+  community.general.ufw:
+    state: reloaded

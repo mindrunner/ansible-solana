@@ -1,0 +1,37 @@
+---
+- name: Add the ufw-docker block to the after rules of ufw
+  ansible.builtin.blockinfile:
+    path: "/etc/ufw/{{ item.file }}"
+    marker: "# {mark} UFW AND DOCKER (sys_ufw_docker)"
+    block: "{{ lookup('ansible.builtin.template', 'ufw-docker.rules.j2', template_vars={'chain_prefix': item.prefix}) }}"
+  loop:
+    - {file: after.rules, prefix: ufw}
+    - {file: after6.rules, prefix: ufw6}
+  loop_control:
+    label: "{{ item.file }}"
+  notify: Reload ufw for the Docker block
+
+- name: Check that an item without a port has a source
+  ansible.builtin.assert:
+    that:
+      - item.port is defined or item.source | default('') | length > 0
+    fail_msg: "An item of sys_ufw_docker_allow without port needs a source: {{ item }}"
+    quiet: true
+  loop: "{{ sys_ufw_docker_allow }}"
+
+- name: Allow the published container ports
+  community.general.ufw:
+    rule: allow
+    route: true
+    proto: "{{ item.proto | default('any') }}"
+    from_ip: "{{ item.source | default('any') }}"
+    to_port: "{{ (item.port | string) if item.port is defined else omit }}"
+    comment: "sys_ufw_docker: {{ item.comment | default(item.port | default('all ports')) }}"
+    delete: "{{ item.state | default('present') == 'absent' }}"
+  loop: "{{ sys_ufw_docker_allow }}"
+  loop_control:
+    label: "{{ item.proto | default('any') }}/{{ item.port | default('all') }} from {{ item.source | default('any') }}"
+
+# The block has to be loaded before a later role starts a container.
+- name: Reload ufw now if the block changed
+  ansible.builtin.meta: flush_handlers

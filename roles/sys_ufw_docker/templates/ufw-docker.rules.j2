@@ -1,0 +1,17 @@
+*filter
+:{{ chain_prefix }}-user-forward - [0:0]
+:{{ chain_prefix }}-docker-logging-deny - [0:0]
+:DOCKER-USER - [0:0]
+-A DOCKER-USER -j {{ chain_prefix }}-user-forward
+-A DOCKER-USER -m conntrack --ctstate RELATED,ESTABLISHED -j RETURN
+-A DOCKER-USER -m conntrack --ctstate INVALID -j DROP
+{% for iface in sys_ufw_docker_bridge_interfaces + sys_ufw_docker_trusted_interfaces %}
+-A DOCKER-USER -i {{ iface }} -j RETURN
+{% endfor %}
+{% for iface in sys_ufw_docker_bridge_interfaces %}
+-A DOCKER-USER -o {{ iface }} -m conntrack --ctstate NEW -j {{ chain_prefix }}-docker-logging-deny
+{% endfor %}
+-A DOCKER-USER -j RETURN
+-A {{ chain_prefix }}-docker-logging-deny -m limit --limit 3/min --limit-burst 10 -j LOG --log-prefix "[UFW DOCKER BLOCK] "
+-A {{ chain_prefix }}-docker-logging-deny -j DROP
+COMMIT

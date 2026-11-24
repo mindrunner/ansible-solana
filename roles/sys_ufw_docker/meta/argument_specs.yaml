@@ -1,0 +1,53 @@
+---
+argument_specs:
+  main:
+    short_description: Makes ufw filter the published ports of Docker containers
+    options:
+      sys_ufw_docker_allow:
+        type: list
+        elements: dict
+        default: []
+        description: Published container ports that the outside may reach. Each item becomes a C(ufw route allow) rule.
+        options:
+          port:
+            type: str
+            description:
+              - Container port, such as V(443) or V(8000:8050). ufw sees the packet after Docker has rewritten its destination.
+              - Leave it out to allow every container port. The item then needs a O(sys_ufw_docker_allow[].source).
+          proto:
+            type: str
+            default: any
+            choices:
+              - tcp
+              - udp
+              - any
+            description: Protocol.
+          source:
+            type: str
+            default: any
+            description: Address or network in CIDR notation, IPv4 or IPv6.
+          host_port:
+            type: str
+            description: Published host port if it differs from the container port. This role does not use it.
+          state:
+            type: str
+            default: present
+            choices:
+              - present
+              - absent
+            description: V(absent) removes a rule that an earlier run added.
+          comment:
+            type: str
+            description: Comment of the ufw rule. The default is the port.
+      sys_ufw_docker_trusted_interfaces:
+        type: list
+        elements: str
+        default: []
+        description: Interfaces whose incoming traffic may reach every container port, such as the interface of a VPN.
+      sys_ufw_docker_bridge_interfaces:
+        type: list
+        elements: str
+        default:
+          - docker0
+          - br-+
+        description: The Docker bridges. V(+) is the iptables wildcard.
