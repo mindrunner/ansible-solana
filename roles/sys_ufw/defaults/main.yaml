@@ -1,0 +1,10 @@
+---
+sys_ufw_ports: []
+sys_ufw_source_rules: []
+sys_ufw_trusted_interfaces: []
+sys_ufw_trusted_sources: []
+sys_ufw_blocked_sources: []
+sys_ufw_ssh_port: 22
+sys_ufw_ssh_public_enabled: true
+sys_ufw_logging: "off"
+sys_ufw_reset_enabled: false

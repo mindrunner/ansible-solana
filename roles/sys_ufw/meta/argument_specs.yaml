@@ -1,0 +1,68 @@
+---
+argument_specs:
+  main:
+    short_description: Sets up the ufw firewall with default deny for incoming traffic
+    options:
+      sys_ufw_ports:
+        type: list
+        elements: str
+        default: []
+        description:
+          - Ports that are open to everyone, as V(443/tcp), V(8000:8020/udp) or V(8899) for both protocols.
+          - A port you take off the list stays open until a run with O(sys_ufw_reset_enabled).
+      sys_ufw_source_rules:
+        type: list
+        elements: dict
+        default: []
+        description: Ports that are open to one source only.
+        options:
+          source:
+            type: str
+            required: true
+            description: Address or network in CIDR notation.
+          port:
+            type: str
+            required: true
+            description: Port with its protocol, as V(8082/tcp).
+      sys_ufw_trusted_interfaces:
+        type: list
+        elements: str
+        default: []
+        description: Interfaces on which all incoming traffic is allowed, such as the interface of a VPN.
+      sys_ufw_trusted_sources:
+        type: list
+        elements: str
+        default: []
+        description: Addresses or networks that may reach every port.
+      sys_ufw_blocked_sources:
+        type: list
+        elements: str
+        default: []
+        description: Addresses or networks whose traffic is denied.
+      sys_ufw_ssh_port:
+        type: int
+        default: 22
+        description: Port of the SSH server.
+      sys_ufw_ssh_public_enabled:
+        type: bool
+        default: true
+        description:
+          - If V(true), O(sys_ufw_ssh_port) is open to everyone.
+          - If V(false), the role deletes that rule. SSH then has to come in through a trusted interface, a trusted source or a source rule.
+      sys_ufw_logging:
+        type: str
+        default: "off"
+        choices:
+          - "on"
+          - "off"
+          - low
+          - medium
+          - high
+          - full
+        description: Log level of ufw.
+      sys_ufw_reset_enabled:
+        type: bool
+        default: false
+        description:
+          - If V(true), the role deletes all ufw rules before it adds its own. This is the way to get rid of rules that are no longer in the lists.
+          - Meant for a single run, for example with C(-e sys_ufw_reset_enabled=true).
