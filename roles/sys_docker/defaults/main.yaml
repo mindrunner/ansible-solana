@@ -1,0 +1,19 @@
+---
+# Debian's docker.io only recommends its CLI. Docker's compose plugin pulls
+# docker-buildx-plugin there, which conflicts with Debian's docker-buildx, so
+# Debian gets its own docker-compose package, which provides "docker compose".
+sys_docker_distribution_packages:
+  Ubuntu:
+    - docker.io
+    - docker-compose-plugin
+  Debian:
+    - docker.io
+    - docker-cli
+    - docker-compose
+sys_docker_packages: "{{ sys_docker_distribution_packages[ansible_facts['distribution']] }}"
+# Debian's docker.io recommends needrestart, which restarts services after
+# upgrades.
+sys_docker_install_recommends: "{{ ansible_facts['distribution'] != 'Debian' }}"
+# Only the Ubuntu package list takes a package from Docker's repository.
+sys_docker_repo_enabled: "{{ ansible_facts['distribution'] == 'Ubuntu' }}"
+sys_docker_repo_architecture: "{{ {'x86_64': 'amd64', 'aarch64': 'arm64'}[ansible_facts['architecture']] }}"
