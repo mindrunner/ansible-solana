@@ -1,0 +1,44 @@
+# Managed by Ansible, do not edit.
+[Unit]
+Description=Validator key activity watch
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User={{ ops_key_activity_watch_user }}
+Group={{ ops_key_activity_watch_group }}
+{% if ops_key_activity_watch_textfile_group | length > 0 %}
+SupplementaryGroups={{ ops_key_activity_watch_textfile_group }}
+{% endif %}
+EnvironmentFile={{ ops_key_activity_watch_config_dir }}/env
+ExecStart=/usr/bin/python3 -I {{ ops_key_activity_watch_script_path }} --config {{ ops_key_activity_watch_config_dir }}/config.json
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=key-activity-watch
+UMask=0027
+TimeoutStartSec=5min
+StateDirectory={{ ops_key_activity_watch_state_dir | basename }}
+StateDirectoryMode=0750
+
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectHostname=true
+ProtectClock=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+SystemCallArchitectures=native
+ReadWritePaths={{ ops_key_activity_watch_textfile_dir }}

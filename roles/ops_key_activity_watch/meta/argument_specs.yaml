@@ -1,0 +1,81 @@
+---
+argument_specs:
+  main:
+    short_description: Watches validator accounts for transactions that move funds or authority to unknown addresses
+    options:
+      ops_key_activity_watch_state:
+        type: str
+        default: present
+        choices:
+          - present
+          - absent
+        description: V(absent) stops the timer and removes the units, the script, the configuration, the state and the metrics file.
+      ops_key_activity_watch_networks:
+        type: dict
+        default: {}
+        description:
+          - What to watch, per network. The key is a network name of your choice, such as V(mainnet). Needed with the state V(present).
+          - C(validators) maps a validator name to its accounts, C(identity), C(vote) and C(withdrawer), each a public key.
+          - C(allowed_destinations) maps a name to a public key that the validator accounts may pay or hand authority to.
+          - C(allowed_programs) maps a name to a program whose payees count as known.
+          - C(tracked_wallets) maps a case name to named public keys. Every outflow from them is an event.
+          - C(deposit_addresses) maps a case name to named public keys. Every inflow to them is an event.
+      ops_key_activity_watch_rpc_urls:
+        type: dict
+        default: {}
+        no_log: true
+        description:
+          - RPC URL per network, with the names of O(ops_key_activity_watch_networks) as keys.
+          - The URLs go into an environment file that only root and the watcher's group can read.
+      ops_key_activity_watch_textfile_dir:
+        type: str
+        default: ""
+        description:
+          - Directory of a Prometheus textfile collector. The watcher writes C(key_activity_watch.prom) there. Needed with the state V(present).
+          - The directory has to exist and the watcher's account has to be able to write to it.
+      ops_key_activity_watch_textfile_group:
+        type: str
+        default: ""
+        description:
+          - Group that may write to O(ops_key_activity_watch_textfile_dir). The watcher's account is added to it.
+          - Leave it empty if the account can write to the directory another way.
+      ops_key_activity_watch_interval:
+        type: str
+        default: 30s
+        description: Time between two runs, as a systemd time span.
+      ops_key_activity_watch_min_outflow_sol:
+        type: float
+        default: 0.01
+        description: SOL a validator account has to lose in one transaction to count. Inflows to deposit addresses use the same limit.
+      ops_key_activity_watch_min_token_amount:
+        type: float
+        default: 1
+        description: Tokens, in whole units, an inflow to a deposit address has to have to count.
+      ops_key_activity_watch_tracked_min_sol:
+        type: float
+        default: 1
+        description: SOL an outflow from a tracked wallet has to have to count.
+      ops_key_activity_watch_tracked_min_token:
+        type: float
+        default: 100
+        description: Tokens, in whole units, an outflow from a tracked wallet has to have to count.
+      ops_key_activity_watch_user:
+        type: str
+        default: key-activity-watch
+        description: System account the watcher runs as. The role creates it.
+      ops_key_activity_watch_group:
+        type: str
+        default: key-activity-watch
+        description: Primary group of that account. The role creates it.
+      ops_key_activity_watch_config_dir:
+        type: path
+        default: /etc/key-activity-watch
+        description: Directory of the configuration and the environment file.
+      ops_key_activity_watch_state_dir:
+        type: path
+        default: /var/lib/key-activity-watch
+        description: Directory where the watcher remembers what it has seen. It has to be directly under C(/var/lib).
+      ops_key_activity_watch_script_path:
+        type: path
+        default: /usr/local/bin/key-activity-watch
+        description: Path of the watcher script.

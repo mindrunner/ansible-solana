@@ -1,0 +1,12 @@
+# Managed by Ansible, do not edit.
+[Unit]
+Description=Run the validator key activity watch every {{ ops_key_activity_watch_interval }}
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec={{ ops_key_activity_watch_interval }}
+AccuracySec=1s
+Unit=key-activity-watch.service
+
+[Install]
+WantedBy=timers.target

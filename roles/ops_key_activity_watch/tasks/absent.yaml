@@ -1,0 +1,36 @@
+---
+- name: Look for the unit files
+  ansible.builtin.stat:
+    path: "/etc/systemd/system/{{ item }}"
+  loop:
+    - key-activity-watch.timer
+    - key-activity-watch.service
+  register: _ops_key_activity_watch_units
+
+- name: Stop and disable the units
+  ansible.builtin.systemd_service:
+    name: "{{ item.item }}"
+    enabled: false
+    state: stopped
+  loop: "{{ _ops_key_activity_watch_units.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when: item.stat.exists
+
+- name: Remove the files of the watcher
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /etc/systemd/system/key-activity-watch.timer
+    - /etc/systemd/system/key-activity-watch.service
+    - "{{ ops_key_activity_watch_config_dir }}"
+    - "{{ ops_key_activity_watch_state_dir }}"
+    - "{{ ops_key_activity_watch_script_path }}"
+  notify: Reload systemd after the key activity watch removal
+
+- name: Remove the metrics file
+  ansible.builtin.file:
+    path: "{{ ops_key_activity_watch_textfile_dir }}/key_activity_watch.prom"
+    state: absent
+  when: ops_key_activity_watch_textfile_dir | length > 0

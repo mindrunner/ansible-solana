@@ -1,0 +1,16 @@
+---
+ops_key_activity_watch_state: present
+ops_key_activity_watch_networks: {}
+ops_key_activity_watch_rpc_urls: {}
+ops_key_activity_watch_textfile_dir: ""
+ops_key_activity_watch_textfile_group: ""
+ops_key_activity_watch_interval: 30s
+ops_key_activity_watch_min_outflow_sol: 0.01
+ops_key_activity_watch_min_token_amount: 1
+ops_key_activity_watch_tracked_min_sol: 1
+ops_key_activity_watch_tracked_min_token: 100
+ops_key_activity_watch_user: key-activity-watch
+ops_key_activity_watch_group: key-activity-watch
+ops_key_activity_watch_config_dir: /etc/key-activity-watch
+ops_key_activity_watch_state_dir: /var/lib/key-activity-watch
+ops_key_activity_watch_script_path: /usr/local/bin/key-activity-watch
