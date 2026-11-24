@@ -1,0 +1,44 @@
+---
+- name: Create the directory of the release
+  ansible.builtin.file:
+    path: "{{ ops_abracadabra_install_dir }}/{{ ops_abracadabra_version }}"
+    state: directory
+    owner: "{{ ops_abracadabra_user }}"
+    group: "{{ ops_abracadabra_group }}"
+    mode: "0755"
+
+- name: Look for the release on the host
+  ansible.builtin.stat:
+    path: "{{ ops_abracadabra_install_dir }}/{{ ops_abracadabra_version }}/abracadabra"
+  register: _ops_abracadabra_release
+
+# Check mode creates no directories, so a release that is not on the host yet
+# can be neither downloaded nor unpacked there.
+- name: Download the release archive
+  ansible.builtin.get_url:
+    url: "{{ ops_abracadabra_download_url }}"
+    dest: "{{ ops_abracadabra_install_dir }}/{{ ops_abracadabra_version }}/abracadabra.tar.gz"
+    checksum: "{{ ops_abracadabra_checksum }}"
+    owner: "{{ ops_abracadabra_user }}"
+    group: "{{ ops_abracadabra_group }}"
+    mode: "0644"
+  when: not ansible_check_mode or _ops_abracadabra_release.stat.exists
+
+- name: Unpack the release archive
+  ansible.builtin.unarchive:
+    src: "{{ ops_abracadabra_install_dir }}/{{ ops_abracadabra_version }}/abracadabra.tar.gz"
+    dest: "{{ ops_abracadabra_install_dir }}/{{ ops_abracadabra_version }}"
+    remote_src: true
+    owner: "{{ ops_abracadabra_user }}"
+    group: "{{ ops_abracadabra_group }}"
+    mode: "0755"
+    creates: "{{ ops_abracadabra_install_dir }}/{{ ops_abracadabra_version }}/abracadabra"
+  when: not ansible_check_mode or _ops_abracadabra_release.stat.exists
+
+- name: Install the wrapper script
+  ansible.builtin.template:
+    src: abracadabra.j2
+    dest: "{{ ops_abracadabra_wrapper }}"
+    owner: "{{ ops_abracadabra_user }}"
+    group: "{{ ops_abracadabra_group }}"
+    mode: "0755"

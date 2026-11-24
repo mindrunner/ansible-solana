@@ -1,0 +1,48 @@
+---
+argument_specs:
+  main:
+    short_description: Installs abracadabra, a terminal viewer for validator logs
+    options:
+      ops_abracadabra_version:
+        type: str
+        default: v0.4.1
+        description: Release to install. Set O(ops_abracadabra_checksum) to match.
+      ops_abracadabra_download_url:
+        type: str
+        default: >-
+          https://github.com/a3mc/abracadabra/releases/download/{{ ops_abracadabra_version
+          }}/abracadabra-{{ ops_abracadabra_version }}-x86_64-unknown-linux-gnu.tar.gz
+        description: URL of the release archive. The project publishes x86_64 builds only.
+      ops_abracadabra_checksum:
+        type: str
+        default: sha256:2b84bbbd217a26b62b759f6fa61e3581adc76e1a11c7e7aa62872b84aaf23fd6
+        description: Checksum of the archive, as C(sha256:<hex>). The default belongs to the default version.
+      ops_abracadabra_install_dir:
+        type: path
+        default: /opt/abracadabra
+        description: Directory for the releases. Each version gets its own subdirectory.
+      ops_abracadabra_wrapper:
+        type: path
+        default: /usr/local/bin/abracadabra
+        description: Path of the wrapper script that starts abracadabra with the unit and the time range.
+      ops_abracadabra_user:
+        type: str
+        default: root
+        description: Owner of the installed files.
+      ops_abracadabra_group:
+        type: str
+        default: root
+        description: Group of the installed files.
+      ops_abracadabra_unit:
+        type: str
+        default: "{{ solana_unit }}"
+        description: Systemd unit whose journal abracadabra reads. The default is the shared variable C(solana_unit).
+      ops_abracadabra_since:
+        type: str
+        default: 1 hour ago
+        description: How far back the wrapper starts reading, as C(journalctl --since) takes it. Empty leaves the option out.
+      ops_abracadabra_extra_args:
+        type: list
+        elements: str
+        default: []
+        description: More arguments the wrapper passes to abracadabra.

@@ -1,0 +1,12 @@
+#!/bin/bash
+# Managed by Ansible, do not edit.
+set -euo pipefail
+exec "{{ ops_abracadabra_install_dir }}/{{ ops_abracadabra_version }}/abracadabra" \
+  --unit "{{ ops_abracadabra_unit }}" \
+{% if ops_abracadabra_since | length > 0 %}
+  --since "{{ ops_abracadabra_since }}" \
+{% endif %}
+{% for arg in ops_abracadabra_extra_args %}
+  {{ arg | quote }} \
+{% endfor %}
+  "$@"
