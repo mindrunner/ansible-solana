@@ -1,0 +1,24 @@
+---
+# In check mode the unit of a first install is not there yet, and
+# systemd_service fails when it has to start a unit it cannot find.
+- name: Read the state of the unit
+  ansible.builtin.systemd_service:
+    name: tailscaled
+  register: _sys_tailscale_unit
+
+- name: Restart tailscaled in the background
+  ansible.builtin.systemd_service:
+    name: tailscaled
+    state: restarted
+    daemon_reload: true
+  async: 60
+  poll: 0
+  when: not ansible_check_mode or _sys_tailscale_unit.status.LoadState != 'not-found'
+
+- name: Reset the connection
+  ansible.builtin.meta: reset_connection
+
+- name: Wait until the host answers again
+  ansible.builtin.wait_for_connection:
+    delay: 5
+    timeout: 180
