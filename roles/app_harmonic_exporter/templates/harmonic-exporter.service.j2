@@ -1,0 +1,42 @@
+# Managed by Ansible, do not edit.
+[Unit]
+Description=Harmonic API textfile exporter
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User={{ app_harmonic_exporter_user }}
+Group={{ app_harmonic_exporter_group }}
+{% if app_harmonic_exporter_textfile_group | length > 0 %}
+SupplementaryGroups={{ app_harmonic_exporter_textfile_group }}
+{% endif %}
+EnvironmentFile={{ app_harmonic_exporter_config_dir }}/env
+ExecStart=/usr/bin/python3 -I {{ app_harmonic_exporter_script_path }}
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=harmonic-exporter
+UMask=0027
+TimeoutStartSec=5min
+
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectHostname=true
+ProtectClock=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictAddressFamilies=AF_INET AF_INET6
+SystemCallArchitectures=native
+ReadWritePaths={{ app_harmonic_exporter_textfile_dir }}

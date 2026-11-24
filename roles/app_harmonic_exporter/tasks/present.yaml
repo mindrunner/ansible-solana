@@ -1,0 +1,81 @@
+---
+# In check mode the unit of a first install is not there yet, and
+# systemd_service fails when it has to start a unit it cannot find.
+- name: Read the state of the unit
+  ansible.builtin.systemd_service:
+    name: harmonic-exporter.timer
+  register: _app_harmonic_exporter_unit
+
+- name: Check the API key and the textfile directory
+  ansible.builtin.assert:
+    that:
+      - app_harmonic_exporter_api_key is match('^hv_live_[A-Za-z0-9_-]+$')
+      - app_harmonic_exporter_textfile_dir | length > 0
+    fail_msg: >-
+      Set app_harmonic_exporter_api_key to a Harmonic dashboard API key, which starts with hv_live_,
+      and app_harmonic_exporter_textfile_dir to the directory of your textfile collector.
+    quiet: true
+  no_log: true
+
+- name: Create the group of the exporter
+  ansible.builtin.group:
+    name: "{{ app_harmonic_exporter_group }}"
+    system: true
+
+- name: Create the account of the exporter
+  ansible.builtin.user:
+    name: "{{ app_harmonic_exporter_user }}"
+    group: "{{ app_harmonic_exporter_group }}"
+    groups: "{{ [app_harmonic_exporter_textfile_group] if app_harmonic_exporter_textfile_group | length > 0 else [] }}"
+    append: true
+    system: true
+    shell: /usr/sbin/nologin
+    home: "{{ app_harmonic_exporter_config_dir }}"
+    create_home: false
+
+- name: Create the configuration directory
+  ansible.builtin.file:
+    path: "{{ app_harmonic_exporter_config_dir }}"
+    state: directory
+    owner: root
+    group: "{{ app_harmonic_exporter_group }}"
+    mode: "0750"
+
+- name: Write the environment file with the API key
+  ansible.builtin.template:
+    src: env.j2
+    dest: "{{ app_harmonic_exporter_config_dir }}/env"
+    owner: root
+    group: "{{ app_harmonic_exporter_group }}"
+    mode: "0640"
+  no_log: true
+  notify: Restart the Harmonic exporter timer
+
+- name: Install the exporter script
+  ansible.builtin.copy:
+    src: harmonic-exporter.py
+    dest: "{{ app_harmonic_exporter_script_path }}"
+    owner: root
+    group: root
+    mode: "0755"
+  notify: Restart the Harmonic exporter timer
+
+- name: Install the systemd units
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - harmonic-exporter.service
+    - harmonic-exporter.timer
+  notify: Restart the Harmonic exporter timer
+
+- name: Enable and start the timer
+  ansible.builtin.systemd_service:
+    name: harmonic-exporter.timer
+    daemon_reload: true
+    enabled: true
+    state: started
+  when: not ansible_check_mode or _app_harmonic_exporter_unit.status.LoadState != 'not-found'

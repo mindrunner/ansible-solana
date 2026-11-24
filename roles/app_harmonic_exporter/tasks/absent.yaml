@@ -1,0 +1,35 @@
+---
+- name: Look for the unit files
+  ansible.builtin.stat:
+    path: "/etc/systemd/system/{{ item }}"
+  loop:
+    - harmonic-exporter.timer
+    - harmonic-exporter.service
+  register: _app_harmonic_exporter_units
+
+- name: Stop and disable the units
+  ansible.builtin.systemd_service:
+    name: "{{ item.item }}"
+    enabled: false
+    state: stopped
+  loop: "{{ _app_harmonic_exporter_units.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when: item.stat.exists
+
+- name: Remove the files of the exporter
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /etc/systemd/system/harmonic-exporter.timer
+    - /etc/systemd/system/harmonic-exporter.service
+    - "{{ app_harmonic_exporter_config_dir }}"
+    - "{{ app_harmonic_exporter_script_path }}"
+  notify: Reload systemd after the Harmonic exporter removal
+
+- name: Remove the metrics file
+  ansible.builtin.file:
+    path: "{{ app_harmonic_exporter_textfile_dir }}/harmonic.prom"
+    state: absent
+  when: app_harmonic_exporter_textfile_dir | length > 0
