@@ -1,0 +1,9 @@
+---
+ops_agave_watchdog_state: present
+ops_agave_watchdog_unit: "{{ solana_unit }}"
+# The node's own RPC port. The watchdog has to ask the node it restarts, so
+# this is never a remote endpoint.
+ops_agave_watchdog_rpc_url: http://127.0.0.1:8899
+ops_agave_watchdog_unhealthy_minutes: 15
+ops_agave_watchdog_startup_grace_minutes: 120
+ops_agave_watchdog_interval_seconds: 60

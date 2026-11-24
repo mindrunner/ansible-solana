@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# Managed by Ansible, do not edit.
+# Restarts the unit when it runs but stays unhealthy. systemd cannot recover
+# from that state, because Restart=always only acts when the process exits.
+# Started by agave-watchdog.timer.
+set -euo pipefail
+
+UNIT="{{ ops_agave_watchdog_unit }}"
+RPC_URL="{{ ops_agave_watchdog_rpc_url }}"
+UNHEALTHY_SECONDS={{ ops_agave_watchdog_unhealthy_minutes * 60 }}
+STARTUP_GRACE_SECONDS={{ ops_agave_watchdog_startup_grace_minutes * 60 }}
+STATE_DIR=/var/lib/agave-watchdog
+STATE_FILE="$STATE_DIR/unhealthy-since"
+
+mkdir -p "$STATE_DIR"
+now=$(date +%s)
+
+clear_state() { rm -f "$STATE_FILE"; }
+
+# Only a unit that systemd considers active is watched. Crashes and restarts
+# are the business of systemd.
+if [ "$(systemctl show -p ActiveState --value "$UNIT")" != "active" ]; then
+    clear_state
+    exit 0
+fi
+
+# Grace period after any start, including a restart by this script: the node
+# is unhealthy while it loads a snapshot and catches up. The same period keeps
+# the watchdog from restarting in a loop.
+started_at=$(date -d "$(systemctl show -p ActiveEnterTimestamp --value "$UNIT")" +%s)
+if (( now - started_at < STARTUP_GRACE_SECONDS )); then
+    clear_state
+    exit 0
+fi
+
+health=$(curl -sf -m 5 -X POST -H 'Content-Type: application/json' \
+    -d '{"jsonrpc":"2.0","id":1,"method":"getHealth"}' "$RPC_URL" 2>/dev/null \
+    | jq -r '.result // "unhealthy"' || echo "unreachable")
+
+if [ "$health" = "ok" ]; then
+    clear_state
+    exit 0
+fi
+
+if [ ! -f "$STATE_FILE" ]; then
+    echo "$now" > "$STATE_FILE"
+    echo "${UNIT} unhealthy (${health}), starting unhealthy timer"
+    exit 0
+fi
+
+elapsed=$(( now - $(cat "$STATE_FILE") ))
+if (( elapsed < UNHEALTHY_SECONDS )); then
+    echo "${UNIT} unhealthy (${health}) for ${elapsed}s, threshold ${UNHEALTHY_SECONDS}s"
+    exit 0
+fi
+
+echo "${UNIT} unhealthy (${health}) for ${elapsed}s >= ${UNHEALTHY_SECONDS}s: restarting"
+clear_state
+# --no-block: the stop and the next start can take far longer than this run.
+systemctl restart --no-block "$UNIT"
