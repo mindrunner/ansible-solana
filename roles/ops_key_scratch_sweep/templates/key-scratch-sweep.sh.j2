@@ -1,0 +1,62 @@
+#!/bin/bash
+# Managed by Ansible, do not edit.
+# Backstop that runs as root: shreds every key file that was left on /dev/shm
+# longer than the maximum age, logs it at auth.err and exports the count as a
+# textfile metric to alert on. Started by key-scratch-sweep.timer.
+set -euo pipefail
+
+MAX_AGE_MIN={{ ops_key_scratch_sweep_max_age_minutes }}
+TEXTFILE_DIR="{{ ops_key_scratch_sweep_textfile_dir }}"
+STATE_DIR=/var/lib/key-scratch-sweep
+STATE_FILE="$STATE_DIR/removed_total"
+DIR_PREFIXES=({% for p in ops_key_scratch_sweep_dir_prefixes %}"{{ p }}" {% endfor %})
+
+mkdir -p "$STATE_DIR"
+total=$(cat "$STATE_FILE" 2>/dev/null || echo 0)
+[[ "$total" =~ ^[0-9]+$ ]] || total=0
+removed=0
+now=$(date +%s)
+declare -A emptied_dirs=()
+
+# Key files: anything JSON-shaped directly in /dev/shm or one level down.
+while IFS= read -r -d '' f; do
+    owner=$(stat -c %U "$f" 2>/dev/null || echo "?")
+    age_min=$(( (now - $(stat -c %Y "$f" 2>/dev/null || echo "$now")) / 60 ))
+    logger -p auth.err -t key-scratch-sweep "removing leaked key material $f (owner $owner, age ${age_min} min)"
+    chmod u+w -- "$f" 2>/dev/null || true
+    shred -u -- "$f" 2>/dev/null || rm -f -- "$f"
+    removed=$((removed + 1))
+    parent=$(dirname -- "$f")
+    [[ "$parent" != "/dev/shm" ]] && emptied_dirs["$parent"]=1
+done < <(find /dev/shm -mindepth 1 -maxdepth 2 -type f -name '*.json' -mmin +"$MAX_AGE_MIN" -print0 2>/dev/null)
+
+# Scratch dirs we just emptied (removing the file refreshed their mtime, so
+# the age filter below would keep them for another cycle).
+for d in "${!emptied_dirs[@]}"; do
+    rmdir --ignore-fail-on-non-empty -- "$d" 2>/dev/null || true
+done
+
+# Empty scratch dirs from the known scripts, so they do not accumulate.
+for prefix in "${DIR_PREFIXES[@]}"; do
+    find /dev/shm -mindepth 1 -maxdepth 1 -type d -name "${prefix}.*" -empty -mmin +"$MAX_AGE_MIN" -delete 2>/dev/null || true
+done
+
+total=$((total + removed))
+echo "$total" > "$STATE_FILE"
+
+if [[ -n "$TEXTFILE_DIR" && -d "$TEXTFILE_DIR" ]]; then
+    prom="$TEXTFILE_DIR/key_scratch_sweep.prom"
+    tmp="$prom.tmp"
+    {
+        echo "# HELP key_scratch_leaked_files_removed_total Key files found on /dev/shm older than the max age and shredded by key-scratch-sweep."
+        echo "# TYPE key_scratch_leaked_files_removed_total counter"
+        echo "key_scratch_leaked_files_removed_total $total"
+        echo "# HELP key_scratch_leaked_files_last_sweep Key files shredded in the most recent sweep."
+        echo "# TYPE key_scratch_leaked_files_last_sweep gauge"
+        echo "key_scratch_leaked_files_last_sweep $removed"
+        echo "# HELP key_scratch_sweep_last_run_timestamp_seconds Unix time of the last completed sweep."
+        echo "# TYPE key_scratch_sweep_last_run_timestamp_seconds gauge"
+        echo "key_scratch_sweep_last_run_timestamp_seconds $now"
+    } > "$tmp"
+    mv "$tmp" "$prom"
+fi

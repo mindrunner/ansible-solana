@@ -1,0 +1,41 @@
+---
+# In check mode the unit of a first install is not there yet, and
+# systemd_service fails when it has to start a unit it cannot find.
+- name: Read the state of the unit
+  ansible.builtin.systemd_service:
+    name: key-scratch-sweep.timer
+  register: _ops_key_scratch_sweep_unit
+
+- name: Install the sweep script
+  ansible.builtin.template:
+    src: key-scratch-sweep.sh.j2
+    dest: /usr/local/bin/key-scratch-sweep.sh
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install the sweep service
+  ansible.builtin.template:
+    src: key-scratch-sweep.service.j2
+    dest: /etc/systemd/system/key-scratch-sweep.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart the key scratch sweep timer
+
+- name: Install the sweep timer
+  ansible.builtin.template:
+    src: key-scratch-sweep.timer.j2
+    dest: /etc/systemd/system/key-scratch-sweep.timer
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart the key scratch sweep timer
+
+- name: Enable and start the sweep timer
+  ansible.builtin.systemd_service:
+    name: key-scratch-sweep.timer
+    enabled: true
+    state: started
+    daemon_reload: true
+  when: not ansible_check_mode or _ops_key_scratch_sweep_unit.status.LoadState != 'not-found'
