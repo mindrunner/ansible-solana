@@ -1,0 +1,5 @@
+---
+argument_specs:
+  main:
+    short_description: Turns off swap
+    options: {}
