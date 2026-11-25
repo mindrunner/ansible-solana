@@ -1,0 +1,13 @@
+# Managed by Ansible, do not edit.
+services:
+  {{ app_solana_explorer_instance }}:
+    image: {{ app_solana_explorer_image }}
+    restart: always
+    ports:
+      - "127.0.0.1:{{ app_solana_explorer_port }}:3000"
+    environment:
+      RPC_URL: "{{ app_solana_explorer_rpc_url }}"
+      NEXT_PUBLIC_RPC_URL: "{{ app_solana_explorer_rpc_url }}"
+{% for key, value in app_solana_explorer_env.items() %}
+      {{ key }}: "{{ value }}"
+{% endfor %}

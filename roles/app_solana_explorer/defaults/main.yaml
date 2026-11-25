@@ -1,0 +1,8 @@
+---
+app_solana_explorer_instance: solana-explorer
+app_solana_explorer_port: 3000
+app_solana_explorer_rpc_url: "{{ solana_rpc_url }}"
+app_solana_explorer_env: {}
+app_solana_explorer_dir: "/opt/{{ app_solana_explorer_instance }}"
+app_solana_explorer_user: root
+app_solana_explorer_group: root
