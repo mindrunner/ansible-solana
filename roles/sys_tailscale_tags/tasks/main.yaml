@@ -1,0 +1,77 @@
+---
+# A failing command means Tailscale is not installed or not running. The role
+# then leaves the host alone.
+- name: Read the Tailscale status
+  ansible.builtin.command:
+    cmd: tailscale status --json
+  register: _sys_tailscale_tags_status
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Set the tags of a node that is logged in
+  when:
+    - _sys_tailscale_tags_status.rc == 0
+    - _sys_tailscale_tags_node.BackendState == "Running"
+    - _sys_tailscale_tags_node.Self.ID | default("") != ""
+    - _sys_tailscale_tags_current != _sys_tailscale_tags_new
+    - not ansible_check_mode
+  vars:
+    _sys_tailscale_tags_node: "{{ _sys_tailscale_tags_status.stdout | from_json }}"
+    _sys_tailscale_tags_current: "{{ _sys_tailscale_tags_node.Self.Tags | default([]) | sort }}"
+    _sys_tailscale_tags_new: "{{ sys_tailscale_tags_wanted | map('regex_replace', '^(?!tag:)', 'tag:') | sort }}"
+    _sys_tailscale_tags_oauth: "{{ sys_tailscale_tags_api_key is match('^tskey-client-') }}"
+    _sys_tailscale_tags_url: "https://api.tailscale.com/api/v2/device/{{ _sys_tailscale_tags_node.Self.ID }}/tags"
+  block:
+    - name: Check that the OAuth client has an owner tag
+      ansible.builtin.assert:
+        that: sys_tailscale_tags_oauth_owner_tag | length > 0
+        fail_msg: >-
+          sys_tailscale_tags_api_key is an OAuth client secret.
+          Set sys_tailscale_tags_oauth_owner_tag to the tag the access token is requested for.
+        quiet: true
+      when: _sys_tailscale_tags_oauth
+
+    - name: Get an access token for the OAuth client
+      ansible.builtin.uri:
+        url: https://api.tailscale.com/api/v2/oauth/token
+        method: POST
+        body_format: form-urlencoded
+        body:
+          client_id: "{{ sys_tailscale_tags_api_key | regex_replace('^tskey-client-([^-]+)-.*$', '\\1') }}"
+          client_secret: "{{ sys_tailscale_tags_api_key }}"
+          scope: devices:core
+          tags: "{{ sys_tailscale_tags_oauth_owner_tag | regex_replace('^(?!tag:)', 'tag:') }}"
+        status_code: [200]
+      register: _sys_tailscale_tags_token
+      no_log: true
+      when: _sys_tailscale_tags_oauth
+
+    - name: Set the tags with the access token of the OAuth client
+      ansible.builtin.uri:
+        url: "{{ _sys_tailscale_tags_url }}"
+        method: POST
+        headers:
+          Authorization: "Bearer {{ _sys_tailscale_tags_token.json.access_token }}"
+        body_format: json
+        body:
+          tags: "{{ _sys_tailscale_tags_new }}"
+        status_code: [200]
+      changed_when: true
+      no_log: true
+      when: _sys_tailscale_tags_oauth
+
+    - name: Set the tags with the API access token
+      ansible.builtin.uri:
+        url: "{{ _sys_tailscale_tags_url }}"
+        method: POST
+        user: "{{ sys_tailscale_tags_api_key }}"
+        password: ""
+        force_basic_auth: true
+        body_format: json
+        body:
+          tags: "{{ _sys_tailscale_tags_new }}"
+        status_code: [200]
+      changed_when: true
+      no_log: true
+      when: not _sys_tailscale_tags_oauth
