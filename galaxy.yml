@@ -17,6 +17,7 @@ tags:
   - monitoring
 dependencies:
   ansible.posix: ">=1.0.0"
+  community.general: ">=1.0.0"
 repository: https://github.com/mindrunner/ansible-solana
 documentation: https://github.com/mindrunner/ansible-solana/tree/main/docs
 homepage: https://github.com/mindrunner/ansible-solana

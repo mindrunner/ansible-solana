@@ -1,0 +1,79 @@
+---
+- name: Read the netplan file
+  ansible.builtin.slurp:
+    src: "{{ _sys_network_netplan_path }}"
+  register: _sys_network_netplan_raw
+
+- name: Parse the netplan file
+  ansible.builtin.set_fact:
+    _sys_network_netplan: "{{ _sys_network_netplan_raw.content | b64decode | from_yaml }}"
+
+- name: Build the address settings
+  ansible.builtin.set_fact:
+    _sys_network_settings:
+      addresses:
+        - "{{ sys_network_address }}/{{ sys_network_cidr.split('/')[1] }}"
+
+- name: Add the route to the settings
+  ansible.builtin.set_fact:
+    _sys_network_settings: >-
+      {{ _sys_network_settings | combine({
+        'routes': [
+          {'to': sys_network_cidr, 'via': sys_network_gateway}
+        ]
+      }) }}
+  when: sys_network_route_enabled | bool
+
+- name: Add the interface to the ethernets when the netplan file does not have it
+  ansible.builtin.set_fact:
+    _sys_network_netplan: >-
+      {{ _sys_network_netplan | combine({
+        'network': {
+          'ethernets': {
+            sys_network_interface: {}
+          }
+        }
+      }, recursive=True) }}
+  when:
+    - sys_network_interface not in (_sys_network_netplan.network.ethernets | default({}))
+    - sys_network_interface not in (_sys_network_netplan.network.bonds | default({}))
+
+- name: Add the VLAN sub-interface to the netplan data
+  ansible.builtin.set_fact:
+    _sys_network_netplan_new: >-
+      {{ _sys_network_netplan | combine({
+        'network': {
+          'vlans': {
+            ('vlan.' + sys_network_vlan_id | string): ({'id': sys_network_vlan_id, 'link': sys_network_interface} | combine(_sys_network_settings))
+          }
+        }
+      }, recursive=True) }}
+  when: sys_network_mode == 'vlan'
+
+- name: Add the address to the interface in the netplan data
+  ansible.builtin.set_fact:
+    _sys_network_netplan_new: >-
+      {{ _sys_network_netplan | combine({
+        'network': {
+          'ethernets': {
+            sys_network_interface: _sys_network_settings
+          }
+        }
+      }, recursive=True) }}
+  when: sys_network_mode != 'vlan'
+
+- name: Write the netplan file
+  ansible.builtin.copy:
+    content: "{{ _sys_network_netplan_new | to_nice_yaml(indent=2) }}"
+    dest: "{{ _sys_network_netplan_path }}"
+    owner: root
+    group: root
+    mode: "0600"
+
+# Applied here and not by a handler, so the tasks that follow in the play
+# already run on the new configuration. There is no rollback if the change
+# cuts the connection Ansible uses.
+- name: Apply the netplan configuration
+  ansible.builtin.command:
+    cmd: netplan apply
+  changed_when: true

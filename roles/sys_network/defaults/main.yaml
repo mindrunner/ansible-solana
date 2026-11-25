@@ -1,0 +1,10 @@
+---
+# 0 means the private network is not on a VLAN.
+sys_network_vlan_id: 0
+sys_network_mode: "{{ 'vlan' if sys_network_vlan_id | int > 0 else 'direct' }}"
+
+sys_network_route_enabled: "{{ sys_network_mode == 'vlan' }}"
+sys_network_gateway: "{{ sys_network_cidr.split('/')[0].split('.')[0:3] | join('.') }}.1"
+
+# Empty means the role takes the only *.yaml file in /etc/netplan.
+sys_network_netplan_file: ""

@@ -1,0 +1,21 @@
+---
+- name: Install the vlan package
+  ansible.builtin.apt:
+    name:
+      - vlan
+    state: present
+    update_cache: true
+
+- name: Load the 8021q kernel module
+  community.general.modprobe:
+    name: 8021q
+    state: present
+
+- name: Load the 8021q kernel module at boot
+  ansible.builtin.lineinfile:
+    path: /etc/modules-load.d/8021q.conf
+    line: 8021q
+    create: true
+    owner: root
+    group: root
+    mode: "0644"
