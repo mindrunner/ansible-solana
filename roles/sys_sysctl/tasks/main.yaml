@@ -1,0 +1,8 @@
+---
+- name: Configure sysctl parameters
+  ansible.posix.sysctl:
+    name: "{{ item.name }}"
+    value: "{{ item.value | default(omit) }}"
+    state: "{{ item.state | default('present') }}"
+    sysctl_file: "{{ sys_sysctl_file }}"
+  loop: "{{ sys_sysctl_settings }}"
