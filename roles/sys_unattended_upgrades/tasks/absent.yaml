@@ -1,0 +1,48 @@
+---
+# Not every distribution installs unattended-upgrades.
+- name: Look for the unattended-upgrades unit
+  ansible.builtin.stat:
+    path: /usr/lib/systemd/system/unattended-upgrades.service
+  register: _sys_unattended_upgrades_unit
+
+- name: Stop and mask the unattended-upgrades service
+  ansible.builtin.systemd_service:
+    name: unattended-upgrades.service
+    enabled: false
+    state: stopped
+    masked: true
+  when: _sys_unattended_upgrades_unit.stat.exists
+
+- name: Stop and mask the apt timers
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    enabled: false
+    state: stopped
+    masked: true
+  loop:
+    - apt-daily.timer
+    - apt-daily-upgrade.timer
+
+- name: Remove the configuration of the daily apt run
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /etc/apt/apt.conf.d/20auto-upgrades
+    - "{{ sys_unattended_upgrades_config_file }}"
+
+# A package that brings 20auto-upgrades back must not turn the run on again.
+- name: Turn the daily list update off
+  ansible.builtin.copy:
+    dest: /etc/apt/apt.conf.d/99disable-auto-upgrades
+    content: |
+      APT::Periodic::Update-Package-Lists "0";
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Purge unattended-upgrades
+  ansible.builtin.apt:
+    name: unattended-upgrades
+    state: absent
+    purge: true

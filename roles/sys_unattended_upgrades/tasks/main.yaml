@@ -1,0 +1,8 @@
+---
+- name: Turn automatic security updates on
+  ansible.builtin.import_tasks: present.yaml
+  when: sys_unattended_upgrades_state == 'present'
+
+- name: Turn automatic updates off
+  ansible.builtin.import_tasks: absent.yaml
+  when: sys_unattended_upgrades_state == 'absent'
