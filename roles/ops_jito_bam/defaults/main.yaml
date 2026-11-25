@@ -1,0 +1,16 @@
+---
+ops_jito_bam_state: present
+ops_jito_bam_download_url: ""
+ops_jito_bam_checksum: ""
+ops_jito_bam_binary_src: ""
+ops_jito_bam_user: "{{ solana_user | default('sol') }}"
+ops_jito_bam_group: "{{ ops_jito_bam_user }}"
+ops_jito_bam_rpc_url: "{{ solana_rpc_url | default('') }}"
+ops_jito_bam_network: "{{ 'testnet' if solana_cluster | default('mainnet-beta') == 'testnet' else 'mainnet' }}"
+# The program ID from the README of jito-bam-boost-cli.
+ops_jito_bam_program_id: BoostxbPp2ENYHGcTLYt1obpcY13HE4NojdqNWdzqSSb
+ops_jito_bam_first_epoch: 0
+ops_jito_bam_on_calendar: "*-*-* 06:30:00"
+ops_jito_bam_keypair_path: ""
+ops_jito_bam_key_fetch_command: "{{ solana_key_fetch_command | default('') }}"
+ops_jito_bam_key_name: staked-identity

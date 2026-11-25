@@ -1,0 +1,74 @@
+#!/bin/bash
+# Managed by Ansible, do not edit.
+# Claims Jito BAM Boost rewards.
+# Without arguments: every epoch from {{ ops_jito_bam_first_epoch }} to the one before the current epoch.
+# By hand: bam-claim START_EPOCH [END_EPOCH]
+set -euo pipefail
+
+CLI=/usr/local/bin/jito-bam-boost-cli
+FIRST_EPOCH={{ ops_jito_bam_first_epoch | int }}
+PROGRAM_ID={{ ops_jito_bam_program_id | quote }}
+NETWORK={{ ops_jito_bam_network | quote }}
+
+log() {
+    echo "$(date '+%Y-%m-%d %H:%M:%S') [bam-claim] $*"
+}
+
+# The service gets the RPC URL from its environment file. A run by hand
+# reads the same file.
+if [[ -z "${RPC_URL:-}" ]]; then
+    # shellcheck disable=SC1091
+    . /etc/bam-claim/env
+fi
+
+# The URL goes to curl on stdin. As an argument it would show in the
+# process list, and it can carry an API key.
+get_current_epoch() {
+    printf 'url = "%s"\n' "$RPC_URL" \
+        | curl -sSf -X POST -K - -H "Content-Type: application/json" \
+            -d '{"jsonrpc":"2.0","id":1,"method":"getEpochInfo"}' \
+        | jq -er '.result.epoch'
+}
+
+if [[ $# -ge 1 ]]; then
+    START="$1"
+    END="${2:-$START}"
+else
+    CURRENT=$(get_current_epoch) || { log "FATAL: cannot query current epoch"; exit 1; }
+    START="$FIRST_EPOCH"
+    END=$((CURRENT - 1))
+    log "Auto mode: epochs $START..$END (current epoch: $CURRENT)"
+fi
+
+if [[ "$START" -gt "$END" ]]; then
+    log "Nothing to claim (start=$START > end=$END)"
+    exit 0
+fi
+
+{% if ops_jito_bam_key_fetch_command | length > 0 %}
+{% include 'includes/key-scratch.sh.j2' %}
+
+KEY_FETCH_COMMAND={{ ops_jito_bam_key_fetch_command | quote }}
+key_scratch_init "bam-claim"
+key_scratch_fetch {{ ops_jito_bam_key_name | quote }}
+SIGNER="$tmpdir/"{{ ops_jito_bam_key_name | quote }}.json
+{% else %}
+SIGNER={{ ops_jito_bam_keypair_path | quote }}
+{% endif %}
+
+# The tool takes the RPC URL only as an argument. A claim that fails is not
+# an error here: an epoch is claimed once, and later runs try it again.
+for epoch in $(seq "$START" "$END"); do
+    log "Claiming epoch $epoch..."
+    "$CLI" bam-boost merkle-distributor claim \
+        --network "$NETWORK" \
+        --epoch "$epoch" \
+        --rpc-url "$RPC_URL" \
+        --signer "$SIGNER" \
+        --commitment confirmed \
+        --jito-bam-boost-program-id "$PROGRAM_ID" \
+        && log "Epoch $epoch claimed successfully" \
+        || log "Epoch $epoch: skipped (already claimed or not yet available)"
+done
+
+log "Done"

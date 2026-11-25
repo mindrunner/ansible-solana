@@ -1,0 +1,24 @@
+---
+- name: Look for the timer
+  ansible.builtin.stat:
+    path: /etc/systemd/system/bam-claim.timer
+  register: _ops_jito_bam_timer
+
+- name: Stop and disable the timer
+  ansible.builtin.systemd_service:
+    name: bam-claim.timer
+    enabled: false
+    state: stopped
+  when: _ops_jito_bam_timer.stat.exists
+
+- name: Remove the files of the reward claim
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /etc/systemd/system/bam-claim.timer
+    - /etc/systemd/system/bam-claim.service
+    - /usr/local/bin/bam-claim
+    - /usr/local/bin/jito-bam-boost-cli
+    - /etc/bam-claim
+  notify: Reload systemd after the BAM claim removal

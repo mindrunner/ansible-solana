@@ -1,0 +1,12 @@
+# Managed by Ansible, do not edit.
+[Unit]
+Description=Claim Jito BAM Boost rewards
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User={{ ops_jito_bam_user }}
+Group={{ ops_jito_bam_group }}
+ExecStart=/usr/local/bin/bam-claim
+SyslogIdentifier=bam-claim

@@ -1,0 +1,10 @@
+# Managed by Ansible, do not edit.
+[Unit]
+Description=Daily claim of the Jito BAM Boost rewards
+
+[Timer]
+OnCalendar={{ ops_jito_bam_on_calendar }}
+Unit=bam-claim.service
+
+[Install]
+WantedBy=timers.target

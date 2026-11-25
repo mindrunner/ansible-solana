@@ -1,0 +1,79 @@
+---
+argument_specs:
+  main:
+    short_description: Claims the Jito BAM Boost rewards of a Solana validator every day
+    description:
+      - Installs the jito-bam-boost-cli binary that you provide, a claim script and a daily timer.
+      - The script claims every epoch since the first one with the validator identity. An epoch that is already claimed is skipped.
+    options:
+      ops_jito_bam_state:
+        type: str
+        default: present
+        choices:
+          - present
+          - absent
+        description: V(absent) stops the timer and removes the tool, the script and the configuration.
+      ops_jito_bam_download_url:
+        type: str
+        default: ''
+        description: URL of the jito-bam-boost-cli binary. Set this with O(ops_jito_bam_checksum), or set O(ops_jito_bam_binary_src).
+      ops_jito_bam_checksum:
+        type: str
+        default: ''
+        description: Checksum of the binary behind O(ops_jito_bam_download_url), as C(sha256:<hex>).
+      ops_jito_bam_binary_src:
+        type: path
+        default: ''
+        description: Path of a jito-bam-boost-cli binary on the controller.
+      ops_jito_bam_user:
+        type: str
+        default: '{{ solana_user | default(''sol'') }}'
+        description: Account the claim runs as. It has to exist. The default is the shared variable C(solana_user), or C(sol).
+      ops_jito_bam_group:
+        type: str
+        default: '{{ ops_jito_bam_user }}'
+        description: Group of the account. It may read the environment file with the RPC URL.
+      ops_jito_bam_rpc_url:
+        type: str
+        default: '{{ solana_rpc_url | default('''') }}'
+        no_log: true
+        description:
+          - RPC endpoint for the epoch query and the claim transactions.
+          - The default is the shared variable C(solana_rpc_url). Required with O(ops_jito_bam_state=present).
+      ops_jito_bam_network:
+        type: str
+        default: '{{ ''testnet'' if solana_cluster | default(''mainnet-beta'') == ''testnet'' else ''mainnet'' }}'
+        choices:
+          - mainnet
+          - testnet
+        description: Network the tool claims on. The default follows the shared variable C(solana_cluster).
+      ops_jito_bam_program_id:
+        type: str
+        default: BoostxbPp2ENYHGcTLYt1obpcY13HE4NojdqNWdzqSSb
+        description: ID of the BAM Boost program.
+      ops_jito_bam_first_epoch:
+        type: int
+        default: 0
+        description:
+          - First epoch the validator has rewards for. Every run tries each epoch from this one to the one before the current epoch.
+          - Required with O(ops_jito_bam_state=present).
+      ops_jito_bam_on_calendar:
+        type: str
+        default: '*-*-* 06:30:00'
+        description: When the claim runs, as a systemd calendar expression.
+      ops_jito_bam_keypair_path:
+        type: str
+        default: ''
+        description:
+          - Identity keypair on the host. The claim is signed with it.
+          - Required unless O(ops_jito_bam_key_fetch_command) is set.
+      ops_jito_bam_key_fetch_command:
+        type: str
+        default: '{{ solana_key_fetch_command | default('''') }}'
+        description:
+          - Command that fetches the identity keypair for the length of one run. It gets C(KEY_NAME) and C(KEY_FILE) in its environment.
+          - The default is the shared variable C(solana_key_fetch_command). Empty means the keypair is read from O(ops_jito_bam_keypair_path).
+      ops_jito_bam_key_name:
+        type: str
+        default: staked-identity
+        description: Name of the identity key that the fetch command gets as C(KEY_NAME).
