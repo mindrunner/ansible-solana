@@ -1,0 +1,38 @@
+---
+# In check mode the unit of a first install is not there yet, and
+# systemd_service fails when it has to start a unit it cannot find.
+- name: Read the state of the unit
+  ansible.builtin.systemd_service:
+    name: envoy.service
+  register: _app_envoy_unit
+
+- name: Install the unit
+  ansible.builtin.template:
+    src: envoy.service.j2
+    dest: /etc/systemd/system/envoy.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart Envoy
+
+- name: Enable and start Envoy
+  ansible.builtin.systemd_service:
+    name: envoy.service
+    enabled: true
+    state: started
+    daemon_reload: true
+  when: not ansible_check_mode or _app_envoy_unit.status.LoadState != 'not-found'
+
+# Restart now, so that the play fails here when Envoy does not come up with
+# the new configuration.
+- name: Restart Envoy now if something changed
+  ansible.builtin.meta: flush_handlers
+
+- name: Wait until Envoy accepts connections
+  ansible.builtin.wait_for:
+    host: "{{ '127.0.0.1' if app_envoy_listen_address == '0.0.0.0' else app_envoy_listen_address }}"
+    port: "{{ item.port }}"
+    timeout: 30
+  loop: "{{ app_envoy_listeners }}"
+  loop_control:
+    label: "{{ item.name }}"

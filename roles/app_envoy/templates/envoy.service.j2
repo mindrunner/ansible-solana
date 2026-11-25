@@ -1,0 +1,33 @@
+# Managed by Ansible, do not edit.
+
+[Unit]
+Description=Envoy Proxy
+After=network.target
+Wants=network.target
+
+[Service]
+Type=simple
+User=envoy
+Group=envoy
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+ExecStart=/usr/local/bin/envoy -c /etc/envoy/envoy.yaml{% if app_envoy_concurrency %} --concurrency {{ app_envoy_concurrency }}{% endif %}{% if app_envoy_base_id %} --base-id {{ app_envoy_base_id }}{% endif %}
+
+Restart=always
+RestartSec=5
+LimitNOFILE={{ app_envoy_limit_nofile }}
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=envoy
+
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+{% if app_envoy_certbot_enabled %}
+ReadOnlyPaths=/etc/letsencrypt
+{% endif %}
+ProtectHome=yes
+ReadWritePaths={{ app_envoy_access_log_path | dirname }} /var/lib/envoy
+
+[Install]
+WantedBy=multi-user.target

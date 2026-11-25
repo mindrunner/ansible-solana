@@ -1,0 +1,45 @@
+---
+- name: Install logrotate
+  ansible.builtin.apt:
+    name: logrotate
+    state: present
+    update_cache: true
+
+- name: Download the Envoy binary
+  ansible.builtin.get_url:
+    url: "{{ app_envoy_download_url }}"
+    dest: /usr/local/bin/envoy
+    checksum: "{{ app_envoy_checksum }}"
+    owner: root
+    group: root
+    mode: "0755"
+  notify: Restart Envoy
+
+# The home directory is left alone. Nothing here reads it, and a second role
+# that manages the same account with another home makes usermod fail while
+# Envoy runs.
+- name: Create the envoy account
+  ansible.builtin.user:
+    name: envoy
+    system: true
+    shell: /bin/false
+
+- name: Create the directories of Envoy
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: envoy
+    group: envoy
+    mode: "0755"
+  loop:
+    - /etc/envoy
+    - "{{ app_envoy_access_log_path | dirname }}"
+    - /var/lib/envoy
+
+- name: Rotate the access log
+  ansible.builtin.template:
+    src: envoy-logrotate.j2
+    dest: /etc/logrotate.d/envoy
+    owner: root
+    group: root
+    mode: "0644"

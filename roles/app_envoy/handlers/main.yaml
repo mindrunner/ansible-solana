@@ -1,0 +1,7 @@
+---
+- name: Restart Envoy
+  ansible.builtin.systemd_service:
+    name: envoy.service
+    state: restarted
+    daemon_reload: true
+  when: not ansible_check_mode or (_app_envoy_unit.status.LoadState | default('not-found')) != 'not-found'

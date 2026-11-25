@@ -1,0 +1,60 @@
+---
+app_envoy_version: "1.40.1"
+app_envoy_download_url: "https://github.com/envoyproxy/envoy/releases/download/v{{ app_envoy_version }}/envoy-{{ app_envoy_version }}-linux-x86_64"
+app_envoy_checksum: sha256:7104734ba4adaf505acff192cddf5427fb7b0c53827a2039171969fb2d694060
+app_envoy_admin_port: 9901
+app_envoy_base_id: 0
+app_envoy_concurrency: 0
+app_envoy_limit_nofile: 65535
+app_envoy_listen_address: 0.0.0.0
+app_envoy_listeners:
+  - name: https
+    port: 443
+    tls_enabled: true
+app_envoy_http3_enabled: false
+app_envoy_xff_num_trusted_hops: 0
+app_envoy_http2_max_concurrent_streams: 0
+app_envoy_http2_initial_stream_window_size: 0
+app_envoy_http2_initial_connection_window_size: 0
+app_envoy_circuit_breaker_max_connections: 1024
+app_envoy_circuit_breaker_max_requests: 1024
+app_envoy_circuit_breaker_max_pending_requests: 1024
+app_envoy_request_headers_to_remove: []
+app_envoy_access_log_path: /var/log/envoy/access.log
+app_envoy_access_log_format: "[%START_TIME%] %DOWNSTREAM_REMOTE_ADDRESS% %UPSTREAM_HOST%
+  %RESPONSE_CODE% %RESPONSE_FLAGS% %DURATION%ms %BYTES_SENT%
+  %REQUEST_HEADERS_BYTES% %RESPONSE_CODE_DETAILS%
+  %REQ(x-request-id)%\n"
+app_envoy_cert_path: "{{ '/etc/letsencrypt/live/' ~ app_envoy_cert_domain ~ '/fullchain.pem' if app_envoy_certbot_enabled else '' }}"
+app_envoy_key_path: "{{ '/etc/letsencrypt/live/' ~ app_envoy_cert_domain ~ '/privkey.pem' if app_envoy_certbot_enabled else '' }}"
+app_envoy_tls_min_version: TLSv1_2
+app_envoy_tls_max_version: TLSv1_3
+app_envoy_tls_cipher_suites: []
+app_envoy_tls_session_timeout: ""
+app_envoy_certbot_enabled: false
+app_envoy_cert_domain: ""
+app_envoy_cert_extra_domains: []
+app_envoy_cert_unique_san: ""
+app_envoy_letsencrypt_email: ""
+app_envoy_letsencrypt_staging: false
+app_envoy_certbot_renew_hook: /usr/local/bin/certbot-deploy-hook.sh
+app_envoy_cloudflare_api_token: ""
+app_envoy_cloudflare_credentials_path: /root/.secrets/cloudflare.ini
+app_envoy_ext_authz_enabled: false
+app_envoy_ext_authz_cluster_name: ext_authz_cluster
+app_envoy_ext_authz_host: 127.0.0.1
+app_envoy_ext_authz_port: 50051
+app_envoy_ext_authz_timeout: 0.25s
+app_envoy_ext_authz_failure_mode_allow: false
+app_envoy_ext_authz_context_extensions: {}
+app_envoy_ext_authz_request_headers_to_remove: []
+app_envoy_ext_authz_strip_header_prefixes: []
+app_envoy_ext_authz_strip_headers: []
+app_envoy_ext_authz_strip_keep_headers: []
+app_envoy_ext_authz_api_key_from_x_token_enabled: false
+app_envoy_auth_chains: []
+app_envoy_als_enabled: false
+app_envoy_als_cluster_name: als_cluster
+app_envoy_als_host: 127.0.0.1
+app_envoy_als_port: 50052
+app_envoy_als_log_name: envoy

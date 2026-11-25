@@ -1,0 +1,59 @@
+---
+- name: Check that there is a listener and a service
+  ansible.builtin.assert:
+    that:
+      - app_envoy_listeners | length > 0
+      - app_envoy_services | length > 0
+    fail_msg: Give app_envoy_listeners and app_envoy_services at least one item each.
+    quiet: true
+
+- name: Check that a TLS listener has a certificate
+  ansible.builtin.assert:
+    that: >-
+      app_envoy_listeners | selectattr('tls_enabled', 'defined') | selectattr('tls_enabled') | list | length == 0
+      or (app_envoy_cert_path | length > 0 and app_envoy_key_path | length > 0)
+    fail_msg: >-
+      A listener has tls_enabled, so set app_envoy_cert_path and app_envoy_key_path to a certificate
+      and its key on the host, or turn on app_envoy_certbot_enabled.
+    quiet: true
+
+- name: Check the certbot settings
+  ansible.builtin.assert:
+    that:
+      - app_envoy_cert_domain | length > 0
+      - app_envoy_letsencrypt_email | length > 0
+      - app_envoy_cloudflare_api_token | length > 0
+    fail_msg: >-
+      app_envoy_certbot_enabled is on, so set app_envoy_cert_domain, app_envoy_letsencrypt_email
+      and app_envoy_cloudflare_api_token.
+    quiet: true
+  no_log: true
+  when: app_envoy_certbot_enabled
+
+- name: Check the auth chains
+  ansible.builtin.assert:
+    that:
+      - >-
+        app_envoy_ext_authz_enabled
+        or app_envoy_auth_chains | selectattr('auth', 'defined') | selectattr('auth', 'equalto', 'ext_authz') | list | length == 0
+      # Without a catch-all chain a connection with an SNI that is not listed has no chain.
+      - >-
+        app_envoy_auth_chains | selectattr('server_names', 'defined') | selectattr('server_names') | list | length
+        < app_envoy_auth_chains | length
+    fail_msg: >-
+      app_envoy_auth_chains is not valid. A chain with auth ext_authz needs app_envoy_ext_authz_enabled,
+      and at least one chain has to come without server_names, as the catch-all.
+    quiet: true
+  when: app_envoy_auth_chains | length > 0
+
+# The names end up in the Lua code of the filter, where a quote would break
+# the string they are written into.
+- name: Check the header names of the strip filter
+  ansible.builtin.assert:
+    that: >-
+      (app_envoy_ext_authz_strip_header_prefixes + app_envoy_ext_authz_strip_headers + app_envoy_ext_authz_strip_keep_headers)
+      | reject('match', '^[A-Za-z0-9_-]+$') | list | length == 0
+    fail_msg: >-
+      app_envoy_ext_authz_strip_header_prefixes, app_envoy_ext_authz_strip_headers and
+      app_envoy_ext_authz_strip_keep_headers take header names made of letters, digits, hyphens and underscores.
+    quiet: true

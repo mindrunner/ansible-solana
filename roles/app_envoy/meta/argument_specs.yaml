@@ -1,0 +1,377 @@
+---
+argument_specs:
+  main:
+    short_description: Runs Envoy as a TLS front proxy for services on the host
+    description:
+      - Downloads the Envoy binary, writes a static configuration from lists of listeners and services and runs Envoy as a systemd service.
+      - Optional parts are HTTP/3, an authorization check over gRPC, a gRPC access log and a certificate from Let's Encrypt.
+    options:
+      app_envoy_services:
+        type: list
+        elements: dict
+        required: true
+        description:
+          - Services Envoy routes to. Each item becomes a cluster with one endpoint and a route for the path prefix.
+          - Envoy talks HTTP/2 to every service, and the routes have no timeout.
+          - The first item names the virtual host.
+        options:
+          path:
+            type: str
+            required: true
+            description: Path prefix of the route. Longer prefixes come before shorter ones.
+          cluster:
+            type: str
+            required: true
+            description: Name of the cluster.
+          backend_host:
+            type: str
+            default: 127.0.0.1
+            description: IP address of the service.
+          backend_port:
+            type: int
+            required: true
+            description: Port of the service.
+          health_check_enabled:
+            type: bool
+            default: true
+            description: Add a route that sends the exact path O(app_envoy_services[].health_check_path) to this service without an authorization check.
+          health_check_path:
+            type: str
+            default: /health
+            description: Path of the health route and of the HTTP health check of the cluster.
+          cluster_health_check:
+            type: str
+            default: http
+            choices:
+              - http
+              - grpc
+              - none
+            description: How Envoy checks the service every 30 seconds. V(none) turns the check off.
+          auth_required:
+            type: bool
+            default: true
+            description: V(false) takes the routes of this service out of the authorization check.
+          websocket:
+            type: dict
+            description: A second cluster for WebSocket upgrades on the same path.
+            options:
+              enabled:
+                type: bool
+                default: false
+                description: Route requests with the header C(Upgrade) set to C(websocket) to the WebSocket cluster.
+              cluster:
+                type: str
+                description: Name of the WebSocket cluster. Required when enabled.
+              backend_port:
+                type: int
+                description: Port of the WebSocket endpoint on O(app_envoy_services[].backend_host). Required when enabled.
+      app_envoy_version:
+        type: str
+        default: "1.40.1"
+        description: Release of Envoy that the default download URL points to.
+      app_envoy_download_url:
+        type: str
+        default: "https://github.com/envoyproxy/envoy/releases/download/v{{ app_envoy_version }}/envoy-{{ app_envoy_version }}-linux-x86_64"
+        description: URL of the Envoy binary. The default is the x86_64 build of O(app_envoy_version).
+      app_envoy_checksum:
+        type: str
+        default: sha256:7104734ba4adaf505acff192cddf5427fb7b0c53827a2039171969fb2d694060
+        description: Checksum of the binary as C(sha256:<hex>). It has to match O(app_envoy_download_url).
+      app_envoy_admin_port:
+        type: int
+        default: 9901
+        description: Port of the admin interface. It listens on 127.0.0.1 only.
+      app_envoy_base_id:
+        type: int
+        default: 0
+        description:
+          - Value of the option C(--base-id). Set it when a second Envoy runs on the host, so that each one has its own number.
+          - V(0) leaves the option off.
+      app_envoy_concurrency:
+        type: int
+        default: 0
+        description: Number of worker threads, the option C(--concurrency). V(0) leaves the option off, and Envoy picks the number from the CPUs it may use.
+      app_envoy_limit_nofile:
+        type: int
+        default: 65535
+        description: C(LimitNOFILE) of the unit.
+      app_envoy_listen_address:
+        type: str
+        default: 0.0.0.0
+        description: Address the listeners bind to.
+      app_envoy_listeners:
+        type: list
+        elements: dict
+        default:
+          - name: https
+            port: 443
+            tls_enabled: true
+        description: Listeners. Every listener serves all services.
+        options:
+          name:
+            type: str
+            required: true
+            description: Name of the listener. It is part of the statistics prefix.
+          port:
+            type: int
+            required: true
+            description: Port the listener binds to.
+          tls_enabled:
+            type: bool
+            default: false
+            description: Serve TLS with O(app_envoy_cert_path) and O(app_envoy_key_path).
+          idle_timeout:
+            type: str
+            default: 3600s
+            description: Envoy closes a connection without requests after this time.
+          stream_idle_timeout:
+            type: str
+            description:
+              - Envoy ends a stream without activity after this time. V(0s) turns the timeout off, which long-lived streams need.
+              - Without a value Envoy uses its own default of 5 minutes.
+          request_timeout:
+            type: str
+            default: 0s
+            description: Time Envoy waits for a whole request. V(0s) turns the timeout off.
+      app_envoy_http3_enabled:
+        type: bool
+        default: false
+        description:
+          - Add a QUIC listener on the UDP port of every TLS listener and announce it with the C(alt-svc) header.
+          - The UDP port has to be open in your firewall.
+      app_envoy_xff_num_trusted_hops:
+        type: int
+        default: 0
+        description:
+          - Number of proxies in front of Envoy whose C(X-Forwarded-For) entry Envoy trusts.
+          - V(0) is right when clients connect to Envoy directly.
+      app_envoy_http2_max_concurrent_streams:
+        type: int
+        default: 0
+        description: Maximum number of concurrent streams on an HTTP/2 connection, for clients and for services. V(0) leaves Envoy's default.
+      app_envoy_http2_initial_stream_window_size:
+        type: int
+        default: 0
+        description: Initial HTTP/2 flow-control window of a stream in bytes, for clients and for services. V(0) leaves Envoy's default.
+      app_envoy_http2_initial_connection_window_size:
+        type: int
+        default: 0
+        description: Initial HTTP/2 flow-control window of a connection in bytes, for clients and for services. V(0) leaves Envoy's default.
+      app_envoy_circuit_breaker_max_connections:
+        type: int
+        default: 1024
+        description: Maximum number of connections Envoy opens to a service. The default is Envoy's own.
+      app_envoy_circuit_breaker_max_requests:
+        type: int
+        default: 1024
+        description: Maximum number of parallel requests to a service. The default is Envoy's own.
+      app_envoy_circuit_breaker_max_pending_requests:
+        type: int
+        default: 1024
+        description: Maximum number of requests that wait for a connection to a service. The default is Envoy's own.
+      app_envoy_request_headers_to_remove:
+        type: list
+        elements: str
+        default: []
+        description: Request headers Envoy removes before it forwards a request.
+      app_envoy_access_log_path:
+        type: path
+        default: /var/log/envoy/access.log
+        description: File of the access log. The role creates its directory, rotates the file daily and lets the unit write to the directory.
+      app_envoy_access_log_format:
+        type: str
+        default: "[%START_TIME%] %DOWNSTREAM_REMOTE_ADDRESS% %UPSTREAM_HOST%
+          %RESPONSE_CODE% %RESPONSE_FLAGS% %DURATION%ms %BYTES_SENT%
+          %REQUEST_HEADERS_BYTES% %RESPONSE_CODE_DETAILS%
+          %REQ(x-request-id)%\n"
+        description: Format of a line in the access log, with Envoy's format operators.
+      app_envoy_cert_path:
+        type: path
+        default: "{{ '/etc/letsencrypt/live/' ~ app_envoy_cert_domain ~ '/fullchain.pem' if app_envoy_certbot_enabled else '' }}"
+        description:
+          - Certificate chain of the TLS listeners, a file on the host that the account C(envoy) can read. Needed when a listener has C(tls_enabled).
+          - With O(app_envoy_certbot_enabled) the default is the certificate certbot obtains.
+      app_envoy_key_path:
+        type: path
+        default: "{{ '/etc/letsencrypt/live/' ~ app_envoy_cert_domain ~ '/privkey.pem' if app_envoy_certbot_enabled else '' }}"
+        description:
+          - Private key of O(app_envoy_cert_path), a file on the host that the account C(envoy) can read.
+          - With O(app_envoy_certbot_enabled) the default is the key certbot obtains.
+      app_envoy_tls_min_version:
+        type: str
+        default: TLSv1_2
+        choices:
+          - ""
+          - TLS_AUTO
+          - TLSv1_0
+          - TLSv1_1
+          - TLSv1_2
+          - TLSv1_3
+        description: Lowest TLS version the listeners accept. The default is Envoy's own. Empty leaves the setting out.
+      app_envoy_tls_max_version:
+        type: str
+        default: TLSv1_3
+        choices:
+          - ""
+          - TLS_AUTO
+          - TLSv1_0
+          - TLSv1_1
+          - TLSv1_2
+          - TLSv1_3
+        description: Highest TLS version the listeners accept. The default is Envoy's own for servers. Empty leaves the setting out.
+      app_envoy_tls_cipher_suites:
+        type: list
+        elements: str
+        default: []
+        description: Cipher suites of the TLS listeners. Empty leaves Envoy's default.
+      app_envoy_tls_session_timeout:
+        type: str
+        default: ""
+        description: Maximum lifetime of a TLS session, such as V(86400s). Empty leaves the setting out.
+      app_envoy_certbot_enabled:
+        type: bool
+        default: false
+        description:
+          - Obtain the certificate from Let's Encrypt with certbot and the DNS challenge of Cloudflare, and renew it with a daily cron job.
+          - Needs O(app_envoy_cert_domain), O(app_envoy_letsencrypt_email) and O(app_envoy_cloudflare_api_token).
+      app_envoy_cert_domain:
+        type: str
+        default: ""
+        description: Name of the certificate at certbot and its first hostname, such as V(node1.example.com).
+      app_envoy_cert_extra_domains:
+        type: list
+        elements: str
+        default: []
+        description:
+          - More hostnames for the certificate. A wildcard is written as V(*.example.com).
+          - If a wildcard covers O(app_envoy_cert_domain), the role leaves that name out of the request.
+      app_envoy_cert_unique_san:
+        type: str
+        default: ""
+        description: One more hostname, added after the extra ones. Hosts that share all other names get distinct certificates through it.
+      app_envoy_letsencrypt_email:
+        type: str
+        default: ""
+        description: E-mail address of the Let's Encrypt account.
+      app_envoy_letsencrypt_staging:
+        type: bool
+        default: false
+        description: Use the staging environment of Let's Encrypt.
+      app_envoy_certbot_renew_hook:
+        type: path
+        default: /usr/local/bin/certbot-deploy-hook.sh
+        description:
+          - Where the role installs the deploy hook of certbot.
+          - The hook lets the account C(envoy) read the new certificate and restarts Envoy.
+      app_envoy_cloudflare_api_token:
+        type: str
+        default: ""
+        no_log: true
+        description: Cloudflare API token that may edit the DNS zone of the hostnames.
+      app_envoy_cloudflare_credentials_path:
+        type: path
+        default: /root/.secrets/cloudflare.ini
+        description: File the role writes the Cloudflare token to, readable by root only.
+      app_envoy_ext_authz_enabled:
+        type: bool
+        default: false
+        description:
+          - Ask an authorization service over gRPC before Envoy forwards a request, with Envoy's C(ext_authz) filter.
+          - Health routes and services with C(auth_required) V(false) skip the check.
+      app_envoy_ext_authz_cluster_name:
+        type: str
+        default: ext_authz_cluster
+        description: Name of the cluster of the authorization service.
+      app_envoy_ext_authz_host:
+        type: str
+        default: 127.0.0.1
+        description: IP address of the authorization service.
+      app_envoy_ext_authz_port:
+        type: int
+        default: 50051
+        description: Port of the authorization service.
+      app_envoy_ext_authz_timeout:
+        type: str
+        default: 0.25s
+        description: Time Envoy waits for the answer of the authorization service.
+      app_envoy_ext_authz_failure_mode_allow:
+        type: bool
+        default: false
+        description: Let requests through when the authorization service does not answer.
+      app_envoy_ext_authz_context_extensions:
+        type: dict
+        default: {}
+        description: Keys and string values Envoy sends with every authorization check as context extensions.
+      app_envoy_ext_authz_request_headers_to_remove:
+        type: list
+        elements: str
+        default: []
+        description:
+          - Request headers Envoy removes before it forwards a request, on an auth chain with C(auth) V(ext_authz).
+          - Such a chain does not use O(app_envoy_request_headers_to_remove).
+      app_envoy_ext_authz_strip_header_prefixes:
+        type: list
+        elements: str
+        default: []
+        description:
+          - A Lua filter removes every client header that starts with one of these prefixes before the authorization check.
+          - Use it for headers that only the authorization service may set.
+      app_envoy_ext_authz_strip_headers:
+        type: list
+        elements: str
+        default: []
+        description: Header names the same filter removes.
+      app_envoy_ext_authz_strip_keep_headers:
+        type: list
+        elements: str
+        default: []
+        description: Header names the filter keeps, even when a prefix matches.
+      app_envoy_ext_authz_api_key_from_x_token_enabled:
+        type: bool
+        default: false
+        description:
+          - Copy the header C(x-token) to C(x-api-key) before the authorization check when a request has no C(x-api-key).
+          - This is for gRPC clients that can only send C(x-token).
+      app_envoy_auth_chains:
+        type: list
+        elements: dict
+        default: []
+        description:
+          - Filter chains of the TLS listeners, picked by the SNI of the connection. Each chain decides on its own about the authorization check.
+          - Empty gives every listener one chain, and O(app_envoy_ext_authz_enabled) decides for all of them.
+        options:
+          name:
+            type: str
+            required: true
+            description: Name of the chain. It is part of the statistics prefix.
+          auth:
+            type: str
+            default: none
+            choices:
+              - ext_authz
+              - none
+            description: V(ext_authz) puts the authorization check on the chain and needs O(app_envoy_ext_authz_enabled).
+          server_names:
+            type: list
+            elements: str
+            description: Server names the chain is for. At least one chain has to come without, as the catch-all.
+      app_envoy_als_enabled:
+        type: bool
+        default: false
+        description: Send access log entries to a gRPC access log service, in addition to the file.
+      app_envoy_als_cluster_name:
+        type: str
+        default: als_cluster
+        description: Name of the cluster of the access log service.
+      app_envoy_als_host:
+        type: str
+        default: 127.0.0.1
+        description: IP address of the access log service.
+      app_envoy_als_port:
+        type: int
+        default: 50052
+        description: Port of the access log service.
+      app_envoy_als_log_name:
+        type: str
+        default: envoy
+        description: Name the access log service gets for this log.
