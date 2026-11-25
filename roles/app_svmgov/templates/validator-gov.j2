@@ -1,0 +1,41 @@
+#!/bin/bash
+# Managed by Ansible, do not edit.
+# Runs svmgov with the identity keypair of this validator.
+set -euo pipefail
+
+SVMGOV=/usr/local/bin/svmgov
+
+log() {
+    echo "$(date '+%Y-%m-%d %H:%M:%S') [validator-gov] $*"
+}
+
+# Subcommands that only read. They run without a keypair.
+needs_keypair() {
+    case "${1:-}" in
+        ""|--help|-h|--version|-V|version|list-proposals|proposal|show-global-config|config|init)
+            return 1
+            ;;
+    esac
+    return 0
+}
+
+if ! needs_keypair "${1:-}"; then
+    exec "$SVMGOV" "$@"
+fi
+
+{% if app_svmgov_key_fetch_command | length > 0 %}
+{% include 'includes/key-scratch.sh.j2' %}
+
+KEY_FETCH_COMMAND={{ app_svmgov_key_fetch_command | quote }}
+key_scratch_init "validator-gov"
+key_scratch_fetch {{ app_svmgov_key_name | quote }}
+# No exec here: the shell has to stay to wipe the scratch directory on exit.
+"$SVMGOV" -k "$tmpdir/"{{ app_svmgov_key_name | quote }}.json "$@"
+{% else %}
+KEYPAIR={{ app_svmgov_keypair_path | quote }}
+if [[ ! -f "$KEYPAIR" ]]; then
+    log "FATAL: there is no keypair at $KEYPAIR"
+    exit 1
+fi
+exec "$SVMGOV" -k "$KEYPAIR" "$@"
+{% endif %}

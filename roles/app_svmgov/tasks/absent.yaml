@@ -1,0 +1,9 @@
+---
+- name: Remove the wrapper, the binary and the configuration
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /usr/local/bin/validator-gov
+    - /usr/local/bin/svmgov
+    - "{{ _app_svmgov_home }}/.svmgov/config.toml"

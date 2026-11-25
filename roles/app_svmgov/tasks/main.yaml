@@ -1,0 +1,17 @@
+---
+- name: Look up the account
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ app_svmgov_user }}"
+
+- name: Remember the home directory
+  ansible.builtin.set_fact:
+    _app_svmgov_home: "{{ ansible_facts['getent_passwd'][app_svmgov_user][4] }}"
+
+- name: Install svmgov
+  ansible.builtin.include_tasks: present.yaml
+  when: app_svmgov_state == 'present'
+
+- name: Remove svmgov
+  ansible.builtin.include_tasks: absent.yaml
+  when: app_svmgov_state == 'absent'
