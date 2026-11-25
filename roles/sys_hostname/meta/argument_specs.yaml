@@ -1,0 +1,9 @@
+---
+argument_specs:
+  main:
+    short_description: Sets the system hostname
+    options:
+      sys_hostname_name:
+        type: str
+        default: "{{ inventory_hostname }}"
+        description: Hostname the host gets.
