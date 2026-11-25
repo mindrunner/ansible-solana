@@ -1,0 +1,13 @@
+# Managed by Ansible, do not edit.
+[Unit]
+Description=Set NIC ring buffer sizes
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/ethtool-ring-buffers.sh
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

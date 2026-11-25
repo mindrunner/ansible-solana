@@ -1,0 +1,39 @@
+#!/bin/bash
+# Managed by Ansible, do not edit.
+# Prints one line for every NIC whose ring sizes changed. The role reads that
+# to report a change. Exits with 1 when a NIC could not be read or set.
+set -u
+
+# Prints the current sizes as "<rx> <tx>", so set_sizes can compare them as
+# one string.
+current_sizes() {
+  local settings
+  settings=$(ethtool -g "$1") || return 1
+  awk '/^Current hardware settings:/ { current = 1 }
+       current && /^RX:/ && rx == "" { rx = $2 }
+       current && /^TX:/ && tx == "" { tx = $2 }
+       END { print rx, tx }' <<<"$settings"
+}
+
+set_sizes() {
+  local interface="$1" rx="$2" tx="$3" before after
+  before=$(current_sizes "$interface") || return 1
+  # ethtool -G can exit with an error when no size changes, so a NIC that
+  # already has the sizes is skipped.
+  [ "$before" = "$rx $tx" ] && return 0
+  ethtool -G "$interface" rx "$rx" tx "$tx" || return 1
+  after=$(current_sizes "$interface") || return 1
+  [ "$after" = "$before" ] || echo "$interface: rx/tx $before -> $after"
+}
+
+failed=0
+apply() {
+  set_sizes "$@" && return
+  echo "$1: could not set ring sizes rx $2 tx $3" >&2
+  failed=1
+}
+
+{% for item in _sys_ring_buffers_sizes %}
+apply {{ item.interface | quote }} {{ item.rx | int }} {{ item.tx | int }}
+{% endfor %}
+exit "$failed"

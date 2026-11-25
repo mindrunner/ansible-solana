@@ -1,0 +1,3 @@
+---
+# Empty does not mean none: the role then takes every physical interface.
+sys_ring_buffers_interfaces: []
