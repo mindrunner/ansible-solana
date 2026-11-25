@@ -1,0 +1,15 @@
+---
+ops_solana_exporter_version: v3.2.0
+ops_solana_exporter_image: "ghcr.io/asymmetric-research/solana-exporter:{{ ops_solana_exporter_version }}"
+ops_solana_exporter_instance: solana-exporter
+# The node's own RPC port.
+ops_solana_exporter_rpc_url: http://127.0.0.1:8899
+ops_solana_exporter_listen_address: 127.0.0.1
+ops_solana_exporter_listen_port: 9179
+ops_solana_exporter_light_mode: true
+ops_solana_exporter_nodekeys: []
+ops_solana_exporter_votekeys: []
+ops_solana_exporter_active_identities: []
+ops_solana_exporter_dir: "/opt/{{ ops_solana_exporter_instance }}"
+ops_solana_exporter_user: root
+ops_solana_exporter_group: root
