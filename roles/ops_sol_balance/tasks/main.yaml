@@ -1,0 +1,90 @@
+---
+# In check mode the unit of a first install is not there yet, and
+# systemd_service fails when it has to start a unit it cannot find.
+- name: Read the state of the unit
+  ansible.builtin.systemd_service:
+    name: sol-balance-check.timer
+  register: _ops_sol_balance_unit
+
+- name: Check that every account has an RPC URL for its network
+  ansible.builtin.assert:
+    that: >-
+      ops_sol_balance_accounts | map(attribute='network') | unique
+      | difference(ops_sol_balance_rpc_urls.keys()) | length == 0
+    fail_msg: Add an RPC URL to ops_sol_balance_rpc_urls for every network that ops_sol_balance_accounts uses.
+    quiet: true
+  no_log: true
+
+- name: Install curl and jq
+  ansible.builtin.package:
+    name:
+      - curl
+      - jq
+    state: present
+
+- name: Create the group of the check
+  ansible.builtin.group:
+    name: "{{ ops_sol_balance_group }}"
+    system: true
+
+- name: Create the account of the check
+  ansible.builtin.user:
+    name: "{{ ops_sol_balance_user }}"
+    group: "{{ ops_sol_balance_group }}"
+    groups: "{{ [ops_sol_balance_textfile_group] if ops_sol_balance_textfile_group | length > 0 else [] }}"
+    append: true
+    system: true
+    shell: /usr/sbin/nologin
+    home: "{{ ops_sol_balance_config_dir }}"
+    create_home: false
+
+- name: Create the configuration directory
+  ansible.builtin.file:
+    path: "{{ ops_sol_balance_config_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Write the environment file with the RPC URLs
+  ansible.builtin.template:
+    src: env.j2
+    dest: "{{ ops_sol_balance_config_dir }}/env"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+
+- name: Install the check script
+  ansible.builtin.template:
+    src: sol-balance-check.sh.j2
+    dest: /usr/local/bin/sol-balance-check.sh
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install the service
+  ansible.builtin.template:
+    src: sol-balance-check.service.j2
+    dest: /etc/systemd/system/sol-balance-check.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart the balance check timer
+
+- name: Install the timer
+  ansible.builtin.template:
+    src: sol-balance-check.timer.j2
+    dest: /etc/systemd/system/sol-balance-check.timer
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart the balance check timer
+
+- name: Enable and start the timer
+  ansible.builtin.systemd_service:
+    name: sol-balance-check.timer
+    enabled: true
+    state: started
+    daemon_reload: true
+  when: not ansible_check_mode or _ops_sol_balance_unit.status.LoadState != 'not-found'

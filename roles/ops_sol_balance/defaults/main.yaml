@@ -1,0 +1,8 @@
+---
+ops_sol_balance_accounts: []
+ops_sol_balance_rpc_urls: {}
+ops_sol_balance_textfile_group: ""
+ops_sol_balance_interval: 5m
+ops_sol_balance_user: sol-balance-check
+ops_sol_balance_group: sol-balance-check
+ops_sol_balance_config_dir: /etc/sol-balance-check

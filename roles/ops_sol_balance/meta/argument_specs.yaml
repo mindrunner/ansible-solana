@@ -1,0 +1,66 @@
+---
+argument_specs:
+  main:
+    short_description: Exports the SOL balance of chosen accounts as Prometheus textfile metrics
+    options:
+      ops_sol_balance_textfile_dir:
+        type: path
+        required: true
+        description:
+          - Directory of a Prometheus textfile collector. The check writes C(sol_balances.prom) there.
+          - The directory has to exist and the check's account has to be able to write to it.
+      ops_sol_balance_accounts:
+        type: list
+        elements: dict
+        default: []
+        description: The accounts to watch.
+        options:
+          name:
+            type: str
+            required: true
+            description: Label of the account in the metrics.
+          address:
+            type: str
+            required: true
+            description: Public key of the account.
+          network:
+            type: str
+            required: true
+            description: Network of the account, a key of O(ops_sol_balance_rpc_urls).
+          warning_threshold_sol:
+            type: float
+            default: 1
+            description:
+              - Balance in SOL below which you want to be warned. It is exported as C(sol_balance_warning_threshold).
+              - With V(0) the threshold is not exported, so an alert that joins on it skips the account.
+          max_threshold_sol:
+            type: float
+            description: Balance in SOL above which you want to be warned. It is exported as C(sol_balance_max_threshold) if set.
+      ops_sol_balance_rpc_urls:
+        type: dict
+        default: {}
+        no_log: true
+        description:
+          - RPC URL per network name. The URLs go into an environment file that only root can read.
+      ops_sol_balance_textfile_group:
+        type: str
+        default: ""
+        description:
+          - Group that may write to O(ops_sol_balance_textfile_dir). The check's account is added to it.
+          - Leave it empty if the account can write to the directory another way.
+      ops_sol_balance_interval:
+        type: str
+        default: 5m
+        description: Time between two checks, as a systemd time span.
+      ops_sol_balance_user:
+        type: str
+        default: sol-balance-check
+        description: System account the check runs as. The role creates it.
+      ops_sol_balance_group:
+        type: str
+        default: sol-balance-check
+        description: Primary group of that account. The role creates it.
+      ops_sol_balance_config_dir:
+        type: path
+        default: /etc/sol-balance-check
+        description: Directory of the environment file with the RPC URLs.

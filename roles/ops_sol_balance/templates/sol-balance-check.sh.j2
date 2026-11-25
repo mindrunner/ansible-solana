@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# Managed by Ansible, do not edit.
+# Writes the balance of the configured accounts as Prometheus textfile
+# metrics. The RPC URLs come from the environment of the service.
+set -euo pipefail
+
+PROM_FILE="{{ ops_sol_balance_textfile_dir }}/sol_balances.prom"
+TMP_FILE="${PROM_FILE}.tmp"
+
+get_balance() {
+  local rpc_url="$1"
+  local address="$2"
+  # The URL goes to curl on stdin. As an argument it would show in the
+  # process list, and it can carry an API key.
+  printf 'url = "%s"\n' "$rpc_url" \
+    | curl -sf --max-time 10 -X POST -K - \
+      -H "Content-Type: application/json" \
+      -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"getBalance\",\"params\":[\"${address}\"]}" \
+    | jq -r '.result.value // empty'
+}
+
+# An account that cannot be read gets no sol_balance line in this run, and a
+# note on stderr.
+report_balance() {
+  local rpc_url="$1" address="$2" name="$3" network="$4" lamports
+  if lamports=$(get_balance "$rpc_url" "$address" 2>/dev/null) && [ -n "$lamports" ]; then
+    printf 'sol_balance{address="%s",name="%s",network="%s"} %s\n' \
+      "$address" "$name" "$network" "$(awk -v l="$lamports" 'BEGIN {printf "%.9f", l / 1000000000}')"
+  else
+    echo "WARN: failed to query $name ($address)" >&2
+  fi
+}
+
+{
+  echo "# HELP sol_balance Solana account balance in SOL"
+  echo "# TYPE sol_balance gauge"
+  echo "# HELP sol_balance_warning_threshold Configured low-balance warning threshold in SOL"
+  echo "# TYPE sol_balance_warning_threshold gauge"
+  echo "# HELP sol_balance_max_threshold Configured high-balance warning threshold in SOL"
+  echo "# TYPE sol_balance_max_threshold gauge"
+{% for account in ops_sol_balance_accounts %}
+{% set labels = 'address=\\"' ~ account.address ~ '\\",name=\\"' ~ account.name ~ '\\",network=\\"' ~ account.network ~ '\\"' %}
+{# A threshold of 0 means: watch the balance, never warn. An alert that joins
+   sol_balance against the threshold series then skips the account. #}
+{% if account.warning_threshold_sol | default(1) | float > 0 %}
+  echo "sol_balance_warning_threshold{{ '{' }}{{ labels }}} {{ account.warning_threshold_sol | default(1) }}"
+{% endif %}
+{% if account.max_threshold_sol is defined %}
+  echo "sol_balance_max_threshold{{ '{' }}{{ labels }}} {{ account.max_threshold_sol | float }}"
+{% endif %}
+  report_balance "$SOL_BALANCE_RPC_{{ account.network | upper | replace('-', '_') }}" {{ account.address | quote }} {{ account.name | quote }} {{ account.network | quote }}
+{% endfor %}
+} > "$TMP_FILE"
+
+mv "$TMP_FILE" "$PROM_FILE"
