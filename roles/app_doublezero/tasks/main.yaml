@@ -1,0 +1,76 @@
+---
+- name: Install the DoubleZero client
+  ansible.builtin.include_tasks: install.yaml
+
+# The rest of the role runs the doublezero command line tool as the service
+# account, which also needs setfacl. A dry run on a host that has neither yet
+# cannot simulate any of that.
+- name: Look for the tools the rest of the role needs
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop:
+    - /usr/bin/doublezero
+    - /usr/bin/setfacl
+  register: _app_doublezero_tools
+  when: ansible_check_mode
+
+- name: End the dry run of a first install here
+  ansible.builtin.meta: end_role
+  when:
+    - ansible_check_mode
+    - _app_doublezero_tools.results | rejectattr('stat.exists') | length > 0
+
+- name: Set up the DoubleZero keypair
+  ansible.builtin.include_tasks: keypair.yaml
+
+- name: Configure the DoubleZero service
+  ansible.builtin.include_tasks: config.yaml
+
+# The tasks below talk to the daemon, so it has to run with its new drop-in first.
+- name: Restart doublezerod now if its drop-in changed
+  ansible.builtin.meta: flush_handlers
+
+- name: Open the firewall for DoubleZero
+  ansible.builtin.include_tasks: firewall.yaml
+  when:
+    - app_doublezero_firewall_enabled
+    - >-
+      app_doublezero_ibrl_enabled
+      or app_doublezero_multicast_publish_enabled
+      or app_doublezero_edge_subscriber_enabled
+
+- name: Request the validator access pass
+  ansible.builtin.include_tasks: access_pass.yaml
+  when:
+    - app_doublezero_role_type == 'validator'
+    - app_doublezero_ibrl_enabled
+    - app_doublezero_ibrl_auth_mode == 'validator_passport'
+    - app_doublezero_is_primary
+
+- name: Wait for the DoubleZero credits
+  ansible.builtin.include_tasks: balance.yaml
+  when:
+    - app_doublezero_ibrl_enabled
+    - app_doublezero_balance_wait_enabled
+
+- name: Connect in IBRL mode
+  ansible.builtin.include_tasks: connect_ibrl.yaml
+  when: app_doublezero_ibrl_enabled
+
+- name: Connect as a multicast publisher
+  ansible.builtin.include_tasks: connect_multicast_publish.yaml
+  when: app_doublezero_multicast_publish_enabled
+
+- name: Register the publisher rewards
+  ansible.builtin.include_tasks: publisher_rewards.yaml
+  when:
+    - app_doublezero_role_type == 'validator'
+    - app_doublezero_multicast_publish_enabled
+    - app_doublezero_is_primary
+    - app_doublezero_publisher_rewards_enabled
+
+- name: Enable the reconciler
+  ansible.builtin.include_tasks: edge_reconciler.yaml
+  when:
+    - app_doublezero_edge_subscriber_enabled
+    - app_doublezero_reconciler_enabled

@@ -1,0 +1,44 @@
+---
+- name: Read the state of the IBRL tunnel
+  ansible.builtin.shell:
+    cmd: |
+      set -o pipefail
+      doublezero status 2>/dev/null | grep 'IBRL' | awk -F'|' '{print $1}' | xargs
+    executable: /bin/bash
+  become: true
+  become_user: "{{ app_doublezero_user }}"
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  register: _app_doublezero_ibrl_status
+
+- name: Connect to DoubleZero in IBRL mode
+  when: _app_doublezero_ibrl_status.stdout | default('') != 'BGP Session Up'
+  block:
+    - name: Connect in IBRL mode
+      ansible.builtin.command:
+        cmd: doublezero connect ibrl
+      become: true
+      become_user: "{{ app_doublezero_user }}"
+      changed_when: true
+      retries: 6
+      delay: 15
+      register: _app_doublezero_ibrl_connect
+      until: _app_doublezero_ibrl_connect.rc == 0
+
+    - name: Check that the IBRL tunnel is up
+      ansible.builtin.shell:
+        cmd: |
+          set -o pipefail
+          doublezero status 2>/dev/null | grep 'IBRL' | awk -F'|' '{print $1}' | xargs
+        executable: /bin/bash
+      become: true
+      become_user: "{{ app_doublezero_user }}"
+      retries: 6
+      delay: 15
+      changed_when: false
+      register: _app_doublezero_ibrl_verify
+      # In check mode neither the connect nor this check runs.
+      failed_when:
+        - not ansible_check_mode
+        - _app_doublezero_ibrl_verify.stdout != 'BGP Session Up'

@@ -1,0 +1,91 @@
+---
+# The access pass is requested once. The flag file records that it was, so a
+# later change of the validator IDs does not request a new one.
+- name: Look for the access pass flag
+  ansible.builtin.stat:
+    path: "{{ app_doublezero_config_dir }}/.passport_created"
+  register: _app_doublezero_access_pass_flag
+
+- name: Request the validator access pass
+  when: not _app_doublezero_access_pass_flag.stat.exists
+  environment:
+    PATH: "{{ app_doublezero_solana_bin_dir }}:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+  block:
+    - name: Check that the primary validator is set
+      ansible.builtin.assert:
+        that: app_doublezero_primary_validator_id | length > 0
+        fail_msg: >-
+          Set app_doublezero_primary_validator_id or solana_identity_pubkey to the
+          public key of the validator identity the access pass is for.
+        quiet: true
+
+    - name: Stage the identity keypair
+      ansible.builtin.include_tasks: stage_identity.yaml
+
+    - name: Check that the validator is in gossip
+      ansible.builtin.command:
+        cmd: doublezero-solana passport find-validator -u {{ app_doublezero_env }}
+      become: true
+      become_user: "{{ app_doublezero_user }}"
+      changed_when: false
+
+    - name: Build the argument for the backup validators
+      ansible.builtin.set_fact:
+        _app_doublezero_backup_ids_csv: "{{ app_doublezero_backup_validator_ids | join(',') }}"
+        _app_doublezero_backup_ids_arg: >-
+          {{ '--backup-validator-ids ' + app_doublezero_backup_validator_ids | join(',')
+          if app_doublezero_backup_validator_ids | length > 0 else '' }}
+
+    - name: Prepare the validator access
+      ansible.builtin.command:
+        cmd: >-
+          doublezero-solana passport prepare-validator-access -u {{ app_doublezero_env }}
+          --doublezero-address {{ _app_doublezero_address }}
+          --primary-validator-id {{ app_doublezero_primary_validator_id }}
+          {{ _app_doublezero_backup_ids_arg }}
+      become: true
+      become_user: "{{ app_doublezero_user }}"
+      changed_when: false
+
+    - name: Build the message to sign
+      ansible.builtin.set_fact:
+        _app_doublezero_sign_message: >-
+          service_key={{ _app_doublezero_address }}{{
+          ',backup_ids=' + _app_doublezero_backup_ids_csv
+          if app_doublezero_backup_validator_ids | length > 0 else '' }}
+
+    - name: Sign the message with the identity keypair
+      ansible.builtin.command:
+        cmd: >-
+          solana sign-offchain-message "{{ _app_doublezero_sign_message }}"
+          -k {{ _app_doublezero_staged_keypair }}
+      become: true
+      become_user: "{{ app_doublezero_user }}"
+      changed_when: false
+      register: _app_doublezero_signature
+
+    - name: Request the validator access on-chain
+      ansible.builtin.command:
+        cmd: >-
+          doublezero-solana passport request-validator-access
+          -k {{ _app_doublezero_staged_keypair }}
+          -u {{ app_doublezero_env }}
+          --primary-validator-id {{ app_doublezero_primary_validator_id }}
+          {{ _app_doublezero_backup_ids_arg }}
+          --signature {{ _app_doublezero_signature.stdout | trim }}
+          --doublezero-address {{ _app_doublezero_address }}
+      become: true
+      become_user: "{{ app_doublezero_user }}"
+      changed_when: true
+
+    - name: Create the access pass flag
+      ansible.builtin.file:
+        path: "{{ app_doublezero_config_dir }}/.passport_created"
+        state: touch
+        owner: "{{ app_doublezero_user }}"
+        group: "{{ app_doublezero_group }}"
+        mode: "0644"
+
+  always:
+    - name: Wipe the staged identity keypair
+      ansible.builtin.include_tasks: wipe_identity.yaml

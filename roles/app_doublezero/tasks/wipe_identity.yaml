@@ -1,0 +1,19 @@
+---
+- name: Wipe the scratch directory of the identity keypair
+  when: _app_doublezero_scratch.path is defined
+  block:
+    - name: Shred the staged identity keypair
+      ansible.builtin.command:
+        argv:
+          - shred
+          - -u
+          - "{{ _app_doublezero_staged_keypair }}"
+        removes: "{{ _app_doublezero_staged_keypair }}"
+      changed_when: false
+
+  # Runs after a failed shred too, so the key never outlives the play on tmpfs.
+  always:
+    - name: Remove the scratch directory
+      ansible.builtin.file:
+        path: "{{ _app_doublezero_scratch.path }}"
+        state: absent

@@ -1,0 +1,7 @@
+---
+- name: Enable the DoubleZero reconciler
+  ansible.builtin.command:
+    cmd: doublezero enable
+  become: true
+  become_user: "{{ app_doublezero_user }}"
+  changed_when: false

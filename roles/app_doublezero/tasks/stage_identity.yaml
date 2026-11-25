@@ -1,0 +1,113 @@
+---
+# Puts the identity keypair into a scratch directory on tmpfs for the length of
+# one signing step. The caller runs this inside a block and includes
+# wipe_identity.yaml in the always section of that block.
+- name: Check that the identity keypair has a source
+  ansible.builtin.assert:
+    that: app_doublezero_identity_keypair_path | length > 0 or app_doublezero_key_fetch_command | length > 0
+    fail_msg: >-
+      Set app_doublezero_identity_keypair_path to the identity keypair on the host,
+      or set solana_key_fetch_command to the command that fetches it.
+    quiet: true
+
+- name: Look for the identity keypair on the host
+  ansible.builtin.stat:
+    path: "{{ app_doublezero_identity_keypair_path }}"
+  register: _app_doublezero_identity_keypair
+  when: app_doublezero_key_fetch_command | length == 0
+
+- name: Check that the identity keypair is a file on the host
+  ansible.builtin.assert:
+    that:
+      - _app_doublezero_identity_keypair.stat.exists
+      - _app_doublezero_identity_keypair.stat.isreg
+    fail_msg: There is no identity keypair at {{ app_doublezero_identity_keypair_path }}.
+    quiet: true
+  when: app_doublezero_key_fetch_command | length == 0
+
+# A play that is killed between staging and the wipe leaves the key on tmpfs.
+# A scratch directory older than 10 minutes cannot belong to a running play.
+- name: Wipe the scratch directories an earlier run left behind
+  ansible.builtin.shell:
+    cmd: |
+      set -euo pipefail
+      find /dev/shm -mindepth 1 -maxdepth 1 -type d -name 'dz-keys.*' -mmin +10 -print0 \
+        | while IFS= read -r -d '' d; do
+            logger -p auth.warning -t key-scratch "removing stale key scratch $d left by an earlier run"
+            chmod -R u+rwX -- "$d" || true
+            find "$d" -type f -exec shred -u -- {} + || true
+            rm -rf -- "$d"
+          done
+    executable: /bin/bash
+  changed_when: false
+
+# ops_key_scratch_sweep knows the prefix dz-keys and removes what is left of it.
+- name: Create the scratch directory for the identity keypair
+  ansible.builtin.tempfile:
+    state: directory
+    prefix: dz-keys.
+    path: /dev/shm
+  register: _app_doublezero_scratch
+
+- name: Remember where the staged keypair is
+  ansible.builtin.set_fact:
+    _app_doublezero_staged_keypair: "{{ _app_doublezero_scratch.path }}/{{ app_doublezero_key_name }}.json"
+
+- name: Hand the scratch directory to the account
+  ansible.builtin.file:
+    path: "{{ _app_doublezero_scratch.path }}"
+    state: directory
+    owner: "{{ app_doublezero_user }}"
+    group: "{{ app_doublezero_group }}"
+    mode: "0700"
+
+# Same contract as key_scratch_fetch of ops_key_scratch_sweep: the command runs
+# as the account, in the scratch directory, and writes the keypair to KEY_FILE.
+- name: Fetch the identity keypair with the fetch command
+  ansible.builtin.command:
+    argv:
+      - sh
+      - -c
+      - "{{ app_doublezero_key_fetch_command }}"
+    chdir: "{{ _app_doublezero_scratch.path }}"
+  become: true
+  become_user: "{{ app_doublezero_user }}"
+  environment:
+    KEY_NAME: "{{ app_doublezero_key_name }}"
+    KEY_FILE: "{{ _app_doublezero_staged_keypair }}"
+  changed_when: false
+  when: app_doublezero_key_fetch_command | length > 0
+
+- name: Look for the fetched keypair
+  ansible.builtin.stat:
+    path: "{{ _app_doublezero_staged_keypair }}"
+  register: _app_doublezero_fetched_keypair
+  when: app_doublezero_key_fetch_command | length > 0
+
+- name: Check that the fetch command left a keypair
+  ansible.builtin.assert:
+    that:
+      - _app_doublezero_fetched_keypair.stat.exists
+      - _app_doublezero_fetched_keypair.stat.size > 0
+    fail_msg: The key fetch command left no keypair in {{ _app_doublezero_staged_keypair }}.
+    quiet: true
+  when: app_doublezero_key_fetch_command | length > 0
+
+- name: Hand the fetched keypair to the account
+  ansible.builtin.file:
+    path: "{{ _app_doublezero_staged_keypair }}"
+    state: file
+    owner: "{{ app_doublezero_user }}"
+    group: "{{ app_doublezero_group }}"
+    mode: "0400"
+  when: app_doublezero_key_fetch_command | length > 0
+
+- name: Copy the identity keypair from the host into the scratch directory
+  ansible.builtin.copy:
+    src: "{{ app_doublezero_identity_keypair_path }}"
+    dest: "{{ _app_doublezero_staged_keypair }}"
+    remote_src: true
+    owner: "{{ app_doublezero_user }}"
+    group: "{{ app_doublezero_group }}"
+    mode: "0400"
+  when: app_doublezero_key_fetch_command | length == 0

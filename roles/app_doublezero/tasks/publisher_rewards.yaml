@@ -1,0 +1,44 @@
+---
+- name: Check the inputs of the publisher rewards
+  ansible.builtin.assert:
+    that:
+      - app_doublezero_primary_validator_id | length > 0
+      - app_doublezero_rewards_token_owner | length > 0
+    fail_msg: >-
+      Set app_doublezero_primary_validator_id to the public key of the validator identity
+      and app_doublezero_rewards_token_owner to the wallet that gets the rewards.
+    quiet: true
+
+- name: Read the current publisher rewards registration
+  ansible.builtin.include_tasks: publisher_rewards_show.yaml
+
+- name: Register the publisher rewards
+  when: not _app_doublezero_rewards_configured | bool
+  block:
+    - name: Stage the identity keypair
+      ansible.builtin.include_tasks: stage_identity.yaml
+
+    - name: Register the publisher rewards on-chain
+      ansible.builtin.command:
+        cmd: >-
+          doublezero-solana shreds publisher-rewards configure
+          --node-id {{ app_doublezero_primary_validator_id }}
+          --rewards-token-owner {{ app_doublezero_rewards_token_owner }}
+          --rewards-token-mint {{ app_doublezero_rewards_token_mint }}
+          -k {{ _app_doublezero_staged_keypair }}
+      become: true
+      become_user: "{{ app_doublezero_user }}"
+      changed_when: true
+
+    - name: Read the publisher rewards registration again
+      ansible.builtin.include_tasks: publisher_rewards_show.yaml
+
+    - name: Check that the publisher rewards are registered
+      ansible.builtin.assert:
+        that: _app_doublezero_rewards_configured | bool
+        fail_msg: The publisher rewards registration does not show the owner and mint that were set.
+        quiet: true
+
+  always:
+    - name: Wipe the staged identity keypair
+      ansible.builtin.include_tasks: wipe_identity.yaml

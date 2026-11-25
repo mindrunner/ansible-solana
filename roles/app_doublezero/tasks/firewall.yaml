@@ -1,0 +1,34 @@
+---
+- name: Allow GRE for the Edge tunnel
+  community.general.ufw:
+    rule: allow
+    proto: gre
+  when: app_doublezero_edge_subscriber_enabled
+
+- name: Allow BGP on the Edge interface
+  community.general.ufw:
+    rule: allow
+    direction: in
+    interface: "{{ app_doublezero_edge_interface }}"
+    from_ip: 169.254.0.0/16
+    to_ip: 169.254.0.0/16
+    port: "179"
+    proto: tcp
+  when: app_doublezero_edge_subscriber_enabled
+
+- name: Allow the shreds on the Edge interface
+  community.general.ufw:
+    rule: allow
+    direction: in
+    interface: "{{ app_doublezero_edge_interface }}"
+    port: "{{ app_doublezero_edge_port }}"
+    proto: udp
+  when: app_doublezero_edge_subscriber_enabled
+
+- name: Allow UDP port 44880 on the doublezero0 interface
+  community.general.ufw:
+    rule: allow
+    direction: in
+    interface: doublezero0
+    port: "44880"
+    proto: udp

@@ -1,0 +1,56 @@
+---
+- name: Create the DoubleZero configuration directory
+  ansible.builtin.file:
+    path: "{{ app_doublezero_config_dir }}"
+    state: directory
+    owner: "{{ app_doublezero_user }}"
+    group: "{{ app_doublezero_group }}"
+    mode: "0755"
+
+- name: Write the DoubleZero keypair
+  ansible.builtin.copy:
+    content: "{{ app_doublezero_keypair }}"
+    dest: "{{ app_doublezero_config_dir }}/id.json"
+    owner: "{{ app_doublezero_user }}"
+    group: "{{ app_doublezero_group }}"
+    mode: "0600"
+  no_log: true
+  when: app_doublezero_keypair | length > 0
+
+- name: Look for the DoubleZero keypair
+  ansible.builtin.stat:
+    path: "{{ app_doublezero_config_dir }}/id.json"
+  register: _app_doublezero_keypair_file
+  when: app_doublezero_keypair | length == 0
+
+- name: Check that the DoubleZero keypair is there
+  ansible.builtin.assert:
+    that: _app_doublezero_keypair_file.stat.exists
+    fail_msg: >-
+      There is no keypair at {{ app_doublezero_config_dir }}/id.json. Put the DoubleZero keypair there,
+      or set app_doublezero_keypair to its content.
+    quiet: true
+  when: app_doublezero_keypair | length == 0
+
+- name: Write the Edge payments keypair
+  ansible.builtin.copy:
+    content: "{{ app_doublezero_edge_payments_keypair }}"
+    dest: "{{ app_doublezero_edge_payments_keypair_path }}"
+    owner: "{{ app_doublezero_user }}"
+    group: "{{ app_doublezero_group }}"
+    mode: "0600"
+  no_log: true
+  when: app_doublezero_edge_payments_keypair | length > 0
+
+- name: Read the DoubleZero address
+  ansible.builtin.command:
+    cmd: doublezero address
+  become: true
+  become_user: "{{ app_doublezero_user }}"
+  changed_when: false
+  check_mode: false
+  register: _app_doublezero_address_result
+
+- name: Remember the DoubleZero address
+  ansible.builtin.set_fact:
+    _app_doublezero_address: "{{ _app_doublezero_address_result.stdout | trim }}"

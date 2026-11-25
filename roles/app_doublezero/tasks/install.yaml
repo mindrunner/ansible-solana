@@ -1,0 +1,98 @@
+---
+- name: Pick the DoubleZero repository of the environment
+  ansible.builtin.set_fact:
+    _app_doublezero_repository: "{{ 'doublezero-testnet' if app_doublezero_env == 'testnet' else 'doublezero' }}"
+
+# The vendor's setup script writes these files. apt refuses to read its sources
+# when one repository is listed twice with different Signed-By values.
+- name: Remove the repository files of the vendor's setup script
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /etc/apt/sources.list.d/malbeclabs-doublezero.list
+    - /etc/apt/sources.list.d/malbeclabs-doublezero-testnet.list
+    - /usr/share/keyrings/malbeclabs-doublezero-archive-keyring.gpg
+    - /usr/share/keyrings/malbeclabs-doublezero-testnet-archive-keyring.gpg
+
+- name: Create the keyring directory
+  ansible.builtin.file:
+    path: /etc/apt/keyrings
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Download the signing key of the DoubleZero repository
+  ansible.builtin.get_url:
+    url: "https://dl.cloudsmith.io/public/malbeclabs/{{ _app_doublezero_repository }}/gpg.key"
+    dest: /etc/apt/keyrings/doublezero.asc
+    owner: root
+    group: root
+    mode: "0644"
+    force: true
+
+# One file for both environments, so a change of the environment replaces the
+# repository and the host never has the packages of both.
+- name: Add the DoubleZero repository
+  ansible.builtin.deb822_repository:
+    name: doublezero
+    types:
+      - deb
+    uris: "https://dl.cloudsmith.io/public/malbeclabs/{{ _app_doublezero_repository }}/deb/{{ ansible_facts['distribution'] | lower }}"
+    suites: "{{ ansible_facts['distribution_release'] }}"
+    components:
+      - main
+    signed_by: /etc/apt/keyrings/doublezero.asc
+    state: present
+  register: _app_doublezero_repo
+
+- name: Gather the package facts
+  ansible.builtin.package_facts:
+
+# The role sets the versions, and apt does not change a package that is on hold.
+- name: Release a hold on the DoubleZero packages
+  ansible.builtin.dpkg_selections:
+    name: "{{ item }}"
+    selection: install
+  loop:
+    - doublezero
+    - doublezero-solana
+  when: item in ansible_facts['packages']
+
+# In check mode a repository that is new on the host is not added, so its
+# packages cannot be found.
+- name: Install the DoubleZero packages
+  ansible.builtin.apt:
+    name:
+      - "doublezero{{ '=' ~ app_doublezero_version if app_doublezero_version | length > 0 else '' }}"
+      - "doublezero-solana{{ '=' ~ app_doublezero_solana_version if app_doublezero_solana_version | length > 0 else '' }}"
+    state: present
+    update_cache: true
+  when: not (ansible_check_mode and _app_doublezero_repo is changed)
+
+- name: Upgrade the DoubleZero packages to the newest version in the repository
+  ansible.builtin.include_tasks: upgrade.yaml
+  loop:
+    - name: doublezero
+      pinned: "{{ app_doublezero_version }}"
+    - name: doublezero-solana
+      pinned: "{{ app_doublezero_solana_version }}"
+  loop_control:
+    loop_var: _app_doublezero_package
+    label: "{{ _app_doublezero_package.name }}"
+  when:
+    - app_doublezero_upgrade_enabled
+    - _app_doublezero_package.pinned | length == 0
+
+# Ansible needs setfacl to run a task as the unprivileged account.
+- name: Install acl
+  ansible.builtin.apt:
+    name: acl
+    state: present
+
+- name: Install jq for the multicast status check
+  ansible.builtin.apt:
+    name: jq
+    state: present
+  when: app_doublezero_multicast_publish_enabled
