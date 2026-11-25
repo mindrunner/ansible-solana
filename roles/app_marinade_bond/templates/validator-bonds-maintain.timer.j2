@@ -1,0 +1,12 @@
+# Managed by Ansible, do not edit.
+[Unit]
+Description=Daily maintenance of the Marinade validator bond
+
+[Timer]
+OnCalendar={{ app_marinade_bond_on_calendar }}
+# A run that was missed while the host was down is not made up for.
+Persistent=false
+Unit=validator-bonds-maintain.service
+
+[Install]
+WantedBy=timers.target

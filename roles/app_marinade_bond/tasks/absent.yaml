@@ -1,0 +1,32 @@
+---
+- name: Look for the timer
+  ansible.builtin.stat:
+    path: /etc/systemd/system/validator-bonds-maintain.timer
+  register: _app_marinade_bond_timer
+
+# The service is left alone: a run in progress may be in the middle of a
+# transaction, and it ends on its own.
+- name: Stop and disable the timer
+  ansible.builtin.systemd_service:
+    name: validator-bonds-maintain.timer
+    enabled: false
+    state: stopped
+  when: _app_marinade_bond_timer.stat.exists
+
+- name: Remove the files of the bond maintenance
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /etc/systemd/system/validator-bonds-maintain.timer
+    - /etc/systemd/system/validator-bonds-maintain.service
+    - "{{ _app_marinade_bond_script }}"
+    - "{{ app_marinade_bond_payer_keypair_path }}"
+    - "{{ _app_marinade_bond_config_dir }}"
+  notify: Reload systemd after the Marinade bond removal
+
+- name: Remove the metrics file
+  ansible.builtin.file:
+    path: "{{ _app_marinade_bond_metrics_file }}"
+    state: absent
+  when: app_marinade_bond_textfile_dir | length > 0

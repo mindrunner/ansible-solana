@@ -1,0 +1,467 @@
+#!/bin/bash
+# Managed by Ansible, do not edit.
+# Maintain the Marinade institutional validator bond using native Solana
+# operations only, no Marinade code. Funding a bond is equivalent to a stake
+# account delegated to the vote account whose staker+withdrawer authorities are
+# the bonds withdrawer PDA (per the validator-bonds program source, fund_bond).
+#
+# Invariants (verified against Marinade's own accounting, do not "fix"):
+# - Activating stake counts toward the bond immediately: Marinade filters on
+#   withdrawer authority and delegation voter, both set before activation
+#   completes. Never wait for activation.
+# - Never top up an existing delegated stake account by transferring lamports
+#   into it: extra lamports do not delegate.
+# - BONDS_WITHDRAWER is used for BOTH the read filter and the authorize target,
+#   so a wrong value finds zero existing bond stake and the sanity gate refuses
+#   to fund. Keep it a single variable.
+#
+# DRY_RUN=1 performs all reads and logs intended actions without mutating.
+# TOPUP_OVERRIDE=<SOL> caps the top-up for a supervised run (e.g. a small
+# first-funding test); it must still be >= the configured minimum top-up and
+# is still bounded by the payer reserve.
+#
+# Sizing follows Marinade's Select rule (docs, "Marinade Select": 1 SOL bond per
+# 2,000 SOL staked): required = Select stake / STAKE_PER_BOND_SOL, at least
+# MIN_REQUIRED. Below TRIGGER_RATIO x required the bond is topped up to
+# TARGET_RATIO x required, at most MAX_TOPUP per run (a wrong stake read can
+# cost at most that). The Select stake comes from Marinade's institutional API.
+set -euo pipefail
+
+export PATH={{ app_marinade_bond_solana_bin_dir | quote }}":/usr/bin:/bin:$PATH"
+
+# The RPC URL is in this file only. solana reads it with --config and curl
+# gets it on stdin, so it never appears on a command line. It can carry an API
+# key, so no log line prints it either.
+CLI_CONFIG={{ (_app_marinade_bond_config_dir ~ '/cli.yml') | quote }}
+VOTE_ACCOUNT={{ app_marinade_bond_vote_account | quote }}
+# Funding wallet (not the validator identity): pays the top-ups and holds both
+# stake authorities until the final authorize to the bonds withdrawer PDA.
+PAYER_PUBKEY={{ app_marinade_bond_payer_pubkey | quote }}
+PAYER_KEYPAIR={{ app_marinade_bond_payer_keypair_path | quote }}
+BOND_PROGRAM_ID={{ app_marinade_bond_program_id | quote }}
+BOND_ACCOUNT={{ app_marinade_bond_bond_account | quote }}
+BONDS_WITHDRAWER={{ app_marinade_bond_withdrawer_authority | quote }}
+STAKE_PROGRAM="Stake11111111111111111111111111111111111111"
+SYSTEM_PROGRAM="11111111111111111111111111111111"
+EPOCH_MAX="18446744073709551615"
+
+SELECT_API_URL={{ app_marinade_bond_select_api_url | quote }}
+STAKE_PER_BOND_SOL={{ app_marinade_bond_stake_per_bond_sol | quote }}
+MIN_REQUIRED={{ app_marinade_bond_min_required_sol | quote }}
+TRIGGER_RATIO={{ app_marinade_bond_trigger_ratio | quote }}
+TARGET_RATIO={{ app_marinade_bond_target_ratio | quote }}
+MAX_TOPUP={{ app_marinade_bond_max_topup_sol | quote }}
+PAYER_RESERVE={{ app_marinade_bond_payer_reserve_sol | quote }}
+FEE_BUFFER={{ app_marinade_bond_fee_buffer_sol | quote }}
+MIN_TOPUP={{ app_marinade_bond_min_topup_sol | quote }}
+SANITY_MIN={{ app_marinade_bond_sanity_min_sol | quote }}
+ORPHAN_LOOKBACK_DAYS={{ app_marinade_bond_orphan_lookback_days | quote }}
+METRICS_FILE={{ _app_marinade_bond_metrics_file | quote }}
+DRY_RUN="${DRY_RUN:-0}"
+
+LOCKFILE="/run/lock/validator-bonds-maintain.lock"
+exec 9>"$LOCKFILE"
+flock -n 9 || { echo "Another run in progress, exiting"; exit 0; }
+
+log() {
+    echo "$(date -u '+%Y-%m-%d %H:%M:%S') [validator-bonds-maintain] $*"
+}
+
+# solana says nothing when it cannot read the file. It uses its built-in
+# endpoint instead.
+if [[ ! -r "$CLI_CONFIG" ]]; then
+    log "FATAL: cannot read $CLI_CONFIG"
+    exit 1
+fi
+# The role writes the URL into that file as a JSON string on one line. jq's
+# error message could print the line, so it is dropped.
+RPC_URL=$(jq -Rr 'capture("^json_rpc_url: (?<url>.*)$").url | fromjson' "$CLI_CONFIG" 2>/dev/null) || RPC_URL=""
+
+# Every read, the bond's getProgramAccounts query and all sends go to this one
+# endpoint. Never the local validator RPC (Firedancer answers 501 for
+# sendTransaction) and never a public endpoint.
+case "$RPC_URL" in
+    ""|*127.0.0.1*|*localhost*|*"[::1]"*|*api.mainnet-beta.solana.com*|*api.testnet.solana.com*|*api.devnet.solana.com*)
+        log "FATAL: the RPC URL is empty or names a local or public endpoint, refusing to run"
+        exit 1
+        ;;
+esac
+
+# short timeout for reads, longer for transaction sends
+run() { timeout 30 "$@"; }
+send() { timeout 120 "$@"; }
+
+rpc() {
+    # $1 = RPC URL, $2 = JSON payload. curl reads the URL from stdin: as an
+    # argument it would show in the process list.
+    printf 'url = "%s"\n' "$1" \
+        | run curl -sSf -X POST -H "Content-Type: application/json" -d "$2" -K -
+}
+
+lamports_to_sol() {
+    echo "scale=9; $1 / 1000000000" | bc
+}
+
+success=0
+phase="init"
+bond_active_sol=""
+bond_total_sol=""
+settlements_sol=""
+payer_balance=""
+select_stake_sol=""
+required_sol=""
+threshold_sol=""
+target_sol=""
+orphan_count=0
+topup_sol=0
+
+write_metrics() {
+    local dir tmp
+    dir=$(dirname "$METRICS_FILE")
+    [[ -d "$dir" ]] || return 0
+    tmp=$(mktemp "${METRICS_FILE}.XXXXXX")
+    {
+        if [[ -n "$bond_active_sol" ]]; then
+            echo "# HELP validator_bonds_bond_active_sol Bond stake controlled by the withdrawer PDA in SOL"
+            echo "# TYPE validator_bonds_bond_active_sol gauge"
+            echo "validator_bonds_bond_active_sol{vote_account=\"$VOTE_ACCOUNT\"} $bond_active_sol"
+            echo "# HELP validator_bonds_bond_total_sol Total bond stake including settlements in SOL"
+            echo "# TYPE validator_bonds_bond_total_sol gauge"
+            echo "validator_bonds_bond_total_sol{vote_account=\"$VOTE_ACCOUNT\"} $bond_total_sol"
+            echo "# HELP validator_bonds_settlements_sol Bond stake reserved in settlements in SOL"
+            echo "# TYPE validator_bonds_settlements_sol gauge"
+            echo "validator_bonds_settlements_sol{vote_account=\"$VOTE_ACCOUNT\"} $settlements_sol"
+        fi
+        if [[ -n "$required_sol" ]]; then
+            echo "# HELP validator_bonds_select_stake_sol Marinade Select stake on the vote account (active + activating) in SOL"
+            echo "# TYPE validator_bonds_select_stake_sol gauge"
+            echo "validator_bonds_select_stake_sol{vote_account=\"$VOTE_ACCOUNT\"} $select_stake_sol"
+            echo "# HELP validator_bonds_required_sol Bond Marinade requires (Select stake / $STAKE_PER_BOND_SOL, at least $MIN_REQUIRED) in SOL"
+            echo "# TYPE validator_bonds_required_sol gauge"
+            echo "validator_bonds_required_sol{vote_account=\"$VOTE_ACCOUNT\"} $required_sol"
+            echo "# HELP validator_bonds_threshold_sol Active bond below which the run tops up, in SOL"
+            echo "# TYPE validator_bonds_threshold_sol gauge"
+            echo "validator_bonds_threshold_sol{vote_account=\"$VOTE_ACCOUNT\"} $threshold_sol"
+            echo "# HELP validator_bonds_target_sol Active bond a top-up aims for, in SOL"
+            echo "# TYPE validator_bonds_target_sol gauge"
+            echo "validator_bonds_target_sol{vote_account=\"$VOTE_ACCOUNT\"} $target_sol"
+        fi
+        if [[ -n "$payer_balance" ]]; then
+            echo "# HELP validator_bonds_payer_balance_sol Funding wallet balance in SOL"
+            echo "# TYPE validator_bonds_payer_balance_sol gauge"
+            echo "validator_bonds_payer_balance_sol{payer=\"$PAYER_PUBKEY\"} $payer_balance"
+        fi
+        echo "# HELP validator_bonds_last_topup_sol SOL the last run funded into the bond (0 if none)"
+        echo "# TYPE validator_bonds_last_topup_sol gauge"
+        echo "validator_bonds_last_topup_sol{vote_account=\"$VOTE_ACCOUNT\"} $topup_sol"
+        echo "# HELP validator_bonds_orphan_count Incomplete seed-derived stake accounts found"
+        echo "# TYPE validator_bonds_orphan_count gauge"
+        echo "validator_bonds_orphan_count $orphan_count"
+        echo "# HELP validator_bonds_maintain_last_run_timestamp Unix time of the last maintenance run"
+        echo "# TYPE validator_bonds_maintain_last_run_timestamp gauge"
+        echo "validator_bonds_maintain_last_run_timestamp $(date +%s)"
+        echo "# HELP validator_bonds_maintain_last_run_phase Phase the last run finished in"
+        echo "# TYPE validator_bonds_maintain_last_run_phase gauge"
+        echo "validator_bonds_maintain_last_run_phase{phase=\"$phase\"} 1"
+        echo "# HELP validator_bonds_maintain_last_run_success 1 if the last maintenance run completed without issues"
+        echo "# TYPE validator_bonds_maintain_last_run_success gauge"
+        echo "validator_bonds_maintain_last_run_success $success"
+    } > "$tmp"
+    chmod 0644 "$tmp"
+    mv "$tmp" "$METRICS_FILE"
+}
+trap write_metrics EXIT
+
+get_account_value() {
+    # prints the jsonParsed account value ("null" if the account does not exist)
+    rpc "$RPC_URL" '{"jsonrpc":"2.0","id":1,"method":"getAccountInfo","params":["'"$1"'",{"encoding":"jsonParsed","commitment":"confirmed"}]}' \
+        | jq -c '.result.value'
+}
+
+read_bond() {
+    local gpa active_lamports total_lamports
+    if ! gpa=$(rpc "$RPC_URL" '{"jsonrpc":"2.0","id":1,"method":"getProgramAccounts","params":["'"$STAKE_PROGRAM"'",{"encoding":"jsonParsed","commitment":"confirmed","filters":[{"memcmp":{"offset":44,"bytes":"'"$BONDS_WITHDRAWER"'"}},{"memcmp":{"offset":124,"bytes":"'"$VOTE_ACCOUNT"'"}}]}]}'); then
+        log "FATAL: bond read failed"
+        exit 1
+    fi
+    if ! active_lamports=$(jq -er '[.result[] | select(.account.data.parsed.info.meta.authorized.staker == "'"$BONDS_WITHDRAWER"'") | .account.lamports] | add // 0' <<<"$gpa") \
+       || ! total_lamports=$(jq -er '[.result[].account.lamports] | add // 0' <<<"$gpa"); then
+        log "FATAL: unexpected bond read response: $(head -c 200 <<<"$gpa")"
+        exit 1
+    fi
+    bond_active_sol=$(lamports_to_sol "$active_lamports")
+    bond_total_sol=$(lamports_to_sol "$total_lamports")
+    settlements_sol=$(lamports_to_sol "$((total_lamports - active_lamports))")
+}
+
+# Drive a seed-derived stake account toward the funded state. Every
+# intermediate state keeps both authorities with the payer (recoverable via
+# deactivate + withdraw); the only irreversible step is the final
+# stake-authorize, which is gated by a hard voter assertion.
+# Args: address [seed] [create_amount]  (seed+amount only for today's account)
+# Returns 0 funded, 2 dry-run stopped before a mutation, 1 fatal.
+advance_stake_account() {
+    local addr="$1" seed="${2:-}" create_amount="${3:-}"
+    local attempt value owner withdrawer voter deactivation
+    for attempt in 1 2 3 4 5; do
+        value=$(get_account_value "$addr")
+        if [[ "$value" == "null" ]]; then
+            if [[ -z "$create_amount" ]]; then
+                log "FATAL: $addr vanished while resuming"
+                return 1
+            fi
+            if [[ "$DRY_RUN" == "1" ]]; then
+                log "DRY_RUN: would create stake account $addr (seed $seed) with $create_amount SOL"
+                return 2
+            fi
+            log "Creating stake account $addr (seed $seed) with $create_amount SOL"
+            send solana --config "$CLI_CONFIG" --keypair "$PAYER_KEYPAIR" create-stake-account \
+                --from "$PAYER_KEYPAIR" --seed "$seed" \
+                --stake-authority "$PAYER_PUBKEY" --withdraw-authority "$PAYER_PUBKEY" \
+                --fee-payer "$PAYER_KEYPAIR" \
+                "$PAYER_KEYPAIR" "$create_amount"
+            sleep 2
+            continue
+        fi
+        owner=$(jq -r '.owner' <<<"$value")
+        if [[ "$owner" == "$SYSTEM_PROGRAM" ]]; then
+            # someone donated lamports to the (publicly predictable) address;
+            # create-stake-account may still succeed (allocate+assign with seed)
+            if [[ -z "$create_amount" ]]; then
+                log "WARN: $addr holds stray system-account lamports, ignoring"
+                return 0
+            fi
+            if [[ "$DRY_RUN" == "1" ]]; then
+                log "DRY_RUN: would create stake account $addr over pre-funded system account"
+                return 2
+            fi
+            log "Pre-funded system account at $addr, attempting create"
+            send solana --config "$CLI_CONFIG" --keypair "$PAYER_KEYPAIR" create-stake-account \
+                --from "$PAYER_KEYPAIR" --seed "$seed" \
+                --stake-authority "$PAYER_PUBKEY" --withdraw-authority "$PAYER_PUBKEY" \
+                --fee-payer "$PAYER_KEYPAIR" \
+                "$PAYER_KEYPAIR" "$create_amount" \
+                || { log "FATAL: create over pre-funded account failed; recover with 'solana transfer --seed'"; return 1; }
+            sleep 2
+            continue
+        fi
+        if [[ "$owner" != "$STAKE_PROGRAM" ]]; then
+            log "FATAL: $addr has unexpected owner $owner"
+            return 1
+        fi
+        withdrawer=$(jq -r '.data.parsed.info.meta.authorized.withdrawer' <<<"$value")
+        if [[ "$withdrawer" == "$BONDS_WITHDRAWER" ]]; then
+            log "$addr is funded to the bond"
+            return 0
+        fi
+        if [[ "$withdrawer" != "$PAYER_PUBKEY" ]]; then
+            log "FATAL: $addr has unexpected withdrawer $withdrawer"
+            return 1
+        fi
+        voter=$(jq -r '.data.parsed.info.stake.delegation.voter // empty' <<<"$value")
+        if [[ -z "$voter" ]]; then
+            if [[ "$DRY_RUN" == "1" ]]; then
+                log "DRY_RUN: would delegate $addr to $VOTE_ACCOUNT"
+                return 2
+            fi
+            log "Delegating $addr to $VOTE_ACCOUNT"
+            send solana --config "$CLI_CONFIG" --keypair "$PAYER_KEYPAIR" delegate-stake \
+                --stake-authority "$PAYER_KEYPAIR" --fee-payer "$PAYER_KEYPAIR" \
+                "$addr" "$VOTE_ACCOUNT"
+            sleep 2
+            continue
+        fi
+        if [[ "$voter" != "$VOTE_ACCOUNT" ]]; then
+            log "FATAL: $addr is delegated to foreign voter $voter — refusing to authorize"
+            return 1
+        fi
+        deactivation=$(jq -r '.data.parsed.info.stake.delegation.deactivationEpoch // empty' <<<"$value")
+        if [[ -n "$deactivation" && "$deactivation" != "$EPOCH_MAX" ]]; then
+            log "FATAL: $addr is deactivating (epoch $deactivation) — refusing to authorize"
+            return 1
+        fi
+        if [[ "$DRY_RUN" == "1" ]]; then
+            log "DRY_RUN: would authorize $addr staker+withdrawer to $BONDS_WITHDRAWER"
+            return 2
+        fi
+        # the irreversible step: both authorities move in one atomic transaction.
+        # The global --keypair pins the CLI default signer: stake-authorize
+        # resolves one even when all signing roles are given explicitly, and a
+        # default that is another keypair fails with "keypair-pubkey mismatch".
+        log "Authorizing $addr staker+withdrawer to bonds withdrawer $BONDS_WITHDRAWER"
+        send solana --config "$CLI_CONFIG" --keypair "$PAYER_KEYPAIR" stake-authorize \
+            --stake-authority "$PAYER_KEYPAIR" --withdraw-authority "$PAYER_KEYPAIR" \
+            --fee-payer "$PAYER_KEYPAIR" \
+            "$addr" \
+            --new-stake-authority "$BONDS_WITHDRAWER" \
+            --new-withdraw-authority "$BONDS_WITHDRAWER"
+        sleep 2
+    done
+    value=$(get_account_value "$addr")
+    withdrawer=$(jq -r '.data.parsed.info.meta.authorized.withdrawer // empty' <<<"$value")
+    if [[ "$withdrawer" == "$BONDS_WITHDRAWER" ]]; then
+        log "$addr is funded to the bond"
+        return 0
+    fi
+    log "FATAL: $addr not funded after retries (withdrawer: ${withdrawer:-none})"
+    return 1
+}
+
+# --- 1. Health gate ---
+phase="health"
+health=$(rpc "$RPC_URL" '{"jsonrpc":"2.0","id":1,"method":"getHealth"}' | jq -r '.result // empty' || true)
+if [[ "$health" != "ok" ]]; then
+    log "FATAL: RPC is not healthy, refusing to act"
+    exit 1
+fi
+
+# --- 2. Bond account gate (catches misconfig and Marinade migrations) ---
+phase="bond-account"
+bond_owner=$(get_account_value "$BOND_ACCOUNT" | jq -r '.owner // empty' || true)
+if [[ "$bond_owner" != "$BOND_PROGRAM_ID" ]]; then
+    log "FATAL: bond account $BOND_ACCOUNT missing or not owned by $BOND_PROGRAM_ID (owner: ${bond_owner:-none})"
+    exit 1
+fi
+
+# --- 3+4. Read bond, sanity gate ---
+phase="read"
+read_bond
+log "Bond active: $bond_active_sol SOL, total: $bond_total_sol SOL (settlements: $settlements_sol SOL)"
+phase="sanity"
+if (( $(echo "$bond_total_sol < $SANITY_MIN" | bc -l) )); then
+    log "FATAL: existing bond stake ($bond_total_sol SOL) below sanity minimum ($SANITY_MIN SOL) — never first-funding from automation"
+    exit 1
+fi
+
+# --- 5. Orphan sweep over past seed-derived addresses ---
+phase="orphans"
+today_seed="mnde-$(date -u +%Y%m%d)"
+if ! today_addr=$(run solana create-address-with-seed --from "$PAYER_PUBKEY" "$today_seed" STAKE); then
+    log "FATAL: could not derive today's seed address"
+    exit 1
+fi
+sweep_addrs=()
+for (( i=1; i<=ORPHAN_LOOKBACK_DAYS; i++ )); do
+    d=$(date -u -d "-$i days" +%Y%m%d)
+    sweep_addrs+=("$(run solana create-address-with-seed --from "$PAYER_PUBKEY" "mnde-$d" STAKE)")
+done
+addr_json=$(printf '%s\n' "${sweep_addrs[@]}" | jq -R . | jq -sc .)
+if ! gma=$(rpc "$RPC_URL" '{"jsonrpc":"2.0","id":1,"method":"getMultipleAccounts","params":['"$addr_json"',{"encoding":"jsonParsed","commitment":"confirmed"}]}'); then
+    log "FATAL: orphan sweep failed"
+    exit 1
+fi
+orphans=()
+for (( i=0; i<ORPHAN_LOOKBACK_DAYS; i++ )); do
+    value=$(jq -c ".result.value[$i]" <<<"$gma")
+    [[ "$value" == "null" ]] && continue
+    owner=$(jq -r '.owner' <<<"$value")
+    if [[ "$owner" == "$SYSTEM_PROGRAM" ]]; then
+        log "WARN: stray system-account lamports at past address ${sweep_addrs[$i]}, ignoring"
+        continue
+    fi
+    if [[ "$owner" != "$STAKE_PROGRAM" ]]; then
+        log "FATAL: past address ${sweep_addrs[$i]} has unexpected owner $owner"
+        exit 1
+    fi
+    withdrawer=$(jq -r '.data.parsed.info.meta.authorized.withdrawer' <<<"$value")
+    [[ "$withdrawer" == "$BONDS_WITHDRAWER" ]] && continue
+    if [[ "$withdrawer" == "$PAYER_PUBKEY" ]]; then
+        orphans+=("${sweep_addrs[$i]}")
+        orphan_count=$((orphan_count + 1))
+        continue
+    fi
+    log "FATAL: past address ${sweep_addrs[$i]} has unexpected withdrawer $withdrawer"
+    exit 1
+done
+if (( orphan_count > 0 )); then
+    log "Found $orphan_count incomplete stake account(s) from earlier runs, resuming instead of creating new"
+    for addr in "${orphans[@]}"; do
+        rc=0
+        advance_stake_account "$addr" || rc=$?
+        if [[ $rc == 1 ]]; then
+            exit 1
+        elif [[ $rc == 0 ]]; then
+            orphan_count=$((orphan_count - 1))
+        fi
+    done
+    read_bond
+    log "Bond active after resuming orphans: $bond_active_sol SOL"
+    success=1
+    phase="done"
+    exit 0
+fi
+
+# --- 6. Requirement from the Select stake, then threshold ---
+phase="requirement"
+if ! epoch=$(rpc "$RPC_URL" '{"jsonrpc":"2.0","id":1,"method":"getEpochInfo","params":[{"commitment":"confirmed"}]}' | jq -er '.result.epoch'); then
+    log "FATAL: could not read the current epoch"
+    exit 1
+fi
+if ! select_json=$(run curl -sSf "$SELECT_API_URL?from_epoch=$((epoch - 5))&to_epoch=$epoch"); then
+    log "FATAL: Select stake read from $SELECT_API_URL failed"
+    exit 1
+fi
+if ! select_lamports=$(jq -er --arg v "$VOTE_ACCOUNT" '[.. | objects | select(.vote_account? == $v)] | max_by(.epoch) | (.institutional_active_lamports | tonumber) + (.institutional_activating_lamports | tonumber)' <<<"$select_json"); then
+    log "FATAL: no Select stake row for $VOTE_ACCOUNT in epochs $((epoch - 5))-$epoch"
+    exit 1
+fi
+select_stake_sol=$(lamports_to_sol "$select_lamports")
+required_sol=$(echo "scale=9; r = $select_stake_sol / $STAKE_PER_BOND_SOL; if (r < $MIN_REQUIRED) r = $MIN_REQUIRED; r" | bc -l)
+threshold_sol=$(echo "scale=9; $required_sol * $TRIGGER_RATIO" | bc -l)
+target_sol=$(echo "scale=9; $required_sol * $TARGET_RATIO" | bc -l)
+log "Select stake: $select_stake_sol SOL, required: $required_sol SOL, top up below $threshold_sol SOL to $target_sol SOL"
+
+phase="threshold"
+if (( $(echo "$bond_active_sol >= $threshold_sol" | bc -l) )); then
+    log "Bond balance above threshold ($threshold_sol SOL), nothing to do"
+    success=1
+    phase="done"
+    exit 0
+fi
+
+# --- 7. Budget from the payer ---
+phase="budget"
+if ! payer_balance=$(run solana balance "$PAYER_PUBKEY" --config "$CLI_CONFIG" | awk '{print $1}'); then
+    log "FATAL: could not read payer balance"
+    exit 1
+fi
+log "Payer balance: $payer_balance SOL"
+available=$(echo "scale=9; $payer_balance - $PAYER_RESERVE - $FEE_BUFFER" | bc -l)
+topup=$(echo "scale=9; $target_sol - $bond_active_sol" | bc -l)
+if (( $(echo "$topup > $MAX_TOPUP" | bc -l) )); then
+    log "Capping top-up at $MAX_TOPUP SOL (target needs $topup SOL)"
+    topup="$MAX_TOPUP"
+fi
+if [[ -n "${TOPUP_OVERRIDE:-}" ]] && (( $(echo "$TOPUP_OVERRIDE < $topup" | bc -l) )); then
+    log "TOPUP_OVERRIDE: capping top-up at $TOPUP_OVERRIDE SOL"
+    topup="$TOPUP_OVERRIDE"
+fi
+if (( $(echo "$available < $topup" | bc -l) )); then
+    topup="$available"
+fi
+if (( $(echo "$topup < $MIN_TOPUP" | bc -l) )); then
+    log "WARN: payer cannot fund a top-up of at least $MIN_TOPUP SOL without breaching the $PAYER_RESERVE SOL reserve (available: $available SOL)"
+    exit 0
+fi
+
+# --- 8. Fund today's seed-derived stake account ---
+phase="fund"
+log "Funding bond with $topup SOL via $today_addr (seed $today_seed)"
+rc=0
+advance_stake_account "$today_addr" "$today_seed" "$topup" || rc=$?
+if [[ $rc == 1 ]]; then
+    exit 1
+fi
+if [[ $rc == 2 ]]; then
+    success=1
+    phase="dry-run"
+    exit 0
+fi
+topup_sol="$topup"
+
+# --- 9. Re-read and report ---
+read_bond
+payer_balance=$(run solana balance "$PAYER_PUBKEY" --config "$CLI_CONFIG" | awk '{print $1}' || true)
+log "Bond active after funding: $bond_active_sol SOL, payer balance: $payer_balance SOL"
+success=1
+phase="done"

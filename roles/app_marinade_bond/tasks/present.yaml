@@ -1,0 +1,122 @@
+---
+- name: Check the accounts and the textfile directory
+  ansible.builtin.assert:
+    that:
+      - app_marinade_bond_vote_account is match('^[1-9A-HJ-NP-Za-km-z]{32,44}$')
+      - app_marinade_bond_program_id is match('^[1-9A-HJ-NP-Za-km-z]{32,44}$')
+      - app_marinade_bond_bond_account is match('^[1-9A-HJ-NP-Za-km-z]{32,44}$')
+      - app_marinade_bond_withdrawer_authority is match('^[1-9A-HJ-NP-Za-km-z]{32,44}$')
+      - app_marinade_bond_payer_pubkey is match('^[1-9A-HJ-NP-Za-km-z]{32,44}$')
+      - app_marinade_bond_payer_pubkey != app_marinade_bond_validator_identity_pubkey
+      - app_marinade_bond_textfile_dir | length > 0
+    fail_msg: >-
+      Set app_marinade_bond_vote_account, app_marinade_bond_bond_account and app_marinade_bond_payer_pubkey
+      to public keys and app_marinade_bond_textfile_dir to the directory of your textfile collector.
+      app_marinade_bond_program_id and app_marinade_bond_withdrawer_authority have to be public keys too.
+      The payer must not be the validator identity.
+    quiet: true
+
+- name: Check the RPC URL
+  ansible.builtin.assert:
+    that: app_marinade_bond_rpc_url is match('^https?://\S+$')
+    fail_msg: Set solana_rpc_url or app_marinade_bond_rpc_url to the RPC endpoint the script reads from and sends its transactions to.
+    quiet: true
+  no_log: true
+
+# The user module below would create an account that is missing.
+- name: Look up the account
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ app_marinade_bond_user }}"
+
+- name: Install the tools the script calls
+  ansible.builtin.package:
+    name:
+      - bc
+      - curl
+      - jq
+    state: present
+
+- name: Let the account write to the textfile directory
+  ansible.builtin.user:
+    name: "{{ app_marinade_bond_user }}"
+    groups: "{{ app_marinade_bond_textfile_group }}"
+    append: true
+  when: app_marinade_bond_textfile_group | length > 0
+
+- name: Create the configuration directory
+  ansible.builtin.file:
+    path: "{{ _app_marinade_bond_config_dir }}"
+    state: directory
+    owner: root
+    group: "{{ app_marinade_bond_group }}"
+    mode: "0750"
+
+- name: Write the payer keypair
+  ansible.builtin.copy:
+    content: "{{ app_marinade_bond_payer_keypair }}"
+    dest: "{{ app_marinade_bond_payer_keypair_path }}"
+    owner: "{{ app_marinade_bond_user }}"
+    group: "{{ app_marinade_bond_group }}"
+    mode: "0600"
+  no_log: true
+  when: app_marinade_bond_payer_keypair | length > 0
+
+- name: Look for the payer keypair
+  ansible.builtin.stat:
+    path: "{{ app_marinade_bond_payer_keypair_path }}"
+  register: _app_marinade_bond_keypair
+  when: app_marinade_bond_payer_keypair | length == 0
+
+- name: Check that the payer keypair is there
+  ansible.builtin.assert:
+    that: _app_marinade_bond_keypair.stat.exists
+    fail_msg: >-
+      There is no keypair at {{ app_marinade_bond_payer_keypair_path }}. Put the payer keypair there,
+      or set app_marinade_bond_payer_keypair to its content.
+    quiet: true
+  when: app_marinade_bond_payer_keypair | length == 0 and not ansible_check_mode
+
+- name: Write the Solana CLI configuration
+  ansible.builtin.template:
+    src: cli.yml.j2
+    dest: "{{ _app_marinade_bond_config_dir }}/cli.yml"
+    owner: root
+    group: "{{ app_marinade_bond_group }}"
+    mode: "0640"
+  no_log: true
+
+- name: Install the maintenance script
+  ansible.builtin.template:
+    src: validator-bonds-maintain.sh.j2
+    dest: "{{ _app_marinade_bond_script }}"
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Look for the timer
+  ansible.builtin.stat:
+    path: /etc/systemd/system/validator-bonds-maintain.timer
+  register: _app_marinade_bond_timer
+
+- name: Install the systemd units
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - validator-bonds-maintain.service
+    - validator-bonds-maintain.timer
+  notify: Restart the Marinade bond timer
+
+# In check mode the units of a first install are not written, and
+# systemd_service fails on a unit it cannot find.
+- name: Enable and start the timer
+  ansible.builtin.systemd_service:
+    name: validator-bonds-maintain.timer
+    daemon_reload: true
+    enabled: true
+    state: started
+  when: not ansible_check_mode or _app_marinade_bond_timer.stat.exists
