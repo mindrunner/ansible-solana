@@ -1,0 +1,37 @@
+---
+app_marinade_bond_state: present
+app_marinade_bond_user: "{{ solana_user | default('sol') }}"
+app_marinade_bond_group: "{{ app_marinade_bond_user }}"
+app_marinade_bond_rpc_url: "{{ solana_rpc_url | default('') }}"
+app_marinade_bond_vote_account: "{{ solana_vote_account | default('') }}"
+app_marinade_bond_validator_identity_pubkey: "{{ solana_identity_pubkey | default('') }}"
+app_marinade_bond_solana_bin_dir: "/home/{{ app_marinade_bond_user }}/.local/share/solana/install/active_release/bin"
+
+# The program address and the stake account withdrawer authority of Marinade
+# Select, from "On-Chain Technical Information" in the README of Marinade's
+# validator-bonds-cli-institutional.
+app_marinade_bond_program_id: vBoNdEvzMrSai7is21XgVYik65mqtaKXuSdMBJ1xkW4
+app_marinade_bond_withdrawer_authority: 8CsAFqTh75jtiYGjTXxCUbWEurQcupNknuYTiaZPhzz3
+app_marinade_bond_bond_account: ""
+
+app_marinade_bond_payer_pubkey: ""
+app_marinade_bond_payer_keypair: ""
+app_marinade_bond_payer_keypair_path: /etc/validator-bonds/payer.json
+
+app_marinade_bond_select_api_url: https://institutional-staking.marinade.finance/v1/validators/epoch
+app_marinade_bond_stake_per_bond_sol: 2000
+app_marinade_bond_min_required_sol: 5
+app_marinade_bond_trigger_ratio: 1.5
+app_marinade_bond_target_ratio: 2
+app_marinade_bond_max_topup_sol: 10
+app_marinade_bond_payer_reserve_sol: 1
+app_marinade_bond_fee_buffer_sol: 0.01
+# Covers a possible minimum stake delegation of 1 SOL plus the rent reserve of
+# the stake account, and keeps dust accounts out of the bond.
+app_marinade_bond_min_topup_sol: 1.1
+app_marinade_bond_sanity_min_sol: 1
+app_marinade_bond_orphan_lookback_days: 30
+
+app_marinade_bond_on_calendar: "*-*-* 07:15:00"
+app_marinade_bond_textfile_dir: ""
+app_marinade_bond_textfile_group: ""

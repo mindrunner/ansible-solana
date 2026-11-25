@@ -1,0 +1,4 @@
+---
+_app_marinade_bond_config_dir: /etc/validator-bonds
+_app_marinade_bond_script: /usr/local/bin/validator-bonds-maintain.sh
+_app_marinade_bond_metrics_file: "{{ app_marinade_bond_textfile_dir }}/validator_bonds.prom"

@@ -1,0 +1,11 @@
+# Managed by Ansible, do not edit.
+# websocket_url has to be here. Without it solana-cli 4.4.0 ignores the whole
+# file without a word and uses its default endpoint.
+# The maintenance script reads the json_rpc_url line for its own RPC requests,
+# so the line keeps this form: the key, one space and the URL as a JSON string.
+json_rpc_url: {{ app_marinade_bond_rpc_url | to_json }}
+websocket_url: ""
+# The keypair the tool uses where a call names none.
+keypair_path: {{ app_marinade_bond_payer_keypair_path | to_json }}
+address_labels: {}
+commitment: confirmed

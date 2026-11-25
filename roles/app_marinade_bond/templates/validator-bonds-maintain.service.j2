@@ -1,0 +1,17 @@
+# Managed by Ansible, do not edit.
+[Unit]
+Description=Marinade validator bond maintenance
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User={{ app_marinade_bond_user }}
+Group={{ app_marinade_bond_group }}
+{% if app_marinade_bond_textfile_group | length > 0 %}
+SupplementaryGroups={{ app_marinade_bond_textfile_group }}
+{% endif %}
+ExecStart={{ _app_marinade_bond_script }}
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=validator-bonds-maintain

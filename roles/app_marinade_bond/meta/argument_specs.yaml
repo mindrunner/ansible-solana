@@ -1,0 +1,152 @@
+---
+argument_specs:
+  main:
+    short_description: Keeps the Marinade bond of a Solana validator topped up
+    description:
+      - Installs a script, a oneshot unit and a daily timer that keep the bond of a validator in Marinade Select funded.
+      - A run reads the bond and the Select stake of the vote account. Below the trigger it creates a stake account from a payer wallet,
+        delegates it to the vote account and hands both authorities to the withdrawer authority of the bond program.
+      - The script sends transactions that move funds. The handover of the authorities cannot be undone by the payer.
+    options:
+      app_marinade_bond_state:
+        type: str
+        default: present
+        choices:
+          - present
+          - absent
+        description:
+          - V(absent) stops the timer and removes the units, the script, the configuration directory, the metrics file and the
+            file at O(app_marinade_bond_payer_keypair_path).
+          - A run in progress is not stopped.
+      app_marinade_bond_user:
+        type: str
+        default: '{{ solana_user | default(''sol'') }}'
+        description: Account the script runs as. It has to exist. The default is the shared variable C(solana_user), or C(sol).
+      app_marinade_bond_group:
+        type: str
+        default: '{{ app_marinade_bond_user }}'
+        description: Group of the account. It may read the configuration directory.
+      app_marinade_bond_rpc_url:
+        type: str
+        default: '{{ solana_rpc_url | default('''') }}'
+        no_log: true
+        description:
+          - RPC endpoint for every read and every transaction. The default is the shared variable C(solana_rpc_url).
+          - The role writes it to a Solana CLI configuration file that only root and O(app_marinade_bond_group) can read.
+          - The script refuses a URL that names a local endpoint or one of the public Solana endpoints.
+          - Required with O(app_marinade_bond_state=present).
+      app_marinade_bond_vote_account:
+        type: str
+        default: '{{ solana_vote_account | default('''') }}'
+        description:
+          - Vote account of the validator. The default is the shared variable C(solana_vote_account).
+          - Required with O(app_marinade_bond_state=present).
+      app_marinade_bond_validator_identity_pubkey:
+        type: str
+        default: '{{ solana_identity_pubkey | default('''') }}'
+        description:
+          - Identity of the validator. The role refuses a payer with this key, so that the identity never pays.
+          - The default is the shared variable C(solana_identity_pubkey). Empty skips the check.
+      app_marinade_bond_solana_bin_dir:
+        type: path
+        default: /home/{{ app_marinade_bond_user }}/.local/share/solana/install/active_release/bin
+        description: Directory with the C(solana) command line tool. The role does not install it.
+      app_marinade_bond_program_id:
+        type: str
+        default: vBoNdEvzMrSai7is21XgVYik65mqtaKXuSdMBJ1xkW4
+        description:
+          - Address of Marinade's validator bonds program. A run stops if the bond account is not owned by it.
+          - The default is the address Marinade publishes for the program.
+      app_marinade_bond_withdrawer_authority:
+        type: str
+        default: 8CsAFqTh75jtiYGjTXxCUbWEurQcupNknuYTiaZPhzz3
+        description:
+          - Withdrawer authority of the stake accounts of the bond. The script counts the stake accounts with this withdrawer as
+            the bond and hands new stake accounts over to it.
+          - The default is the authority Marinade publishes for Marinade Select.
+      app_marinade_bond_bond_account:
+        type: str
+        default: ''
+        description: Address of the bond account of the validator. Required with O(app_marinade_bond_state=present).
+      app_marinade_bond_payer_pubkey:
+        type: str
+        default: ''
+        description:
+          - Public key of the wallet that pays the top-ups. It is also the base of the stake account addresses.
+          - Required with O(app_marinade_bond_state=present).
+      app_marinade_bond_payer_keypair:
+        type: str
+        default: ''
+        no_log: true
+        description:
+          - Content of the payer's keypair file. The role writes it to O(app_marinade_bond_payer_keypair_path) with mode 0600.
+          - Leave it empty if you put the file there yourself.
+      app_marinade_bond_payer_keypair_path:
+        type: path
+        default: /etc/validator-bonds/payer.json
+        description:
+          - Where the payer keypair is on the host. The role creates C(/etc/validator-bonds), any other directory has to exist.
+      app_marinade_bond_select_api_url:
+        type: str
+        default: https://institutional-staking.marinade.finance/v1/validators/epoch
+        description:
+          - Marinade API that reports the Select stake of a vote account for a range of epochs.
+          - The script calls it without a key and with the URL as a command line argument.
+      app_marinade_bond_stake_per_bond_sol:
+        type: float
+        default: 2000
+        description: The bond the run requires is the Select stake divided by this number, in SOL.
+      app_marinade_bond_min_required_sol:
+        type: float
+        default: 5
+        description: The requirement never counts as less than this many SOL.
+      app_marinade_bond_trigger_ratio:
+        type: float
+        default: 1.5
+        description: A top-up runs when the bond is below this ratio times the requirement.
+      app_marinade_bond_target_ratio:
+        type: float
+        default: 2
+        description: A top-up fills the bond to this ratio times the requirement.
+      app_marinade_bond_max_topup_sol:
+        type: float
+        default: 10
+        description: Most SOL one run may pay. It limits what a wrong stake read can cost.
+      app_marinade_bond_payer_reserve_sol:
+        type: float
+        default: 1
+        description: SOL the payer keeps after a top-up.
+      app_marinade_bond_fee_buffer_sol:
+        type: float
+        default: 0.01
+        description: SOL the run sets aside for transaction fees on top of the reserve.
+      app_marinade_bond_min_topup_sol:
+        type: float
+        default: 1.1
+        description: Smallest top-up a run sends. If the payer cannot fund this much, the run sends nothing.
+      app_marinade_bond_sanity_min_sol:
+        type: float
+        default: 1
+        description:
+          - A run stops unless the bond already holds this many SOL under O(app_marinade_bond_withdrawer_authority).
+          - That shows the authority is the one Marinade credits, so the first funding of a bond is done by hand.
+      app_marinade_bond_orphan_lookback_days:
+        type: int
+        default: 30
+        description:
+          - Number of past days whose stake account addresses a run checks for an account that an earlier run left unfinished.
+          - A run finishes such accounts and creates no new one.
+      app_marinade_bond_on_calendar:
+        type: str
+        default: '*-*-* 07:15:00'
+        description: When the maintenance runs, as a systemd calendar expression. A run that was missed is not made up for.
+      app_marinade_bond_textfile_dir:
+        type: str
+        default: ''
+        description:
+          - Directory of a Prometheus textfile collector. Every run writes C(validator_bonds.prom) there.
+          - The role does not create it. Required with O(app_marinade_bond_state=present).
+      app_marinade_bond_textfile_group:
+        type: str
+        default: ''
+        description: Group that may write to the textfile directory. The role adds the account to it.

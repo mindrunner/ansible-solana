@@ -1,0 +1,8 @@
+---
+- name: Install the bond maintenance
+  ansible.builtin.include_tasks: present.yaml
+  when: app_marinade_bond_state == 'present'
+
+- name: Remove the bond maintenance
+  ansible.builtin.include_tasks: absent.yaml
+  when: app_marinade_bond_state == 'absent'
