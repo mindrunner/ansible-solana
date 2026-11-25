@@ -1,0 +1,117 @@
+---
+# A drive list from the inventory wins over the layout.
+- name: Assign the data disks to the layout
+  when:
+    - sys_disk_discover_layout | length > 0
+    - sys_disk_init_drives | default([]) | length == 0
+  block:
+    - name: Gather the block device facts
+      ansible.builtin.setup:
+        gather_subset:
+          - "!all"
+          - "!min"
+          - hardware
+      when: ansible_facts['devices'] is not defined
+
+    # Walks from the root file system up to the physical disk. The type has
+    # to be "disk": with LVM or RAID under the root file system the first
+    # row that is not a partition is the mapper device.
+    - name: Find the root disk
+      ansible.builtin.shell:
+        cmd: "set -o pipefail && lsblk -rns $(findmnt -n -o SOURCE /) -o NAME,TYPE | awk '$2==\"disk\"{print $1; exit}'"
+        executable: /bin/bash
+      register: _sys_disk_discover_root
+      changed_when: false
+      check_mode: false
+      failed_when: _sys_disk_discover_root.stdout_lines | length == 0
+
+    - name: Find the disks that are members of RAID arrays
+      ansible.builtin.shell:
+        cmd: |
+          set -o pipefail
+          shopt -s nullglob
+          for member in /sys/block/md*/slaves/*; do
+            lsblk -ndo PKNAME "/dev/$(basename "$member")" 2>/dev/null || true
+          done | sort -u
+        executable: /bin/bash
+      register: _sys_disk_discover_raid_members
+      changed_when: false
+      check_mode: false
+
+    - name: Build the pool of data disks
+      ansible.builtin.set_fact:
+        sys_disk_discover_pool: >-
+          {{ ansible_facts['devices']
+             | mindrunner.solana.build_disk_pool(_sys_disk_discover_root.stdout_lines | first, _sys_disk_discover_raid_members.stdout_lines) }}
+
+    - name: Find the directories of indexed slots
+      ansible.builtin.find:
+        paths: "{{ item.mount_path | dirname }}"
+        patterns: "{{ item.mount_path | basename }}*"
+        file_type: directory
+        depth: 1
+      loop: "{{ sys_disk_discover_layout | selectattr('indexed', 'defined') | selectattr('indexed') }}"
+      loop_control:
+        label: "{{ item.mount_path }}"
+      register: _sys_disk_discover_indexed
+
+    - name: Collect the mount points to look at
+      ansible.builtin.set_fact:
+        _sys_disk_discover_probe_paths: "{{ sys_disk_discover_layout | mindrunner.solana.layout_probe_paths }}"
+        _sys_disk_discover_indexed_paths: >-
+          {{ _sys_disk_discover_indexed.results | map(attribute='files', default=[]) | flatten | map(attribute='path') | list }}
+
+    # A disk that is already mounted at a path of the layout keeps its slot.
+    - name: Find the disks behind the mounts that exist
+      ansible.builtin.shell:
+        cmd: |
+          set -o pipefail
+          mount_path="{{ item }}"
+          src=$(findmnt -n -o SOURCE -- "$mount_path" 2>/dev/null) || exit 0
+          [[ -z "$src" ]] && exit 0
+          real=$(readlink -f "$src")
+          pk=$(lsblk -no PKNAME "$real" 2>/dev/null | head -1)
+          if [[ -n "$pk" ]]; then
+            disk="/dev/$pk"
+          else
+            name=$(basename "$real")
+            if [[ "$name" =~ ^(nvme[0-9]+n[0-9]+)p[0-9]+$ ]]; then
+              disk="/dev/${BASH_REMATCH[1]}"
+            elif [[ "$name" =~ ^(mmcblk[0-9]+)p[0-9]+$ ]]; then
+              disk="/dev/${BASH_REMATCH[1]}"
+            else
+              disk="/dev/${name%%[0-9]}"
+            fi
+          fi
+          disk=$(readlink -f "$disk")
+          basename "$disk"
+        executable: /bin/bash
+      loop: "{{ _sys_disk_discover_probe_paths + _sys_disk_discover_indexed_paths }}"
+      register: _sys_disk_discover_mounts
+      changed_when: false
+      check_mode: false
+
+    - name: Assign the disks to the slots
+      ansible.builtin.set_fact:
+        sys_disk_discover_drives: >-
+          {{ sys_disk_discover_pool
+             | mindrunner.solana.discover_disk_layout(sys_disk_discover_layout, sys_disk_discover_defaults, _sys_disk_discover_mount_map) }}
+      vars:
+        _sys_disk_discover_mounted: "{{ _sys_disk_discover_mounts.results | selectattr('stdout') | list }}"
+        _sys_disk_discover_mount_map: >-
+          {{ dict(_sys_disk_discover_mounted | map(attribute='item')
+                  | zip(_sys_disk_discover_mounted | map(attribute='stdout') | map('trim'))) }}
+
+    # An optional slot without a disk is skipped. Nothing is mounted at its
+    # path then, and a service that writes there fills the root file system.
+    # The role warns and does not fail, because a host can lack the disk on
+    # purpose.
+    - name: Warn about optional slots that got no disk
+      ansible.builtin.debug:
+        msg: >-
+          WARNING: no disk for the optional slot(s) {{ _sys_disk_discover_skipped | join(', ') }}.
+          Nothing is mounted there, so whatever writes to these paths writes to the root file system.
+      vars:
+        _sys_disk_discover_skipped: >-
+          {{ _sys_disk_discover_probe_paths | difference(sys_disk_discover_drives | map(attribute='mount_path') | list) }}
+      when: _sys_disk_discover_skipped | length > 0

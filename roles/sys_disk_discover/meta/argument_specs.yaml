@@ -1,0 +1,81 @@
+---
+argument_specs:
+  main:
+    short_description: Assigns the data disks of a host to mount points from a layout
+    options:
+      sys_disk_discover_layout:
+        type: list
+        elements: dict
+        default: []
+        description:
+          - The slots, in the order in which they claim disks. The pool is every physical disk except the root disk and members of RAID arrays.
+          - With an empty list the role does nothing.
+        options:
+          name:
+            type: str
+            required: true
+            description: Name of the drive entry. An indexed slot appends the index.
+          mount_path:
+            type: path
+            required: true
+            description: Mount point. An indexed slot appends the index.
+          select:
+            type: str
+            required: true
+            choices:
+              - smallest
+              - largest
+              - remaining
+            description: Which disk of the pool the slot takes. V(remaining) takes all that are left.
+          min_size_gb:
+            type: float
+            description: Only disks larger than this, in decimal gigabytes.
+          max_size_gb:
+            type: float
+            description: Only disks smaller than this, in decimal gigabytes.
+          optional:
+            type: bool
+            default: false
+            description: If no disk matches, skip the slot and warn. Without it the role fails.
+          min_remaining:
+            type: int
+            description: Take a disk only if at least this many disks are left in the pool afterwards.
+          indexed:
+            type: bool
+            default: false
+            description: Take every matching disk and number the entries, starting at 0.
+          fstype:
+            type: str
+            description: File system, overrides O(sys_disk_discover_defaults).
+          owner:
+            type: str
+            description: Owner of the mount point, overrides O(sys_disk_discover_defaults).
+          group:
+            type: str
+            description: Group of the mount point, overrides O(sys_disk_discover_defaults).
+          mode:
+            type: str
+            description: Mode of the mount point.
+      sys_disk_discover_defaults:
+        type: dict
+        default:
+          fstype: xfs
+          owner: root
+          group: root
+        description: Values for the slots that do not set their own.
+        options:
+          fstype:
+            type: str
+            default: xfs
+            description: File system.
+          owner:
+            type: str
+            default: root
+            description: Owner of the mount point.
+          group:
+            type: str
+            default: root
+            description: Group of the mount point.
+          mode:
+            type: str
+            description: Mode of the mount point.

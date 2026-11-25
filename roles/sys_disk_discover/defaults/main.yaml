@@ -1,0 +1,6 @@
+---
+sys_disk_discover_layout: []
+sys_disk_discover_defaults:
+  fstype: xfs
+  owner: root
+  group: root
