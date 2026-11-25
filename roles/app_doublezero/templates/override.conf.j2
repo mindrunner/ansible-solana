@@ -1,0 +1,10 @@
+# Managed by Ansible, do not edit.
+[Unit]
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=
+ExecStart=/usr/bin/doublezerod -sock-file /run/doublezerod/doublezerod.sock -env {{ app_doublezero_env }}
+Restart=on-failure
+RestartSec=5

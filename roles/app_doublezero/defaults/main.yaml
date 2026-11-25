@@ -1,0 +1,34 @@
+---
+app_doublezero_user: "{{ solana_user | default('sol') }}"
+app_doublezero_group: "{{ app_doublezero_user }}"
+app_doublezero_config_dir: "/home/{{ app_doublezero_user }}/.config/doublezero"
+app_doublezero_env: "{{ solana_cluster | default('mainnet-beta') }}"
+app_doublezero_version: ""
+app_doublezero_solana_version: ""
+app_doublezero_upgrade_enabled: false
+app_doublezero_keypair: ""
+app_doublezero_role_type: rpc
+app_doublezero_ibrl_enabled: false
+app_doublezero_ibrl_auth_mode: permissioned
+app_doublezero_balance_wait_enabled: "{{ app_doublezero_ibrl_auth_mode == 'validator_passport' }}"
+app_doublezero_is_primary: false
+app_doublezero_primary_validator_id: "{{ solana_identity_pubkey | default('') }}"
+app_doublezero_backup_validator_ids: []
+app_doublezero_multicast_publish_enabled: false
+# DoubleZero's group for the shreds a leader publishes.
+app_doublezero_multicast_group: edge-solana-shreds
+app_doublezero_publisher_rewards_enabled: false
+app_doublezero_rewards_token_owner: "{{ app_doublezero_primary_validator_id }}"
+# The 2Z token on Solana mainnet, which DoubleZero pays publisher rewards in by default.
+app_doublezero_rewards_token_mint: J6pQQ3FAcJQeWPPGppWRb4nM8jU3wLyYbRrLh7feMfvd
+app_doublezero_edge_subscriber_enabled: false
+app_doublezero_reconciler_enabled: "{{ app_doublezero_edge_subscriber_enabled }}"
+app_doublezero_edge_interface: doublezero1
+app_doublezero_edge_port: 7733
+app_doublezero_edge_payments_keypair: ""
+app_doublezero_edge_payments_keypair_path: "{{ app_doublezero_config_dir }}/edge-payments.json"
+app_doublezero_firewall_enabled: false
+app_doublezero_identity_keypair_path: ""
+app_doublezero_key_fetch_command: "{{ solana_key_fetch_command | default('') }}"
+app_doublezero_key_name: staked-identity
+app_doublezero_solana_bin_dir: "/home/{{ app_doublezero_user }}/.local/share/solana/install/active_release/bin"

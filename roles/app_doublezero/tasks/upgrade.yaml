@@ -1,0 +1,21 @@
+---
+- name: Read the installed and the candidate version
+  ansible.builtin.command:
+    cmd: apt-cache policy {{ _app_doublezero_package.name }}
+  register: _app_doublezero_policy
+  changed_when: false
+  check_mode: false
+
+# The doublezero package restarts doublezerod itself when its version changes.
+- name: Install the candidate version
+  ansible.builtin.apt:
+    name: "{{ _app_doublezero_package.name }}={{ _app_doublezero_candidate }}"
+    state: present
+  vars:
+    _app_doublezero_installed: >-
+      {{ _app_doublezero_policy.stdout | regex_search('Installed: (\S+)', '\1') | default(['(none)'], true) | first }}
+    _app_doublezero_candidate: >-
+      {{ _app_doublezero_policy.stdout | regex_search('Candidate: (\S+)', '\1') | default(['(none)'], true) | first }}
+  when:
+    - _app_doublezero_candidate != '(none)'
+    - _app_doublezero_candidate != _app_doublezero_installed

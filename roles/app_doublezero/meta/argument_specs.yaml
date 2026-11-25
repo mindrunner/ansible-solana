@@ -1,0 +1,182 @@
+---
+argument_specs:
+  main:
+    short_description: Installs the DoubleZero client and connects the host to the DoubleZero network
+    description:
+      - Installs the packages C(doublezero) and C(doublezero-solana) from the vendor's apt repository and sets up C(doublezerod).
+      - Every way to connect is off by default. You switch on IBRL, multicast publishing or the Edge subscriber setup.
+      - On the primary validator the role can request the validator access pass and register the publisher rewards on-chain.
+    options:
+      app_doublezero_user:
+        type: str
+        default: "{{ solana_user | default('sol') }}"
+        description:
+          - Account that owns the DoubleZero keypair and runs the C(doublezero) command line tool. The role does not create it.
+          - The default is the shared variable C(solana_user), or C(sol).
+      app_doublezero_group:
+        type: str
+        default: "{{ app_doublezero_user }}"
+        description: Group of the account.
+      app_doublezero_config_dir:
+        type: path
+        default: "/home/{{ app_doublezero_user }}/.config/doublezero"
+        description:
+          - Directory C(.config/doublezero) in the home of O(app_doublezero_user). The keypair goes there as C(id.json).
+          - Set it if the home of the account is not under C(/home).
+      app_doublezero_env:
+        type: str
+        default: "{{ solana_cluster | default('mainnet-beta') }}"
+        description:
+          - DoubleZero environment, such as V(mainnet-beta) or V(testnet). The daemon and the command line tool are set to it.
+          - With V(testnet) the packages come from the vendor's testnet repository, with any other value from the main one.
+          - The access pass commands also get it as the Solana cluster (C(-u)).
+          - The default is the shared variable C(solana_cluster), or V(mainnet-beta).
+      app_doublezero_version:
+        type: str
+        default: ""
+        description:
+          - Version of the C(doublezero) package as apt names it, such as V(0.47.0-1).
+          - Empty installs the version the repository has and leaves an installed package alone.
+      app_doublezero_solana_version:
+        type: str
+        default: ""
+        description:
+          - Version of the C(doublezero-solana) package as apt names it. The vendor numbers it separately from C(doublezero).
+          - Empty installs the version the repository has and leaves an installed package alone.
+      app_doublezero_upgrade_enabled:
+        type: bool
+        default: false
+        description:
+          - If V(true), every run upgrades the two packages to the newest versions in the repository.
+          - A package with a pinned version is left alone.
+      app_doublezero_keypair:
+        type: str
+        default: ""
+        no_log: true
+        description:
+          - Content of the DoubleZero keypair file. The role writes it to C(id.json) in O(app_doublezero_config_dir) with mode 0600.
+          - Leave it empty if you put the file there yourself.
+      app_doublezero_role_type:
+        type: str
+        default: rpc
+        choices:
+          - rpc
+          - validator
+        description: What the host is. The access pass and the publisher rewards are only for V(validator).
+      app_doublezero_ibrl_enabled:
+        type: bool
+        default: false
+        description: Connect the host in IBRL mode with C(doublezero connect ibrl).
+      app_doublezero_ibrl_auth_mode:
+        type: str
+        default: permissioned
+        choices:
+          - permissioned
+          - validator_passport
+        description:
+          - How the host is admitted to IBRL.
+          - With V(permissioned) the role takes no step to get access and connects right away.
+          - With V(validator_passport) the primary validator requests a validator access pass on-chain, signed with the identity keypair.
+      app_doublezero_balance_wait_enabled:
+        type: bool
+        default: "{{ app_doublezero_ibrl_auth_mode == 'validator_passport' }}"
+        description:
+          - Wait up to ten minutes until C(doublezero balance) shows credits before the host connects in IBRL mode.
+          - The default waits when O(app_doublezero_ibrl_auth_mode=validator_passport).
+      app_doublezero_is_primary:
+        type: bool
+        default: false
+        description:
+          - Marks the one host of a failover group that does the on-chain steps, the access pass and the publisher rewards.
+          - The other hosts of the group share its DoubleZero keypair and leave this off.
+      app_doublezero_primary_validator_id:
+        type: str
+        default: "{{ solana_identity_pubkey | default('') }}"
+        description:
+          - Public key of the validator identity the access pass and the publisher rewards are for.
+          - The default is the shared variable C(solana_identity_pubkey). Required for both on-chain steps.
+      app_doublezero_backup_validator_ids:
+        type: list
+        elements: str
+        default: []
+        description: Validator IDs of the backups. The access pass request gets them as C(--backup-validator-ids).
+      app_doublezero_multicast_publish_enabled:
+        type: bool
+        default: false
+        description: Connect the host as a publisher to O(app_doublezero_multicast_group). The role installs C(jq) for the status check.
+      app_doublezero_multicast_group:
+        type: str
+        default: edge-solana-shreds
+        description: Multicast group the host publishes to. The default is DoubleZero's group for the shreds of a leader.
+      app_doublezero_publisher_rewards_enabled:
+        type: bool
+        default: false
+        description:
+          - Register the wallet for the publisher rewards on-chain, signed with the identity keypair.
+          - Runs on the primary validator when O(app_doublezero_multicast_publish_enabled) is on, and only if the registration differs.
+      app_doublezero_rewards_token_owner:
+        type: str
+        default: "{{ app_doublezero_primary_validator_id }}"
+        description: Public key of the wallet that gets the publisher rewards. The default is the validator identity.
+      app_doublezero_rewards_token_mint:
+        type: str
+        default: J6pQQ3FAcJQeWPPGppWRb4nM8jU3wLyYbRrLh7feMfvd
+        description:
+          - Mint of the token the publisher rewards are paid in.
+          - The default is the mint of the 2Z token on Solana mainnet, the token DoubleZero pays the rewards in unless you pick another.
+      app_doublezero_edge_subscriber_enabled:
+        type: bool
+        default: false
+        description:
+          - Prepare the host to subscribe to Edge feeds. The role enables the reconciler and, with O(app_doublezero_firewall_enabled), opens the firewall.
+          - Buying and funding the seat is not part of the role.
+      app_doublezero_reconciler_enabled:
+        type: bool
+        default: "{{ app_doublezero_edge_subscriber_enabled }}"
+        description: Run C(doublezero enable) on an Edge subscriber. The reconciler sets up the tunnel when the seat is allocated.
+      app_doublezero_edge_interface:
+        type: str
+        default: doublezero1
+        description: Interface of the Edge tunnel, used in the firewall rules.
+      app_doublezero_edge_port:
+        type: int
+        default: 7733
+        description: UDP port the shreds arrive on, used in the firewall rules.
+      app_doublezero_edge_payments_keypair:
+        type: str
+        default: ""
+        no_log: true
+        description:
+          - Content of the Edge payments keypair file. The role writes it to O(app_doublezero_edge_payments_keypair_path) with mode 0600.
+          - Empty writes no file.
+      app_doublezero_edge_payments_keypair_path:
+        type: path
+        default: "{{ app_doublezero_config_dir }}/edge-payments.json"
+        description: Where the Edge payments keypair goes on the host.
+      app_doublezero_firewall_enabled:
+        type: bool
+        default: false
+        description:
+          - Add the ufw rules the enabled modes need. ufw has to be installed.
+          - Every mode opens UDP port 44880 on the interface C(doublezero0).
+          - The Edge subscriber also gets GRE, BGP between link-local addresses and O(app_doublezero_edge_port) on O(app_doublezero_edge_interface).
+      app_doublezero_identity_keypair_path:
+        type: path
+        default: ""
+        description:
+          - Identity keypair of the validator on the host. The access pass and the publisher rewards are signed with it.
+          - Required for those two steps unless O(app_doublezero_key_fetch_command) is set.
+      app_doublezero_key_fetch_command:
+        type: str
+        default: "{{ solana_key_fetch_command | default('') }}"
+        description:
+          - Command that fetches the identity keypair for the length of one signing step. It gets C(KEY_NAME) and C(KEY_FILE) in its environment.
+          - The default is the shared variable C(solana_key_fetch_command). Empty means the keypair is read from O(app_doublezero_identity_keypair_path).
+      app_doublezero_key_name:
+        type: str
+        default: staked-identity
+        description: Name of the identity key that the fetch command gets as C(KEY_NAME).
+      app_doublezero_solana_bin_dir:
+        type: path
+        default: "/home/{{ app_doublezero_user }}/.local/share/solana/install/active_release/bin"
+        description: Directory that holds the C(solana) command line tool. The access pass step signs a message with it.

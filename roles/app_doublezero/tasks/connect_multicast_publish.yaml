@@ -1,0 +1,41 @@
+---
+- name: Read the state of the multicast tunnel
+  ansible.builtin.shell:
+    cmd: |
+      set -o pipefail
+      doublezero status --json 2>/dev/null | jq -e '.[] | select(.multicast_groups != "")'
+    executable: /bin/bash
+  become: true
+  become_user: "{{ app_doublezero_user }}"
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  register: _app_doublezero_multicast_status
+
+- name: Publish to the multicast group {{ app_doublezero_multicast_group }}
+  ansible.builtin.command:
+    cmd: doublezero connect multicast --publish {{ app_doublezero_multicast_group }}
+  become: true
+  become_user: "{{ app_doublezero_user }}"
+  changed_when: true
+  when: _app_doublezero_multicast_status.rc != 0
+
+# The DoubleZero documentation says to look at the connection about 60 seconds
+# after the connect.
+- name: Wait for the multicast tunnel to come up
+  ansible.builtin.pause:
+    seconds: 60
+  when: _app_doublezero_multicast_status.rc != 0
+
+- name: Check that the multicast tunnel is up
+  ansible.builtin.shell:
+    cmd: |
+      set -o pipefail
+      doublezero status --json 2>/dev/null | jq -e '.[] | select(.multicast_groups != "")'
+    executable: /bin/bash
+  become: true
+  become_user: "{{ app_doublezero_user }}"
+  changed_when: false
+  register: _app_doublezero_multicast_verify
+  failed_when: _app_doublezero_multicast_verify.rc != 0
+  when: _app_doublezero_multicast_status.rc != 0

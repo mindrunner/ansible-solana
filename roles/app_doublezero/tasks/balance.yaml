@@ -1,0 +1,15 @@
+---
+- name: Wait for the DoubleZero credits
+  ansible.builtin.shell:
+    cmd: |
+      set -o pipefail
+      doublezero balance | awk '{print $1}'
+    executable: /bin/bash
+  become: true
+  become_user: "{{ app_doublezero_user }}"
+  changed_when: false
+  check_mode: false
+  register: _app_doublezero_balance
+  until: _app_doublezero_balance.stdout | default('0') | float > 0
+  retries: 60
+  delay: 10
