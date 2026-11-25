@@ -1,0 +1,67 @@
+# Managed by Ansible, do not edit.
+{
+	email {{ app_caddy_acme_email }}
+{% if not app_caddy_http_redirect_enabled %}
+	auto_https disable_redirects
+{% endif %}
+	metrics {
+		per_host
+	}
+	servers :443 {
+		name {{ inventory_hostname }}-https
+		trusted_proxies static private_ranges
+		client_ip_headers X-Forwarded-For
+	}
+{% if app_caddy_metrics_enabled %}
+	servers {{ app_caddy_metrics_address }}:{{ app_caddy_metrics_port }} {
+		name {{ inventory_hostname }}-metrics
+	}
+{% endif %}
+}
+{% if app_caddy_tls_mode == 'hetzner_dns' %}
+
+(tls_hetzner) {
+	tls {
+		dns hetzner {env.HETZNER_API_TOKEN}
+		propagation_delay 30s
+		propagation_timeout 5m
+	}
+}
+{% elif app_caddy_tls_mode == 'cloudflare_dns' %}
+
+(tls_cloudflare) {
+	tls {
+		dns cloudflare {env.CLOUDFLARE_API_TOKEN}
+		propagation_delay 30s
+		propagation_timeout 5m
+	}
+}
+{% elif app_caddy_tls_mode == 'route53' %}
+
+(tls_route53) {
+	tls {
+		dns route53 {
+			hosted_zone_id {{ app_caddy_route53_hosted_zone_id | quote }}
+		}
+	}
+}
+{% endif %}
+{% for site in app_caddy_sites %}
+
+{{ site.hostnames | join(', ') }} {
+{% if app_caddy_tls_mode != 'http' %}
+	import tls_{{ app_caddy_tls_mode | replace('_dns', '') }}
+
+{% endif %}
+{% if site.config | default('') | trim | length > 0 %}
+{{ site.config | trim | indent('\t', first=true) }}
+{% endif %}
+}
+{% endfor %}
+{% if app_caddy_metrics_enabled %}
+
+{{ app_caddy_metrics_address }}:{{ app_caddy_metrics_port }} {
+	bind {{ app_caddy_metrics_address }}
+	metrics /metrics
+}
+{% endif %}

@@ -1,0 +1,105 @@
+---
+- name: Check the ACME e-mail address
+  ansible.builtin.assert:
+    that: app_caddy_acme_email | length > 0
+    fail_msg: Set app_caddy_acme_email to the e-mail address of your ACME account.
+    quiet: true
+
+- name: Check that every site has a hostname
+  ansible.builtin.assert:
+    that: app_caddy_sites | rejectattr('hostnames') | list | length == 0
+    fail_msg: An item of app_caddy_sites has an empty hostnames list. Give every site at least one hostname.
+    quiet: true
+
+- name: Check the Hetzner API token
+  ansible.builtin.assert:
+    that: app_caddy_hetzner_api_token | length > 0
+    fail_msg: app_caddy_tls_mode is hetzner_dns, so set app_caddy_hetzner_api_token to a Hetzner Cloud API token for the DNS zone.
+    quiet: true
+  no_log: true
+  when: app_caddy_tls_mode == 'hetzner_dns'
+
+- name: Check the Cloudflare API token
+  ansible.builtin.assert:
+    that: app_caddy_cloudflare_api_token | length > 0
+    fail_msg: app_caddy_tls_mode is cloudflare_dns, so set app_caddy_cloudflare_api_token to an API token that may edit the DNS zone.
+    quiet: true
+  no_log: true
+  when: app_caddy_tls_mode == 'cloudflare_dns'
+
+- name: Check the Route 53 credentials
+  ansible.builtin.assert:
+    that:
+      - app_caddy_route53_access_key_id | length > 0
+      - app_caddy_route53_secret_access_key | length > 0
+      - app_caddy_route53_hosted_zone_id | length > 0
+    fail_msg: >-
+      app_caddy_tls_mode is route53, so set app_caddy_route53_access_key_id,
+      app_caddy_route53_secret_access_key and app_caddy_route53_hosted_zone_id.
+    quiet: true
+  no_log: true
+  when: app_caddy_tls_mode == 'route53'
+
+- name: Create the project directory
+  ansible.builtin.file:
+    path: "{{ app_caddy_dir }}"
+    state: directory
+    owner: "{{ app_caddy_user }}"
+    group: "{{ app_caddy_group }}"
+    mode: "0755"
+  register: _app_caddy_dir
+
+# Caddy reads the file through a bind mount of the file itself, so it only
+# sees a new version after a restart.
+- name: Write the Caddyfile
+  ansible.builtin.template:
+    src: Caddyfile.j2
+    dest: "{{ app_caddy_dir }}/Caddyfile"
+    owner: "{{ app_caddy_user }}"
+    group: "{{ app_caddy_group }}"
+    mode: "0644"
+  notify: Restart Caddy
+
+- name: Write the Dockerfile of the DNS challenge build
+  ansible.builtin.template:
+    src: Dockerfile.j2
+    dest: "{{ app_caddy_dir }}/Dockerfile"
+    owner: "{{ app_caddy_user }}"
+    group: "{{ app_caddy_group }}"
+    mode: "0644"
+  when: app_caddy_tls_mode != 'http'
+
+- name: Write the credentials of the DNS challenge
+  ansible.builtin.template:
+    src: env.j2
+    dest: "{{ app_caddy_dir }}/.env"
+    owner: "{{ app_caddy_user }}"
+    group: "{{ app_caddy_group }}"
+    mode: "0600"
+  no_log: true
+  when: app_caddy_tls_mode != 'http'
+
+- name: Remove the files of the DNS challenge
+  ansible.builtin.file:
+    path: "{{ app_caddy_dir }}/{{ item }}"
+    state: absent
+  loop:
+    - Dockerfile
+    - .env
+  when: app_caddy_tls_mode == 'http'
+
+- name: Write the Compose file
+  ansible.builtin.template:
+    src: docker-compose.yml.j2
+    dest: "{{ app_caddy_dir }}/docker-compose.yml"
+    owner: "{{ app_caddy_user }}"
+    group: "{{ app_caddy_group }}"
+    mode: "0644"
+
+# In check mode the project directory of a first install is not created, and
+# Compose has nothing to read.
+- name: Start Caddy
+  community.docker.docker_compose_v2:
+    project_src: "{{ app_caddy_dir }}"
+    state: present
+  when: not (ansible_check_mode and _app_caddy_dir is changed)

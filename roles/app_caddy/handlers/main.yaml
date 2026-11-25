@@ -1,0 +1,6 @@
+---
+- name: Restart Caddy
+  community.docker.docker_compose_v2:
+    project_src: "{{ app_caddy_dir }}"
+    state: restarted
+  when: not (ansible_check_mode and _app_caddy_dir is changed)
