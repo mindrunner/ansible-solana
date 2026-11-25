@@ -1,0 +1,43 @@
+---
+# The accounts have to exist before a mount point is handed to them. The role
+# that manages such an account usually runs later, because the data disk has
+# to be mounted before the application writes to its mount point.
+- name: Create the accounts that own mount points
+  ansible.builtin.user:
+    name: "{{ item.name }}"
+    system: "{{ item.system | default(omit) }}"
+    shell: "{{ item.shell | default(omit) }}"
+    create_home: "{{ item.create_home | default(true) }}"
+  loop: "{{ sys_disk_init_owner_users }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Install the partitioning and file system tools
+  ansible.builtin.package:
+    name: "{{ sys_disk_init_packages }}"
+    state: present
+  when: sys_disk_init_drives | length > 0
+
+- name: Check that the drives exist and are block devices
+  ansible.builtin.stat:
+    path: "{{ item.device }}"
+    follow: true
+  register: _sys_disk_init_device
+  failed_when: not _sys_disk_init_device.stat.exists or not _sys_disk_init_device.stat.isblk
+  loop: "{{ sys_disk_init_drives }}"
+  loop_control:
+    label: "{{ item.device }}"
+
+- name: Set up the drives
+  ansible.builtin.include_tasks: drive.yaml
+  loop: "{{ sys_disk_init_drives }}"
+  loop_control:
+    loop_var: _sys_disk_init_drive
+    label: "{{ _sys_disk_init_drive.device }} -> {{ _sys_disk_init_drive.mount_path }}"
+
+- name: Set up the ramdisks
+  ansible.builtin.include_tasks: ramdisk.yaml
+  loop: "{{ sys_disk_init_ramdisks }}"
+  loop_control:
+    loop_var: _sys_disk_init_ramdisk
+    label: "{{ _sys_disk_init_ramdisk.mount_path }}"
