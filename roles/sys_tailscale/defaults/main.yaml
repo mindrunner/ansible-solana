@@ -1,0 +1,9 @@
+---
+sys_tailscale_authkey: ""
+sys_tailscale_args: ""
+sys_tailscale_tags: []
+sys_tailscale_oauth_ephemeral: true
+sys_tailscale_oauth_preauthorized: false
+sys_tailscale_up_on_change_enabled: false
+sys_tailscale_upgrade_enabled: false
+sys_tailscale_ssh_forwarding_enabled: true

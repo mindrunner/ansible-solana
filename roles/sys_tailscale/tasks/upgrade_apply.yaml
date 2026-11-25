@@ -1,0 +1,28 @@
+---
+# The Ansible connection can run over the tailnet. The upgrade restarts
+# tailscaled and drops that connection, which would mark the host
+# unreachable. So the package task runs in the background and the play
+# reconnects before it waits for the result.
+- name: Upgrade the tailscale package in the background
+  ansible.builtin.apt:
+    name: "tailscale={{ _sys_tailscale_candidate }}"
+    state: present
+  async: 180
+  poll: 0
+  register: _sys_tailscale_upgrade_job
+
+- name: Reset the connection
+  ansible.builtin.meta: reset_connection
+
+- name: Wait until the host answers again
+  ansible.builtin.wait_for_connection:
+    delay: 5
+    timeout: 180
+
+- name: Wait for the upgrade to finish
+  ansible.builtin.async_status:
+    jid: "{{ _sys_tailscale_upgrade_job.ansible_job_id }}"
+  register: _sys_tailscale_upgrade_result
+  until: _sys_tailscale_upgrade_result.finished
+  retries: 30
+  delay: 5

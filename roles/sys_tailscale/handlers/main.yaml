@@ -1,0 +1,3 @@
+---
+- name: Restart tailscaled
+  ansible.builtin.include_tasks: restart.yaml

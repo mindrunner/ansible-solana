@@ -1,0 +1,67 @@
+---
+- name: Upgrade the tailscale package
+  ansible.builtin.include_tasks: upgrade.yaml
+  when: sys_tailscale_upgrade_enabled
+
+# A failing command means Tailscale is not installed yet, so the node is not
+# logged in.
+- name: Read the Tailscale login state
+  ansible.builtin.command:
+    cmd: tailscale status --json
+  register: _sys_tailscale_status
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+# The included role runs "tailscale up" again whenever tags, arguments or the
+# key change. On a node that is logged in, a tag change there logs the node
+# out (artis3n/ansible-collection-tailscale#49, tailscale/tailscale#13572).
+# So by default only a node that never logged in runs "tailscale up".
+- name: Install Tailscale and log the node in
+  ansible.builtin.include_role:
+    name: artis3n.tailscale.machine
+  vars:
+    state: "{{ 'latest' if sys_tailscale_upgrade_enabled else 'present' }}"
+    tailscale_authkey: "{{ sys_tailscale_authkey }}"
+    tailscale_args: "{{ sys_tailscale_args }}"
+    tailscale_tags: "{{ sys_tailscale_tags }}"
+    tailscale_oauth_ephemeral: "{{ sys_tailscale_oauth_ephemeral }}"
+    tailscale_oauth_preauthorized: "{{ sys_tailscale_oauth_preauthorized }}"
+    tailscale_up_skip: >-
+      {{ not sys_tailscale_up_on_change_enabled
+         and _sys_tailscale_status.rc == 0
+         and (_sys_tailscale_status.stdout | from_json).BackendState not in ['NoState', 'NeedsLogin'] }}
+
+- name: Switch off SSH forwarding with a tailscaled drop-in
+  when: not sys_tailscale_ssh_forwarding_enabled
+  block:
+    - name: Create the tailscaled drop-in directory
+      ansible.builtin.file:
+        path: /etc/systemd/system/tailscaled.service.d
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Write the SSH forwarding drop-in
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/tailscaled.service.d/ssh-forwarding.conf
+        content: |
+          [Service]
+          Environment=TS_SSH_DISABLE_FORWARDING=1
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Restart tailscaled
+
+- name: Remove the SSH forwarding drop-in
+  ansible.builtin.file:
+    path: /etc/systemd/system/tailscaled.service.d/ssh-forwarding.conf
+    state: absent
+  when: sys_tailscale_ssh_forwarding_enabled
+  notify: Restart tailscaled
+
+# The restart drops a connection that runs over the tailnet. It happens here,
+# with a reconnect, so that it cannot cut off a later task of the play.
+- name: Restart tailscaled now if the drop-in changed
+  ansible.builtin.meta: flush_handlers

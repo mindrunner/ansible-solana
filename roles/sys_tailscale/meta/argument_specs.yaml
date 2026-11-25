@@ -1,0 +1,49 @@
+---
+argument_specs:
+  main:
+    short_description: Installs Tailscale and logs the node in
+    options:
+      sys_tailscale_authkey:
+        type: str
+        default: ""
+        no_log: true
+        description:
+          - Auth key or OAuth client secret for C(tailscale up).
+          - Needed for the first login of a node, and for every run when O(sys_tailscale_up_on_change_enabled) is true.
+      sys_tailscale_args:
+        type: str
+        default: ""
+        description: Extra arguments for C(tailscale up), such as V(--ssh).
+      sys_tailscale_tags:
+        type: list
+        elements: str
+        default: []
+        description:
+          - Tags the node advertises at login, without the C(tag:) prefix.
+          - Needed when O(sys_tailscale_authkey) is an OAuth client secret.
+      sys_tailscale_oauth_ephemeral:
+        type: bool
+        default: true
+        description: Whether a node that logs in with an OAuth client secret is ephemeral.
+      sys_tailscale_oauth_preauthorized:
+        type: bool
+        default: false
+        description: Whether a node that logs in with an OAuth client secret is authorized without approval.
+      sys_tailscale_up_on_change_enabled:
+        type: bool
+        default: false
+        description:
+          - If V(false), a node that is logged in never runs C(tailscale up) again. Later changes to tags, arguments or the key are not applied.
+          - If V(true), C(tailscale up) runs again whenever tags, arguments or the key change. A tag change can log the node out.
+      sys_tailscale_upgrade_enabled:
+        type: bool
+        default: false
+        description:
+          - If V(true), every run upgrades an installed tailscale package to the newest version in the apt sources.
+          - If V(false), the role installs the package once and leaves its version alone.
+      sys_tailscale_ssh_forwarding_enabled:
+        type: bool
+        default: true
+        description:
+          - If V(false), the role adds a tailscaled drop-in that switches off port and socket forwarding for Tailscale SSH.
+          - If V(true), the role removes that drop-in.
