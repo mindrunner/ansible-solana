@@ -1,0 +1,12 @@
+# Managed by Ansible, do not edit.
+[Unit]
+Description=Daily run of the treasury pipeline
+
+[Timer]
+OnCalendar={{ ops_sol_treasury_on_calendar }}
+# A run that was missed while the host was down is not made up for.
+Persistent=false
+Unit=treasury-pipeline.service
+
+[Install]
+WantedBy=timers.target

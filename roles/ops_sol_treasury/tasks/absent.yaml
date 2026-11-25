@@ -1,0 +1,39 @@
+---
+- name: Look for the timer
+  ansible.builtin.stat:
+    path: /etc/systemd/system/treasury-pipeline.timer
+  register: _ops_sol_treasury_timer
+
+# The service is left alone: a run in progress may be in the middle of a
+# transaction, and it ends on its own.
+- name: Stop and disable the timer
+  ansible.builtin.systemd_service:
+    name: treasury-pipeline.timer
+    enabled: false
+    state: stopped
+  when: _ops_sol_treasury_timer.stat.exists
+
+- name: Remove the files of the pipeline
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /etc/systemd/system/treasury-pipeline.timer
+    - /etc/systemd/system/treasury-pipeline.service
+    - "{{ _ops_sol_treasury_script }}"
+    - "{{ _ops_sol_treasury_spl_stake_pool }}"
+    - "{{ ops_sol_treasury_config_dir }}"
+  notify: Reload systemd after the treasury pipeline removal
+
+# No module overwrites a file before it deletes it.
+- name: Shred the withdrawer keypair that the role wrote
+  ansible.builtin.command:
+    argv:
+      - shred
+      - -u
+      - "{{ ops_sol_treasury_withdrawer_keypair_path }}"
+    removes: "{{ ops_sol_treasury_withdrawer_keypair_path }}"
+  changed_when: true
+  when:
+    - ops_sol_treasury_withdrawer_keypair | length > 0
+    - ops_sol_treasury_withdrawer_keypair_path | length > 0

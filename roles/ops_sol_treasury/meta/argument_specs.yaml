@@ -1,0 +1,248 @@
+---
+argument_specs:
+  main:
+    short_description: Runs a daily pipeline that moves the SOL a Solana validator earns
+    description:
+      - Installs a script, a oneshot unit and a timer that run a list of treasury actions in order, once a day.
+      - The actions withdraw from the vote account and from the identity, top up wallets, delegate stake and deposit into a stake pool.
+      - The script sends transactions that move funds. Read the description of every variable of the actions you use.
+    options:
+      ops_sol_treasury_state:
+        type: str
+        default: present
+        choices:
+          - present
+          - absent
+        description:
+          - V(absent) stops the timer and removes the units, the script, the configuration directory and the C(spl-stake-pool) tool.
+          - It shreds the withdrawer keypair if O(ops_sol_treasury_withdrawer_keypair) is set. A run in progress is not stopped.
+      ops_sol_treasury_steps:
+        type: list
+        elements: str
+        default: []
+        description:
+          - Actions the pipeline runs, in this order. Required with O(ops_sol_treasury_state=present).
+          - V(vote_to_identity) withdraws what the vote account holds above O(ops_sol_treasury_vote_min) to the identity.
+          - V(vote_withdraw) does the same to O(ops_sol_treasury_vote_withdraw_destination) and first fills the identity up to
+            O(ops_sol_treasury_vote_withdraw_identity_min).
+          - V(identity_withdraw) sends what the identity holds above O(ops_sol_treasury_identity_withdraw_remainder) to
+            O(ops_sol_treasury_identity_withdraw_destination).
+          - V(topup_wallets) fills the wallets in O(ops_sol_treasury_topup_wallets).
+          - V(vote_stake) creates a stake account and delegates it to O(ops_sol_treasury_vote_stake_vote_account).
+          - V(stake_pool_deposit) deposits SOL into the stake pool O(ops_sol_treasury_stake_pool_address).
+      ops_sol_treasury_on_calendar:
+        type: str
+        default: "*-*-* 03:00:00"
+        description: When the pipeline runs, as a systemd calendar expression. A missed run is not made up for.
+      ops_sol_treasury_user:
+        type: str
+        default: "{{ solana_user | default('sol') }}"
+        description: Account the pipeline runs as. It has to exist. The default is the shared variable C(solana_user), or C(sol).
+      ops_sol_treasury_group:
+        type: str
+        default: "{{ ops_sol_treasury_user }}"
+        description: Group of the account. It may read the configuration file, which holds the RPC URL.
+      ops_sol_treasury_rpc_url:
+        type: str
+        default: "{{ solana_rpc_url | default('') }}"
+        no_log: true
+        description:
+          - RPC endpoint for every read and every transaction. The default is the shared variable C(solana_rpc_url).
+          - Required with O(ops_sol_treasury_state=present).
+      ops_sol_treasury_identity_pubkey:
+        type: str
+        default: "{{ solana_identity_pubkey | default('') }}"
+        description:
+          - Public key of the validator identity. The default is the shared variable C(solana_identity_pubkey).
+          - Required with O(ops_sol_treasury_state=present).
+      ops_sol_treasury_vote_account:
+        type: str
+        default: "{{ solana_vote_account | default('') }}"
+        description:
+          - Public key of the vote account. The default is the shared variable C(solana_vote_account).
+          - Required with O(ops_sol_treasury_state=present).
+      ops_sol_treasury_solana_bin_dir:
+        type: path
+        default: "/home/{{ ops_sol_treasury_user }}/.local/share/solana/install/active_release/bin"
+        description: Directory that holds the C(solana) and C(solana-keygen) command line tools.
+      ops_sol_treasury_config_dir:
+        type: path
+        default: /etc/treasury-pipeline
+        description: Directory of the Solana CLI configuration file that holds the RPC URL.
+      ops_sol_treasury_key_fetch_command:
+        type: str
+        default: "{{ solana_key_fetch_command | default('') }}"
+        description:
+          - Command that fetches a keypair for the length of one run. It gets C(KEY_NAME) and C(KEY_FILE) in its environment.
+          - The default is the shared variable C(solana_key_fetch_command).
+          - Empty means every keypair is read from its C(ops_sol_treasury_*_keypair_path). Set, it means every keypair is
+            fetched by its C(ops_sol_treasury_*_key_name) and the paths are not used.
+      ops_sol_treasury_identity_key_name:
+        type: str
+        default: staked-identity
+        description: Name of the identity key that the fetch command gets as C(KEY_NAME).
+      ops_sol_treasury_identity_keypair_path:
+        type: path
+        default: ""
+        description:
+          - Identity keypair on the host. It signs V(vote_to_identity), V(vote_withdraw) and V(identity_withdraw).
+          - Required for these actions unless O(ops_sol_treasury_key_fetch_command) is set.
+      ops_sol_treasury_withdrawer_key_name:
+        type: str
+        default: authorized-withdrawer
+        description: Name of the key of the vote account's authorized withdrawer that the fetch command gets as C(KEY_NAME).
+      ops_sol_treasury_withdrawer_keypair_path:
+        type: path
+        default: ""
+        description:
+          - Keypair of the vote account's authorized withdrawer on the host.
+          - Required for V(vote_to_identity) and V(vote_withdraw) unless O(ops_sol_treasury_key_fetch_command) is set.
+      ops_sol_treasury_withdrawer_keypair:
+        type: str
+        default: ""
+        no_log: true
+        description:
+          - Content of the withdrawer's keypair file. The role writes it to O(ops_sol_treasury_withdrawer_keypair_path) with mode 0600.
+          - Leave it empty if you put the file there yourself or fetch the key.
+      ops_sol_treasury_cli_keypair_path:
+        type: path
+        default: "{{ ops_sol_treasury_identity_keypair_path }}"
+        description:
+          - Keypair the tools use where a call names none. It becomes C(keypair_path) of the Solana CLI configuration file.
+          - C(spl-stake-pool) loads it on every call and stops if it cannot. The deposit does not sign with it, so any keypair file will do.
+          - V(vote_stake) uses it as fee payer and as stake and withdraw authority of the stake account it creates.
+          - Required for V(stake_pool_deposit) and V(vote_stake). The file has to be on the host, also when you fetch the other keys.
+      ops_sol_treasury_vote_min:
+        type: float
+        default: 5
+        description: SOL that V(vote_to_identity) and V(vote_withdraw) leave in the vote account.
+      ops_sol_treasury_vote_to_identity_max:
+        type: str
+        default: ""
+        description: Most SOL one run of V(vote_to_identity) withdraws. Empty means no limit.
+      ops_sol_treasury_vote_withdraw_destination:
+        type: str
+        default: ""
+        description: Public key that V(vote_withdraw) sends to. Empty means the identity.
+      ops_sol_treasury_vote_withdraw_max:
+        type: str
+        default: ""
+        description: Most SOL one run of V(vote_withdraw) sends to its destination. Empty means no limit.
+      ops_sol_treasury_vote_withdraw_identity_min:
+        type: float
+        default: 10
+        description:
+          - If the identity holds less than this many SOL, V(vote_withdraw) first fills it up from the vote account.
+          - Only what is left goes to the destination.
+      ops_sol_treasury_identity_withdraw_destination:
+        type: str
+        default: ""
+        description: Public key that V(identity_withdraw) sends to. Required for that action.
+      ops_sol_treasury_identity_withdraw_threshold:
+        type: float
+        default: 10
+        description: V(identity_withdraw) only sends when the identity holds more than this many SOL.
+      ops_sol_treasury_identity_withdraw_remainder:
+        type: float
+        default: 5
+        description: SOL that V(identity_withdraw) leaves on the identity.
+      ops_sol_treasury_identity_withdraw_vote_min:
+        type: float
+        default: 1
+        description: If the vote account holds less than this many SOL, V(identity_withdraw) first fills it up from the identity.
+      ops_sol_treasury_topup_wallets:
+        type: list
+        elements: dict
+        default: []
+        description: Wallets that V(topup_wallets) keeps filled. Required for that action.
+        options:
+          name:
+            type: str
+            required: true
+            description: Name of the wallet in the log.
+          address:
+            type: str
+            required: true
+            description: Public key of the wallet.
+          threshold:
+            type: float
+            required: true
+            description: The wallet gets a transfer when it holds less than this many SOL.
+          amount:
+            type: float
+            required: true
+            description: SOL of one transfer.
+      ops_sol_treasury_topup_key_name:
+        type: str
+        default: staked-identity
+        description: Name of the key that pays the top-ups. The fetch command gets it as C(KEY_NAME).
+      ops_sol_treasury_topup_keypair_path:
+        type: path
+        default: "{{ ops_sol_treasury_identity_keypair_path }}"
+        description: Keypair on the host that pays the top-ups. The default is the identity keypair.
+      ops_sol_treasury_vote_stake_vote_account:
+        type: str
+        default: "{{ ops_sol_treasury_vote_account }}"
+        description: Vote account that V(vote_stake) delegates to. The default is the validator's own.
+      ops_sol_treasury_vote_stake_amount:
+        type: float
+        default: 0
+        description: SOL that one run of V(vote_stake) stakes. Required for that action.
+      ops_sol_treasury_vote_stake_max_amount:
+        type: str
+        default: ""
+        description: Most SOL one run of V(vote_stake) stakes. Empty means no limit.
+      ops_sol_treasury_vote_stake_min_funder_balance:
+        type: float
+        default: 10
+        description: SOL that V(vote_stake) leaves on the funding wallet. Below it the action does nothing.
+      ops_sol_treasury_vote_stake_funding_key_name:
+        type: str
+        default: staked-identity
+        description: Name of the key that funds the stake account. The fetch command gets it as C(KEY_NAME).
+      ops_sol_treasury_vote_stake_funding_keypair_path:
+        type: path
+        default: "{{ ops_sol_treasury_identity_keypair_path }}"
+        description: Keypair on the host that funds the stake account. The default is the identity keypair.
+      ops_sol_treasury_stake_pool_address:
+        type: str
+        default: ""
+        description: Address of the stake pool. Required for V(stake_pool_deposit).
+      ops_sol_treasury_stake_pool_program_id:
+        type: str
+        default: ""
+        description: Program id of the stake pool program. Empty means the default of C(spl-stake-pool).
+      ops_sol_treasury_stake_pool_deposit_amount:
+        type: str
+        default: ""
+        description: SOL that one run of V(stake_pool_deposit) deposits. Empty means everything above the remainder.
+      ops_sol_treasury_stake_pool_deposit_max_amount:
+        type: str
+        default: ""
+        description: Most SOL one run of V(stake_pool_deposit) deposits. Empty means no limit.
+      ops_sol_treasury_stake_pool_deposit_remainder:
+        type: float
+        default: 20
+        description: SOL that V(stake_pool_deposit) leaves on the funding wallet.
+      ops_sol_treasury_stake_pool_funding_key_name:
+        type: str
+        default: staked-identity
+        description: Name of the key that pays the deposit and owns the pool tokens. The fetch command gets it as C(KEY_NAME).
+      ops_sol_treasury_stake_pool_funding_keypair_path:
+        type: path
+        default: "{{ ops_sol_treasury_identity_keypair_path }}"
+        description: Keypair on the host that pays the deposit and owns the pool tokens. The default is the identity keypair.
+      ops_sol_treasury_spl_stake_pool_download_url:
+        type: str
+        default: ""
+        description:
+          - URL of the C(spl-stake-pool) binary. The role installs it only when V(stake_pool_deposit) is one of the steps.
+          - Set this together with O(ops_sol_treasury_spl_stake_pool_checksum), or set O(ops_sol_treasury_spl_stake_pool_binary_src).
+      ops_sol_treasury_spl_stake_pool_checksum:
+        type: str
+        default: ""
+        description: Checksum of the binary behind the download URL as C(sha256:<hex>).
+      ops_sol_treasury_spl_stake_pool_binary_src:
+        type: path
+        default: ""
+        description: Path of a C(spl-stake-pool) binary on the controller.

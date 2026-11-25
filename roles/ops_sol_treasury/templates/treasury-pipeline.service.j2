@@ -1,0 +1,14 @@
+# Managed by Ansible, do not edit.
+[Unit]
+Description=Treasury pipeline
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User={{ ops_sol_treasury_user }}
+Group={{ ops_sol_treasury_group }}
+ExecStart={{ _ops_sol_treasury_script }}
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=treasury-pipeline

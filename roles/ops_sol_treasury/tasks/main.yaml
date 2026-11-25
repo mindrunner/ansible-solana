@@ -1,0 +1,8 @@
+---
+- name: Install the treasury pipeline
+  ansible.builtin.include_tasks: present.yaml
+  when: ops_sol_treasury_state == 'present'
+
+- name: Remove the treasury pipeline
+  ansible.builtin.include_tasks: absent.yaml
+  when: ops_sol_treasury_state == 'absent'
