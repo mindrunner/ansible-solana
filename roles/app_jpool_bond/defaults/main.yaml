@@ -1,0 +1,26 @@
+---
+app_jpool_bond_state: present
+app_jpool_bond_version: "0.2.0"
+app_jpool_bond_download_url: >-
+  https://github.com/mindrunner/jpool-bond-rs/releases/download/v{{ app_jpool_bond_version
+  }}/jpool-bond-rs-v{{ app_jpool_bond_version }}-x86_64-unknown-linux-gnu.tar.gz
+app_jpool_bond_checksum: sha256:1a1af2dbefab9d08f98abe3bb7e0614dba10d55827b4189f3ad1c20c780085a2
+app_jpool_bond_user: "{{ solana_user | default('sol') }}"
+app_jpool_bond_group: "{{ app_jpool_bond_user }}"
+app_jpool_bond_rpc_url: "{{ solana_rpc_url | default('') }}"
+app_jpool_bond_vote_account: "{{ solana_vote_account | default('') }}"
+app_jpool_bond_validator_identity_pubkey: "{{ solana_identity_pubkey | default('') }}"
+app_jpool_bond_payer_pubkey: ""
+app_jpool_bond_payer_keypair: ""
+app_jpool_bond_payer_keypair_path: /etc/jpool-bond/payer.json
+app_jpool_bond_bond_name: perf
+app_jpool_bond_api_url: https://api.jpool.one/allocation/validators
+app_jpool_bond_min_required_sol: 5
+app_jpool_bond_trigger_ratio: 1.5
+app_jpool_bond_target_ratio: 2
+app_jpool_bond_max_topup_sol: 10
+app_jpool_bond_payer_reserve_sol: 10
+app_jpool_bond_priority_fee_micro_lamports: 1000
+app_jpool_bond_on_calendar: "*-*-* 07:45:00 UTC"
+app_jpool_bond_textfile_dir: ""
+app_jpool_bond_textfile_group: ""

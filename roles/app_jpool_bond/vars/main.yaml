@@ -1,0 +1,9 @@
+---
+_app_jpool_bond_config_dir: /etc/jpool-bond
+_app_jpool_bond_binary: /usr/local/bin/jpool-bond-rs
+_app_jpool_bond_stamp: /var/lib/systemd/timers/stamp-jpool-bond.timer
+_app_jpool_bond_release_name: "jpool-bond-rs-v{{ app_jpool_bond_version }}-x86_64-unknown-linux-gnu"
+_app_jpool_bond_digest: "{{ app_jpool_bond_checksum | regex_replace('^sha256:', '') }}"
+_app_jpool_bond_archive: "/var/cache/jpool-bond/{{ _app_jpool_bond_release_name }}-{{ _app_jpool_bond_digest }}.tar.gz"
+_app_jpool_bond_release_dir: "/opt/jpool-bond/{{ app_jpool_bond_version }}/{{ _app_jpool_bond_digest }}"
+_app_jpool_bond_release_binary: "{{ _app_jpool_bond_release_dir }}/{{ _app_jpool_bond_release_name }}/jpool-bond-rs"

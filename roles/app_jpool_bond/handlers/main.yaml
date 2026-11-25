@@ -1,0 +1,7 @@
+---
+- name: Activate the JPool bond timer
+  ansible.builtin.include_tasks: activate.yaml
+
+- name: Reload systemd after the JPool bond removal
+  ansible.builtin.systemd_service:
+    daemon_reload: true

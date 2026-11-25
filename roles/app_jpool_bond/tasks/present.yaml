@@ -1,0 +1,153 @@
+---
+- name: Check the accounts and the release
+  ansible.builtin.assert:
+    that:
+      - app_jpool_bond_vote_account is match('^[1-9A-HJ-NP-Za-km-z]{32,44}$')
+      - app_jpool_bond_payer_pubkey is match('^[1-9A-HJ-NP-Za-km-z]{32,44}$')
+      - app_jpool_bond_payer_pubkey != app_jpool_bond_validator_identity_pubkey
+      - app_jpool_bond_checksum is match('^sha256:[0-9a-f]{64}$')
+      - app_jpool_bond_textfile_dir | length > 0
+    fail_msg: >-
+      Set app_jpool_bond_vote_account and app_jpool_bond_payer_pubkey to public keys,
+      app_jpool_bond_checksum to sha256:<64 hex digits> and app_jpool_bond_textfile_dir
+      to the directory of your textfile collector. The payer must not be the validator identity.
+    quiet: true
+
+- name: Check the RPC URL
+  ansible.builtin.assert:
+    that: app_jpool_bond_rpc_url is match('^https?://\S+$')
+    fail_msg: Set solana_rpc_url or app_jpool_bond_rpc_url to the RPC endpoint the top-up uses.
+    quiet: true
+  no_log: true
+
+- name: Create the directories
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: root
+    group: "{{ item.group }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - path: "{{ _app_jpool_bond_config_dir }}"
+      group: "{{ app_jpool_bond_group }}"
+      mode: "0750"
+    - path: /opt/jpool-bond
+      group: root
+      mode: "0755"
+    - path: /var/cache/jpool-bond
+      group: root
+      mode: "0755"
+    - path: "/opt/jpool-bond/{{ app_jpool_bond_version }}"
+      group: root
+      mode: "0755"
+    - path: "{{ _app_jpool_bond_release_dir }}"
+      group: root
+      mode: "0755"
+  loop_control:
+    label: "{{ item.path }}"
+
+- name: Let the account write to the textfile directory
+  ansible.builtin.user:
+    name: "{{ app_jpool_bond_user }}"
+    groups: "{{ app_jpool_bond_textfile_group }}"
+    append: true
+  when: app_jpool_bond_textfile_group | length > 0
+
+- name: Look for the release on the host
+  ansible.builtin.stat:
+    path: "{{ _app_jpool_bond_release_binary }}"
+  register: _app_jpool_bond_release
+
+# Check mode creates no directories, so a release that is not on the host yet
+# can be neither downloaded nor unpacked there.
+- name: Download the release
+  ansible.builtin.get_url:
+    url: "{{ app_jpool_bond_download_url }}"
+    dest: "{{ _app_jpool_bond_archive }}"
+    checksum: "{{ app_jpool_bond_checksum }}"
+    owner: root
+    group: root
+    mode: "0644"
+  when: not ansible_check_mode or _app_jpool_bond_release.stat.exists
+
+- name: Unpack the release
+  ansible.builtin.unarchive:
+    src: "{{ _app_jpool_bond_archive }}"
+    dest: "{{ _app_jpool_bond_release_dir }}"
+    remote_src: true
+    owner: root
+    group: root
+    creates: "{{ _app_jpool_bond_release_binary }}"
+  when: not ansible_check_mode or _app_jpool_bond_release.stat.exists
+
+- name: Link the binary of this release
+  ansible.builtin.file:
+    src: "{{ _app_jpool_bond_release_binary }}"
+    dest: "{{ _app_jpool_bond_binary }}"
+    state: link
+    owner: root
+    group: root
+    force: true
+
+- name: Write the payer keypair
+  ansible.builtin.copy:
+    content: "{{ app_jpool_bond_payer_keypair }}"
+    dest: "{{ app_jpool_bond_payer_keypair_path }}"
+    owner: "{{ app_jpool_bond_user }}"
+    group: "{{ app_jpool_bond_group }}"
+    mode: "0600"
+  no_log: true
+  when: app_jpool_bond_payer_keypair | length > 0
+
+- name: Look for the payer keypair
+  ansible.builtin.stat:
+    path: "{{ app_jpool_bond_payer_keypair_path }}"
+  register: _app_jpool_bond_keypair
+  when: app_jpool_bond_payer_keypair | length == 0
+
+- name: Check that the payer keypair is there
+  ansible.builtin.assert:
+    that: _app_jpool_bond_keypair.stat.exists
+    fail_msg: >-
+      There is no keypair at {{ app_jpool_bond_payer_keypair_path }}. Put the payer keypair there,
+      or set app_jpool_bond_payer_keypair to its content.
+    quiet: true
+  when: app_jpool_bond_payer_keypair | length == 0 and not ansible_check_mode
+
+- name: Write the configuration
+  ansible.builtin.template:
+    src: config.toml.j2
+    dest: "{{ _app_jpool_bond_config_dir }}/config.toml"
+    owner: "{{ app_jpool_bond_user }}"
+    group: "{{ app_jpool_bond_group }}"
+    mode: "0600"
+  no_log: true
+
+- name: Read the state of the timer
+  ansible.builtin.systemd_service:
+    name: jpool-bond.timer
+  register: _app_jpool_bond_timer
+
+- name: Install the units
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - jpool-bond.service
+    - jpool-bond.timer
+  notify: Activate the JPool bond timer
+
+- name: Activate the timer after a unit change
+  ansible.builtin.meta: flush_handlers
+
+- name: Read the state of the timer again
+  ansible.builtin.systemd_service:
+    name: jpool-bond.timer
+  register: _app_jpool_bond_timer
+
+- name: Activate a timer that is not running
+  ansible.builtin.include_tasks: activate.yaml
+  when: _app_jpool_bond_timer.status.ActiveState != 'active'
