@@ -1,0 +1,64 @@
+---
+argument_specs:
+  main:
+    short_description: Creates user accounts with their SSH keys and sudo rights
+    options:
+      sys_users_accounts:
+        type: list
+        elements: dict
+        default: []
+        description:
+          - Accounts to create. An account you take off the list stays on the host.
+        options:
+          username:
+            type: str
+            required: true
+            description: Login name.
+          groups:
+            type: list
+            elements: str
+            default: []
+            description: Groups the account is added to. Groups it is in already are kept.
+          admin:
+            type: bool
+            default: false
+            description: Adds the account to the group in O(sys_users_admin_group).
+          shell:
+            type: str
+            default: /bin/bash
+            description: Login shell.
+          ssh_keys:
+            type: list
+            elements: str
+            default: []
+            description:
+              - Public keys for the account's C(authorized_keys) file.
+              - Every key that is not in this list is removed from the file.
+              - With an empty list the role does not touch the file.
+      sys_users_admin_group:
+        type: str
+        default: sudo
+        description: Group that admin accounts are added to.
+      sys_users_admin_nopasswd_enabled:
+        type: bool
+        default: false
+        description:
+          - If V(true), the group in O(sys_users_admin_group) may run every command with sudo without a password.
+          - If V(false), the role removes the file in O(sys_users_sudoers_file).
+      sys_users_sudoers_file:
+        type: path
+        default: /etc/sudoers.d/90-admin-nopasswd
+        description: File that holds the sudo rule of O(sys_users_admin_nopasswd_enabled).
+      sys_users_root_password_hash:
+        type: str
+        default: ""
+        no_log: true
+        description:
+          - Password hash for root in crypt format, as C(mkpasswd --method=sha-512) prints it.
+          - With an empty value the role leaves the root password alone.
+      sys_users_htoprc_src:
+        type: path
+        default: ""
+        description:
+          - Path of an htop configuration file on the controller.
+          - If set, every account that has no C(~/.config/htop/htoprc) yet gets a copy. An existing file is kept, because htop rewrites it.

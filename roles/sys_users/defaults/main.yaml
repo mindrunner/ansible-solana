@@ -1,0 +1,7 @@
+---
+sys_users_accounts: []
+sys_users_admin_group: sudo
+sys_users_admin_nopasswd_enabled: false
+sys_users_sudoers_file: /etc/sudoers.d/90-admin-nopasswd
+sys_users_root_password_hash: ""
+sys_users_htoprc_src: ""

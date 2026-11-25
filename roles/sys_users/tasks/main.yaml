@@ -1,0 +1,65 @@
+---
+- name: Set the root password
+  ansible.builtin.user:
+    name: root
+    password: "{{ sys_users_root_password_hash }}"
+  no_log: true
+  when: sys_users_root_password_hash | length > 0
+
+- name: Create the accounts
+  ansible.builtin.user:
+    name: "{{ item.username }}"
+    shell: "{{ item.shell | default('/bin/bash') }}"
+    groups: "{{ (item.groups | default([])) + ([sys_users_admin_group] if item.admin | default(false) else []) }}"
+    append: true
+  loop: "{{ sys_users_accounts }}"
+  loop_control:
+    label: "{{ item.username }}"
+  register: _sys_users_created
+
+# In check mode a new account is not created, and authorized_key fails for a
+# user it cannot find.
+- name: Read the accounts on the host
+  ansible.builtin.getent:
+    database: passwd
+  when: ansible_check_mode
+
+# Exclusive: a key that is not in the list loses access. A wrong list locks
+# you out of the account.
+- name: Set the authorized keys
+  ansible.posix.authorized_key:
+    user: "{{ item.username }}"
+    key: "{{ item.ssh_keys | join('\n') }}"
+    exclusive: true
+  loop: "{{ sys_users_accounts }}"
+  loop_control:
+    label: "{{ item.username }}"
+  when:
+    - item.ssh_keys | default([]) | length > 0
+    - not ansible_check_mode or item.username in ansible_facts['getent_passwd']
+
+- name: Let the admin group use sudo without a password
+  ansible.builtin.copy:
+    dest: "{{ sys_users_sudoers_file }}"
+    content: "%{{ sys_users_admin_group }} ALL=(ALL) NOPASSWD: ALL\n"
+    owner: root
+    group: root
+    mode: "0440"
+    validate: visudo -cf %s
+  when: sys_users_admin_nopasswd_enabled
+
+- name: Remove the passwordless sudo rule
+  ansible.builtin.file:
+    path: "{{ sys_users_sudoers_file }}"
+    state: absent
+  when: not sys_users_admin_nopasswd_enabled
+
+- name: Give the accounts an htop configuration
+  ansible.builtin.include_tasks: htoprc.yaml
+  loop: "{{ _sys_users_created.results }}"
+  loop_control:
+    loop_var: _sys_users_account
+    label: "{{ _sys_users_account.item.username }}"
+  when:
+    - sys_users_htoprc_src | length > 0
+    - _sys_users_account.home is defined
