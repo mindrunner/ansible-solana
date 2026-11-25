@@ -1,0 +1,23 @@
+---
+app_caddy_state: present
+app_caddy_version: "2.11.9"
+app_caddy_image: "caddy:{{ app_caddy_version }}"
+app_caddy_dir: /opt/caddy
+app_caddy_user: root
+app_caddy_group: root
+app_caddy_acme_email: ""
+app_caddy_sites: []
+app_caddy_tls_mode: http
+app_caddy_hetzner_api_token: ""
+app_caddy_hetzner_plugin_version: v2.0.1
+app_caddy_cloudflare_api_token: ""
+app_caddy_cloudflare_plugin_version: v0.2.4
+app_caddy_route53_access_key_id: ""
+app_caddy_route53_secret_access_key: ""
+app_caddy_route53_hosted_zone_id: ""
+app_caddy_route53_region: us-east-1
+app_caddy_route53_plugin_version: v1.6.3
+app_caddy_http_redirect_enabled: true
+app_caddy_metrics_enabled: true
+app_caddy_metrics_address: 127.0.0.1
+app_caddy_metrics_port: 9999

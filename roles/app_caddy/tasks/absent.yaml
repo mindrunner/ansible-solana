@@ -1,0 +1,16 @@
+---
+- name: Look for the Compose file
+  ansible.builtin.stat:
+    path: "{{ app_caddy_dir }}/docker-compose.yml"
+  register: _app_caddy_compose_file
+
+- name: Stop and remove the container
+  community.docker.docker_compose_v2:
+    project_src: "{{ app_caddy_dir }}"
+    state: absent
+  when: _app_caddy_compose_file.stat.exists
+
+- name: Remove the project directory
+  ansible.builtin.file:
+    path: "{{ app_caddy_dir }}"
+    state: absent

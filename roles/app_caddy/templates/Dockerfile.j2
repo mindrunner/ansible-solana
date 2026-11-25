@@ -1,0 +1,14 @@
+# Managed by Ansible, do not edit.
+FROM {{ app_caddy_image }}-builder AS builder
+
+RUN xcaddy build \
+{% if app_caddy_tls_mode == 'hetzner_dns' %}
+  --with github.com/caddy-dns/hetzner/v2@{{ app_caddy_hetzner_plugin_version }}
+{% elif app_caddy_tls_mode == 'cloudflare_dns' %}
+  --with github.com/caddy-dns/cloudflare@{{ app_caddy_cloudflare_plugin_version }}
+{% elif app_caddy_tls_mode == 'route53' %}
+  --with github.com/caddy-dns/route53@{{ app_caddy_route53_plugin_version }}
+{% endif %}
+
+FROM {{ app_caddy_image }}
+COPY --from=builder /usr/bin/caddy /usr/bin/caddy

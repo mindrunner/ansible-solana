@@ -1,0 +1,132 @@
+---
+argument_specs:
+  main:
+    short_description: Runs Caddy in a container as an HTTPS reverse proxy
+    description:
+      - Writes a Caddyfile from a list of sites and runs Caddy with Docker Compose on the host network.
+      - Caddy gets its certificates through ACME, with the HTTP challenge or with the DNS challenge of Hetzner, Cloudflare or Route 53.
+    options:
+      app_caddy_state:
+        type: str
+        default: present
+        choices:
+          - present
+          - absent
+        description: V(absent) stops the container and removes the project directory, including the certificates in it.
+      app_caddy_version:
+        type: str
+        default: "2.11.9"
+        description: Tag of the official Caddy image.
+      app_caddy_image:
+        type: str
+        default: "caddy:{{ app_caddy_version }}"
+        description:
+          - Image with its tag. Set it if you pull Caddy from another registry.
+          - A DNS challenge mode builds with the image of the same name and the tag suffix C(-builder), so that one has to exist too.
+      app_caddy_dir:
+        type: path
+        default: /opt/caddy
+        description:
+          - Directory of the Compose project. Caddy keeps its certificates in C(data) below it.
+          - The last part of the path is the name of the Compose project.
+      app_caddy_user:
+        type: str
+        default: root
+        description: Owner of the project directory and the files in it.
+      app_caddy_group:
+        type: str
+        default: root
+        description: Group of the project directory and the files in it.
+      app_caddy_acme_email:
+        type: str
+        default: ""
+        description: E-mail address of the ACME account. The certificate authority sends its notices there. Needed with the state V(present).
+      app_caddy_sites:
+        type: list
+        elements: dict
+        default: []
+        description: Sites Caddy serves. The role writes one site block per item, in the order of the list.
+        options:
+          hostnames:
+            type: list
+            elements: str
+            required: true
+            description: Addresses of the site block, such as V(node1.example.com). Caddy gets a certificate for each hostname.
+          config:
+            type: str
+            description:
+              - Directives of the site block in Caddyfile syntax, such as V(reverse_proxy 127.0.0.1:8899).
+              - The role writes them into the block as they are. In a DNS challenge mode it puts the TLS settings in front of them.
+      app_caddy_tls_mode:
+        type: str
+        default: http
+        choices:
+          - http
+          - hetzner_dns
+          - cloudflare_dns
+          - route53
+        description:
+          - How Caddy proves to the certificate authority that it controls a hostname.
+          - V(http) uses the stock image and Caddy's built-in challenges. The authority has to reach the host on port 80 or 443.
+          - The other values use the DNS challenge of that provider.
+          - For those the role builds an image with the provider's plugin, and you have to set the provider's credentials.
+      app_caddy_hetzner_api_token:
+        type: str
+        default: ""
+        no_log: true
+        description: Hetzner Cloud API token for the DNS zone. Required with the mode V(hetzner_dns).
+      app_caddy_hetzner_plugin_version:
+        type: str
+        default: v2.0.1
+        description: Version of C(github.com/caddy-dns/hetzner/v2) that the mode V(hetzner_dns) builds into Caddy.
+      app_caddy_cloudflare_api_token:
+        type: str
+        default: ""
+        no_log: true
+        description: Cloudflare API token with the permissions C(Zone.Zone:Read) and C(Zone.DNS:Edit). Required with the mode V(cloudflare_dns).
+      app_caddy_cloudflare_plugin_version:
+        type: str
+        default: v0.2.4
+        description: Version of C(github.com/caddy-dns/cloudflare) that the mode V(cloudflare_dns) builds into Caddy.
+      app_caddy_route53_access_key_id:
+        type: str
+        default: ""
+        no_log: true
+        description: AWS access key that may change records of the hosted zone. Required with the mode V(route53).
+      app_caddy_route53_secret_access_key:
+        type: str
+        default: ""
+        no_log: true
+        description: Secret of O(app_caddy_route53_access_key_id). Required with the mode V(route53).
+      app_caddy_route53_hosted_zone_id:
+        type: str
+        default: ""
+        description: ID of the Route 53 hosted zone the hostnames are in. Required with the mode V(route53).
+      app_caddy_route53_region:
+        type: str
+        default: us-east-1
+        description: AWS region the plugin talks to. Caddy gets it as C(AWS_REGION).
+      app_caddy_route53_plugin_version:
+        type: str
+        default: v1.6.3
+        description: Version of C(github.com/caddy-dns/route53) that the mode V(route53) builds into Caddy.
+      app_caddy_http_redirect_enabled:
+        type: bool
+        default: true
+        description:
+          - Caddy redirects HTTP requests for its sites to HTTPS.
+          - V(false) writes C(auto_https disable_redirects) into the global options.
+      app_caddy_metrics_enabled:
+        type: bool
+        default: true
+        description:
+          - Serve Caddy's Prometheus metrics under C(/metrics) on O(app_caddy_metrics_address) and O(app_caddy_metrics_port).
+          - Caddy serves them over HTTPS with a certificate of its own local authority.
+      app_caddy_metrics_address:
+        type: str
+        default: 127.0.0.1
+        description: Address of the host that the metrics endpoint listens on. Caddy binds to this address only.
+      app_caddy_metrics_port:
+        type: int
+        default: 9999
+        description: Port of the metrics endpoint.

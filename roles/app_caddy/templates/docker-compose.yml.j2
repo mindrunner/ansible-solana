@@ -1,0 +1,30 @@
+# Managed by Ansible, do not edit.
+services:
+  caddy:
+{% if app_caddy_tls_mode == 'http' %}
+    image: {{ app_caddy_image }}
+{% else %}
+{% set plugin_version = {
+  'hetzner_dns': app_caddy_hetzner_plugin_version,
+  'cloudflare_dns': app_caddy_cloudflare_plugin_version,
+  'route53': app_caddy_route53_plugin_version,
+}[app_caddy_tls_mode] %}
+    build: .
+    # The tag names everything the Dockerfile is made of. A new Caddy or plugin
+    # version gives a new tag, so Compose builds only then and moves the
+    # container to the new image in the same run. No tag ever moves to another
+    # build, which would leave a running container on an untagged image.
+    image: caddy-{{ app_caddy_tls_mode }}:{{ (app_caddy_image ~ '-' ~ plugin_version) | regex_replace('[^A-Za-z0-9_.-]', '-') }}
+    # The image exists on this host only, so Compose must not look for it in a registry.
+    pull_policy: never
+{% endif %}
+    restart: always
+    network_mode: host
+{% if app_caddy_tls_mode != 'http' %}
+    env_file:
+      - ./.env
+{% endif %}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./data:/data
+      - ./config:/config

@@ -1,0 +1,8 @@
+---
+- name: Install Caddy
+  ansible.builtin.include_tasks: present.yaml
+  when: app_caddy_state == 'present'
+
+- name: Remove Caddy
+  ansible.builtin.include_tasks: absent.yaml
+  when: app_caddy_state == 'absent'
