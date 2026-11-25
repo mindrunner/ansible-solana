@@ -1,0 +1,44 @@
+---
+- name: Look for the unit files
+  ansible.builtin.stat:
+    path: "/etc/systemd/system/{{ item }}"
+  loop:
+    - jpool-bond.timer
+    - jpool-bond.service
+  register: _app_jpool_bond_units
+
+- name: Stop and disable the units
+  ansible.builtin.systemd_service:
+    name: "{{ item.item }}"
+    enabled: false
+    state: stopped
+  loop: "{{ _app_jpool_bond_units.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when: item.stat.exists
+
+- name: Remove the unit files
+  ansible.builtin.file:
+    path: "/etc/systemd/system/{{ item }}"
+    state: absent
+  loop:
+    - jpool-bond.timer
+    - jpool-bond.service
+  notify: Reload systemd after the JPool bond removal
+
+- name: Remove the files of the top-up
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - "{{ _app_jpool_bond_config_dir }}"
+    - "{{ _app_jpool_bond_binary }}"
+    - /opt/jpool-bond
+    - /var/cache/jpool-bond
+    - "{{ _app_jpool_bond_stamp }}"
+
+- name: Remove the metrics file
+  ansible.builtin.file:
+    path: "{{ app_jpool_bond_textfile_dir }}/jpool_bond.prom"
+    state: absent
+  when: app_jpool_bond_textfile_dir | length > 0

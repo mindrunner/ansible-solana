@@ -1,0 +1,11 @@
+# Managed by Ansible, do not edit.
+[Unit]
+Description=Run guarded JPool bond top-up daily
+
+[Timer]
+OnCalendar={{ app_jpool_bond_on_calendar }}
+Persistent=true
+Unit=jpool-bond.service
+
+[Install]
+WantedBy=timers.target

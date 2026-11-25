@@ -1,0 +1,8 @@
+---
+- name: Install the bond top-up
+  ansible.builtin.include_tasks: present.yaml
+  when: app_jpool_bond_state == 'present'
+
+- name: Remove the bond top-up
+  ansible.builtin.include_tasks: absent.yaml
+  when: app_jpool_bond_state == 'absent'

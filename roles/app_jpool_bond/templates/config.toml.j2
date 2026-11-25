@@ -1,0 +1,17 @@
+# Managed by Ansible, do not edit.
+# The RPC URL usually carries an API key, so this file has mode 0600.
+rpc_url = {{ app_jpool_bond_rpc_url | to_json }}
+vote_account = {{ app_jpool_bond_vote_account | to_json }}
+# The identity_* fields name the signer that pays. JPool's bond_top_up
+# accepts any signer, so this is the payer and not the validator identity.
+identity_pubkey = {{ app_jpool_bond_payer_pubkey | to_json }}
+identity_keypair_path = {{ app_jpool_bond_payer_keypair_path | to_json }}
+bond_name = {{ app_jpool_bond_bond_name | to_json }}
+bond_api_url = {{ app_jpool_bond_api_url | to_json }}
+min_required_sol = {{ app_jpool_bond_min_required_sol | float }}
+trigger_ratio = {{ app_jpool_bond_trigger_ratio | float }}
+target_ratio = {{ app_jpool_bond_target_ratio | float }}
+max_topup_sol = {{ app_jpool_bond_max_topup_sol | float }}
+identity_reserve_sol = {{ app_jpool_bond_payer_reserve_sol | float }}
+priority_fee_micro_lamports = {{ app_jpool_bond_priority_fee_micro_lamports | int }}
+metrics_file = {{ (app_jpool_bond_textfile_dir ~ '/jpool_bond.prom') | to_json }}

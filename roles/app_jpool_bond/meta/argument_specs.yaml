@@ -1,0 +1,115 @@
+---
+argument_specs:
+  main:
+    short_description: Keeps the JPool bond of a Solana validator topped up
+    description:
+      - Installs a pinned release of jpool-bond-rs, its configuration and a daily timer.
+      - A run reads how much bond JPool requires and tops the bond up from a payer wallet when it is below the trigger.
+      - The timer is activated in a way that never runs a top-up at once.
+    options:
+      app_jpool_bond_state:
+        type: str
+        default: present
+        choices:
+          - present
+          - absent
+        description: V(absent) stops the timer and removes the binary, the configuration, the payer keypair and the metrics file.
+      app_jpool_bond_version:
+        type: str
+        default: 0.2.0
+        description: Release of jpool-bond-rs, without the leading C(v).
+      app_jpool_bond_download_url:
+        type: str
+        default: >-
+          https://github.com/mindrunner/jpool-bond-rs/releases/download/v{{ app_jpool_bond_version
+          }}/jpool-bond-rs-v{{ app_jpool_bond_version }}-x86_64-unknown-linux-gnu.tar.gz
+        description: URL of the release archive of O(app_jpool_bond_version). The default is the x86_64 build.
+      app_jpool_bond_checksum:
+        type: str
+        default: sha256:1a1af2dbefab9d08f98abe3bb7e0614dba10d55827b4189f3ad1c20c780085a2
+        description: Checksum of the archive as C(sha256:<hex>).
+      app_jpool_bond_user:
+        type: str
+        default: '{{ solana_user | default(''sol'') }}'
+        description: Account the top-up runs as. It has to exist. The default is the shared variable C(solana_user), or C(sol).
+      app_jpool_bond_group:
+        type: str
+        default: '{{ app_jpool_bond_user }}'
+        description: Group of the account.
+      app_jpool_bond_rpc_url:
+        type: str
+        default: '{{ solana_rpc_url | default('''') }}'
+        no_log: true
+        description:
+          - RPC endpoint for every read and for the transaction.
+          - The default is the shared variable C(solana_rpc_url).
+          - Required with O(app_jpool_bond_state=present).
+      app_jpool_bond_vote_account:
+        type: str
+        default: '{{ solana_vote_account | default('''') }}'
+        description: Vote account of the validator. The default is the shared variable C(solana_vote_account). Required with O(app_jpool_bond_state=present).
+      app_jpool_bond_validator_identity_pubkey:
+        type: str
+        default: '{{ solana_identity_pubkey | default('''') }}'
+        description:
+          - Identity of the validator. The role refuses a payer with this key, so that the identity never pays.
+          - The default is the shared variable C(solana_identity_pubkey). Empty skips the check.
+      app_jpool_bond_payer_pubkey:
+        type: str
+        default: ''
+        description: Public key of the wallet that pays the top-ups. Required with O(app_jpool_bond_state=present).
+      app_jpool_bond_payer_keypair:
+        type: str
+        default: ''
+        no_log: true
+        description:
+          - Content of the payer's keypair file. The role writes it to O(app_jpool_bond_payer_keypair_path) with mode 0600.
+          - Leave it empty if you put the file there yourself.
+      app_jpool_bond_payer_keypair_path:
+        type: path
+        default: /etc/jpool-bond/payer.json
+        description: Where the payer keypair is on the host.
+      app_jpool_bond_bond_name:
+        type: str
+        default: perf
+        description: Name of the bond at JPool.
+      app_jpool_bond_api_url:
+        type: str
+        default: https://api.jpool.one/allocation/validators
+        description: JPool API that reports how much bond the validator needs.
+      app_jpool_bond_min_required_sol:
+        type: float
+        default: 5
+        description: The requirement never counts as less than this many SOL. The tool accepts at most 50.
+      app_jpool_bond_trigger_ratio:
+        type: float
+        default: 1.5
+        description: A top-up runs when the bond is worth less than this ratio times the requirement.
+      app_jpool_bond_target_ratio:
+        type: float
+        default: 2
+        description: A top-up fills the bond to this ratio times the requirement.
+      app_jpool_bond_max_topup_sol:
+        type: float
+        default: 10
+        description: Most SOL one run may pay. The tool accepts at most 10.
+      app_jpool_bond_payer_reserve_sol:
+        type: float
+        default: 10
+        description: SOL the payer keeps after a top-up. The tool accepts no less than 1.
+      app_jpool_bond_priority_fee_micro_lamports:
+        type: int
+        default: 1000
+        description: Priority fee of the transaction in micro-lamports per compute unit.
+      app_jpool_bond_on_calendar:
+        type: str
+        default: '*-*-* 07:45:00 UTC'
+        description: When the top-up runs, as a systemd calendar expression.
+      app_jpool_bond_textfile_dir:
+        type: str
+        default: ''
+        description: Directory of a Prometheus textfile collector. Every run writes C(jpool_bond.prom) there. Required with O(app_jpool_bond_state=present).
+      app_jpool_bond_textfile_group:
+        type: str
+        default: ''
+        description: Group that may write to the textfile directory. The role adds the account to it.

@@ -1,0 +1,41 @@
+# Managed by Ansible, do not edit.
+[Unit]
+Description=Guarded JPool bond top-up
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User={{ app_jpool_bond_user }}
+Group={{ app_jpool_bond_group }}
+{% if app_jpool_bond_textfile_group | length > 0 %}
+SupplementaryGroups={{ app_jpool_bond_textfile_group }}
+{% endif %}
+ExecStart={{ _app_jpool_bond_binary }} run --config {{ _app_jpool_bond_config_dir }}/config.toml
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=jpool-bond
+UMask=0027
+
+NoNewPrivileges=true
+ProtectSystem=strict
+# The payer keypair and the configuration are outside the home directories.
+ProtectHome=read-only
+PrivateTmp=true
+PrivateDevices=true
+ProtectHostname=true
+ProtectClock=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictAddressFamilies=AF_INET AF_INET6
+SystemCallArchitectures=native
+ReadWritePaths={{ app_jpool_bond_textfile_dir }}
