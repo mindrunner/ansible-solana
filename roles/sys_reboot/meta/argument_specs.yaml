@@ -1,0 +1,20 @@
+---
+argument_specs:
+  main:
+    short_description: Reboots the host and can stop systemd units first
+    options:
+      sys_reboot_stop_units:
+        type: list
+        elements: str
+        default: []
+        description:
+          - Systemd units to stop before the reboot, in the order of the list.
+          - A name without a suffix means a C(.service) unit.
+          - A unit that is missing on the host is skipped.
+          - If a unit is there but fails to stop, the role fails and the host is not rebooted.
+      sys_reboot_timeout:
+        type: int
+        default: 600
+        description:
+          - Seconds to wait for the host to come back after the reboot.
+          - The reboot module applies the value twice, once to its check that the host rebooted and once to its test command.
