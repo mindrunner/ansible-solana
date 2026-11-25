@@ -1,0 +1,9 @@
+---
+solana_common_user: "{{ solana_user | default('sol') }}"
+solana_common_ledger_dir: /mnt/ledger
+solana_common_accounts_dirs: []
+solana_common_snapshots_dir: ""
+solana_common_snapshots_dir_mode: "0755"
+solana_common_limits_domain: "{{ solana_common_user }}"
+solana_common_nofile_limit: 2000000
+solana_common_memlock_limit: unlimited

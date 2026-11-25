@@ -1,0 +1,74 @@
+---
+- name: Create the account
+  ansible.builtin.user:
+    name: "{{ solana_common_user }}"
+    shell: /bin/bash
+    create_home: true
+    groups: systemd-journal
+    append: true
+  register: _solana_common_account
+
+- name: Remember the home directory
+  ansible.builtin.set_fact:
+    _solana_common_home: "{{ _solana_common_account.home | default('/home/' ~ solana_common_user) }}"
+
+- name: Create the directories in the home directory
+  ansible.builtin.file:
+    path: "{{ _solana_common_home }}/{{ item }}"
+    state: directory
+    owner: "{{ solana_common_user }}"
+    group: "{{ solana_common_user }}"
+    mode: "0755"
+  loop:
+    - .local/bin
+    - .config/solana/cli
+
+- name: Put the Solana tools on the PATH of login shells
+  ansible.builtin.lineinfile:
+    path: "{{ _solana_common_home }}/.bash_profile"
+    regexp: "^PATH="
+    line: "PATH=~/.local/bin:~/.local/share/solana/install/active_release/bin:$PATH"
+    create: true
+    owner: "{{ solana_common_user }}"
+    group: "{{ solana_common_user }}"
+    mode: "0644"
+
+- name: Create the ledger and accounts directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ solana_common_user }}"
+    group: "{{ solana_common_user }}"
+    mode: "0755"
+  loop: "{{ [solana_common_ledger_dir] + solana_common_accounts_dirs }}"
+
+- name: Create the snapshot directory
+  ansible.builtin.file:
+    path: "{{ solana_common_snapshots_dir }}"
+    state: directory
+    owner: "{{ solana_common_user }}"
+    group: "{{ solana_common_user }}"
+    mode: "{{ solana_common_snapshots_dir_mode }}"
+  when: solana_common_snapshots_dir | length > 0
+
+- name: Create the limits directory
+  ansible.builtin.file:
+    path: /etc/security/limits.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Raise the limits for open files and locked memory
+  ansible.builtin.copy:
+    dest: /etc/security/limits.d/90-solana-nofiles.conf
+    content: |
+      # Increase process file descriptor count limit
+      {{ solana_common_limits_domain }} - nofile {{ solana_common_nofile_limit }}
+      # Let login/sudo sessions lock memory: agave-ledger-tool (io_uring)
+      # fails with ENOMEM under the 8 MB default. agave.service and
+      # firedancer.service set their own LimitMEMLOCK and are unaffected.
+      {{ solana_common_limits_domain }} - memlock {{ solana_common_memlock_limit }}
+    owner: root
+    group: root
+    mode: "0644"
