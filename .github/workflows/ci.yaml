@@ -4,7 +4,9 @@ name: CI
 on:
   push:
     branches: [main]
+  # Only the pull request at the bottom of a stack has main as its base.
   pull_request:
+    branches: [main]
 
 permissions:
   contents: read
