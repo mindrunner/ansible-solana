@@ -1,0 +1,14 @@
+---
+argument_specs:
+  main:
+    short_description: Sets the kernel command line for GRUB or systemd-boot
+    options:
+      sys_bootloader_parameters:
+        type: list
+        elements: str
+        required: true
+        description:
+          - Kernel parameters, one per item, such as V(hugepagesz=1G).
+          - On a GRUB host the list replaces the whole kernel command line. An empty list empties it.
+          - On a systemd-boot host the parameters are added to the selected boot entry.
+          - There a parameter that is already in the entry stays, also when it is not in the list.

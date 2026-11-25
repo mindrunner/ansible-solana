@@ -1,0 +1,30 @@
+---
+- name: Look for GRUB
+  ansible.builtin.stat:
+    path: /boot/grub
+  register: _sys_bootloader_grub_dir
+
+# Exits with 0 when systemd-boot is installed. Every other result, also a
+# missing bootctl, means it is not.
+- name: Look for systemd-boot
+  ansible.builtin.command:
+    cmd: bootctl is-installed
+  register: _sys_bootloader_bootctl
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: not _sys_bootloader_grub_dir.stat.exists
+
+- name: Check that the bootloader is supported
+  ansible.builtin.assert:
+    that: _sys_bootloader_grub_dir.stat.exists or _sys_bootloader_bootctl.rc == 0
+    fail_msg: The role supports GRUB and systemd-boot and found neither on this host.
+    quiet: true
+
+- name: Set the kernel command line for GRUB
+  ansible.builtin.import_tasks: grub.yaml
+  when: _sys_bootloader_grub_dir.stat.exists
+
+- name: Add the kernel parameters for systemd-boot
+  ansible.builtin.import_tasks: systemd_boot.yaml
+  when: not _sys_bootloader_grub_dir.stat.exists
