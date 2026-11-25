@@ -1,0 +1,34 @@
+---
+argument_specs:
+  main:
+    short_description: Replaces systemd-timesyncd with chrony
+    options:
+      sys_chrony_preferred_servers:
+        type: list
+        elements: str
+        default: []
+        description: >-
+          NTP servers that chrony prefers over the pools, as hostnames or IP
+          addresses. The role writes one server line per entry, with the options
+          iburst and prefer.
+      sys_chrony_pools:
+        type: list
+        elements: str
+        default: []
+        description: >-
+          NTP pools. The role writes one pool line per entry, with the option
+          iburst. The role fails if this list and sys_chrony_preferred_servers
+          are both empty.
+      sys_chrony_makestep_threshold:
+        type: float
+        default: 1.0
+        description: >-
+          Offset in seconds. chrony steps the clock when the adjustment is larger
+          than this, but only during the first sys_chrony_makestep_limit clock
+          updates.
+      sys_chrony_makestep_limit:
+        type: int
+        default: 3
+        description: >-
+          Number of clock updates after chrony starts in which it may step the
+          clock. A negative value disables the limit.
