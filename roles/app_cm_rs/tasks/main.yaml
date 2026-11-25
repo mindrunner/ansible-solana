@@ -1,0 +1,123 @@
+---
+# In check mode the unit of a first install is not there yet, and
+# systemd_service fails when it has to start a unit it cannot find.
+- name: Read the state of the unit
+  ansible.builtin.systemd_service:
+    name: cm.service
+  register: _app_cm_rs_unit
+
+- name: Check that Tailscale discovery has a tag
+  ansible.builtin.assert:
+    that: not app_cm_rs_tailscale_enabled or app_cm_rs_tailscale_tag | length > 0
+    fail_msg: app_cm_rs_tailscale_enabled is on, so set app_cm_rs_tailscale_tag to the tag of your snapshot peers.
+    quiet: true
+
+- name: Check that the S3 upload has a bucket and credentials
+  ansible.builtin.assert:
+    that: >-
+      not app_cm_rs_s3_enabled
+      or (app_cm_rs_s3_bucket | length > 0 and app_cm_rs_s3_access_key | length > 0 and app_cm_rs_s3_secret_key | length > 0)
+    fail_msg: app_cm_rs_s3_enabled is on, so set app_cm_rs_s3_bucket, app_cm_rs_s3_access_key and app_cm_rs_s3_secret_key.
+    quiet: true
+  no_log: true
+
+- name: Check that the lag check has an RPC URL
+  ansible.builtin.assert:
+    that: app_cm_rs_max_bootstrap_lag_slots | int == 0 or app_cm_rs_rpc_url | length > 0
+    fail_msg: app_cm_rs_max_bootstrap_lag_slots is set, so set solana_rpc_url or app_cm_rs_rpc_url to the endpoint the check asks for the cluster slot.
+    quiet: true
+  no_log: true
+
+- name: Install the tools of the lag check
+  ansible.builtin.package:
+    name:
+      - curl
+      - jq
+    state: present
+  when: app_cm_rs_max_bootstrap_lag_slots | int > 0
+
+- name: Download the cm binary
+  ansible.builtin.get_url:
+    url: "{{ app_cm_rs_download_url }}"
+    dest: /usr/local/bin/cm
+    checksum: "{{ app_cm_rs_checksum }}"
+    owner: root
+    group: root
+    mode: "0755"
+  notify: Restart cm
+
+- name: Create the configuration directory
+  ansible.builtin.file:
+    path: /etc/cm
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Write the configuration
+  ansible.builtin.template:
+    src: config.toml.j2
+    dest: /etc/cm/config.toml
+    owner: root
+    group: "{{ app_cm_rs_group }}"
+    mode: "0640"
+  notify: Restart cm
+
+- name: Write the S3 credentials
+  ansible.builtin.template:
+    src: env.j2
+    dest: /etc/cm/env
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+  notify: Restart cm
+  when: app_cm_rs_s3_enabled
+
+- name: Remove the S3 credentials
+  ansible.builtin.file:
+    path: /etc/cm/env
+    state: absent
+  notify: Restart cm
+  when: not app_cm_rs_s3_enabled
+
+- name: Write the RPC URL of the lag check
+  ansible.builtin.copy:
+    content: "{{ app_cm_rs_rpc_url }}\n"
+    dest: /etc/cm/rpc-url
+    owner: root
+    group: "{{ app_cm_rs_group }}"
+    mode: "0640"
+  no_log: true
+  when: app_cm_rs_max_bootstrap_lag_slots | int > 0
+
+- name: Remove the RPC URL of the lag check
+  ansible.builtin.file:
+    path: /etc/cm/rpc-url
+    state: absent
+  when: app_cm_rs_max_bootstrap_lag_slots | int == 0
+
+- name: Install the get-snapshot wrapper
+  ansible.builtin.template:
+    src: get-snapshot.j2
+    dest: "{{ app_cm_rs_get_snapshot_path }}"
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install the unit
+  ansible.builtin.template:
+    src: cm.service.j2
+    dest: /etc/systemd/system/cm.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart cm
+
+- name: Enable and start cm
+  ansible.builtin.systemd_service:
+    name: cm.service
+    state: started
+    enabled: true
+    daemon_reload: true
+  when: not ansible_check_mode or _app_cm_rs_unit.status.LoadState != 'not-found'

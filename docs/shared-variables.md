@@ -4,6 +4,7 @@ Some values are the same for every role on a host. They have collection-wide nam
 
 | Variable | Meaning |
 |---|---|
+| `solana_cluster` | Cluster the node is on, such as `mainnet-beta` or `testnet`. |
 | `solana_key_fetch_command` | Command that fetches a keypair from your key service, such as `/usr/local/bin/key-fetch`. If it is not set, roles read keypairs from files on the host. The README of `ops_key_scratch_sweep` says what the command has to do. |
 | `solana_rpc_url` | RPC endpoint that tools use to read from the chain and to send transactions, such as `https://rpc.example.com`. |
 | `solana_unit` | Systemd unit of the validator, such as `agave.service`. |

@@ -1,0 +1,7 @@
+---
+- name: Restart cm
+  ansible.builtin.systemd_service:
+    name: cm.service
+    state: restarted
+    daemon_reload: true
+  when: not ansible_check_mode or _app_cm_rs_unit.status.LoadState != 'not-found'

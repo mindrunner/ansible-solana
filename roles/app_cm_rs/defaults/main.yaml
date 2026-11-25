@@ -1,0 +1,38 @@
+---
+app_cm_rs_version: v0.3.0
+app_cm_rs_download_url: "https://github.com/mindrunner/cm-rs/releases/download/{{ app_cm_rs_version }}/cm-x86_64-linux"
+app_cm_rs_checksum: sha256:aa2aa4bf0e7fc76c044c3b7ba0e621353ef68229ca3edd0b7d672c7238f75c59
+app_cm_rs_user: "{{ solana_user | default('sol') }}"
+app_cm_rs_group: "{{ app_cm_rs_user }}"
+app_cm_rs_cluster_name: "{{ solana_cluster | default('') }}"
+# Peers fetch snapshots from this address, so they have to reach it.
+app_cm_rs_listen_addr: 0.0.0.0:13080
+app_cm_rs_metrics_addr: 127.0.0.1:9184
+app_cm_rs_poll_interval: 15s
+app_cm_rs_dc_affinity: []
+app_cm_rs_static_peers: []
+app_cm_rs_tailscale_enabled: false
+app_cm_rs_tailscale_tag: ""
+app_cm_rs_tailscale_port: 13080
+app_cm_rs_download_backend: builtin
+app_cm_rs_parallel_chunks: 16
+app_cm_rs_min_slots_behind: 2500
+app_cm_rs_max_full_snapshots: 2
+app_cm_rs_max_incremental_snapshots: 4
+app_cm_rs_min_speed: 0
+# cm's own default is on. A node writes its own snapshots while it runs, so
+# this role fetches only when get-snapshot is called.
+app_cm_rs_auto_enabled: false
+app_cm_rs_auto_check_interval: 30s
+app_cm_rs_s3_enabled: false
+app_cm_rs_s3_bucket: ""
+app_cm_rs_s3_region: ""
+app_cm_rs_s3_endpoint: ""
+app_cm_rs_s3_prefix: ""
+app_cm_rs_s3_path_style: false
+app_cm_rs_s3_upload_interval: 5m
+app_cm_rs_s3_access_key: ""
+app_cm_rs_s3_secret_key: ""
+app_cm_rs_get_snapshot_path: /usr/local/bin/get-snapshot
+app_cm_rs_max_bootstrap_lag_slots: 0
+app_cm_rs_rpc_url: "{{ solana_rpc_url | default('') }}"
