@@ -1,0 +1,65 @@
+---
+argument_specs:
+  main:
+    short_description: Turns a host into an outside port scanner for other inventory hosts
+    description:
+      - Installs nmap, a scan script, a daily timer and a unit per target.
+      - The ports a target's firewall variables allow are left out of the scan, so every open port the scan finds is a finding.
+      - The results are Prometheus metrics in a textfile directory.
+    options:
+      ops_exposure_scan_textfile_dir:
+        type: path
+        required: true
+        description: Directory of a Prometheus textfile collector. The scan writes one file per target. The role does not create the directory.
+      ops_exposure_scan_inventory_targets:
+        type: list
+        elements: str
+        default: []
+        description:
+          - Inventory hosts this scanner scans.
+          - The allowed ports of each one come from its own firewall variables, such as C(sys_ufw_ports) and C(sys_ufw_docker_allow).
+          - The README lists the variables a target can set for the scan.
+      ops_exposure_scan_targets_file:
+        type: str
+        default: targets
+        description:
+          - Name of the target file on the scanner, C(/etc/exposure-scan/<name>.conf).
+          - The scan reads every file in that directory, so several inventories can deploy their targets to one scanner under different names.
+      ops_exposure_scan_tcp_ports:
+        type: str
+        default: "1-65535"
+        description: TCP ports to scan, in nmap syntax.
+      ops_exposure_scan_udp_ports:
+        type: list
+        elements: int
+        default: [53, 69, 111, 123, 137, 161, 443, 500, 623, 1194, 1900, 4500, 5353, 11211, 51820, 51821]
+        description: UDP ports to scan. A UDP port that does not answer looks the same as a filtered one, so the list holds services that answer a probe.
+      ops_exposure_scan_min_rate:
+        type: int
+        default: 1500
+        description: Minimum number of probes per second.
+      ops_exposure_scan_source_port:
+        type: int
+        default: 61987
+        description:
+          - Source port of every probe. An nft table keeps packets from and to this port out of conntrack, so the scan does not fill the table.
+          - Pick a port above the local port range. The port itself is not scanned.
+      ops_exposure_scan_on_calendar:
+        type: str
+        default: "*-*-* 03:00:00"
+        description: When the daily scan of all targets runs, as a systemd calendar expression.
+      ops_exposure_scan_randomized_delay:
+        type: str
+        default: 1h
+        description: Random delay added to the start time.
+  trigger:
+    short_description: Asks the scanner to scan the current host now
+    description:
+      - Starts the scan unit for the current host on its scanner and does not wait for the result.
+      - Include it at the end of a playbook so that every run is followed by an outside scan of the hosts it changed.
+      - A scanner that is down or does not know the host does not fail the play.
+    options:
+      ops_exposure_scan_scanner:
+        type: str
+        default: ""
+        description: Inventory name of the host that scans the current host. Empty skips the task.

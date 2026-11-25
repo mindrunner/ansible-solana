@@ -1,0 +1,25 @@
+# Managed by Ansible, do not edit.
+[Unit]
+Description={{ item.description }}
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+Environment=EXPOSURE_SCAN_OUT_DIR={{ ops_exposure_scan_textfile_dir }}
+Environment=EXPOSURE_SCAN_PORTS=T:{{ ops_exposure_scan_tcp_ports }},U:{{ ops_exposure_scan_udp_ports | join(',') }}
+Environment=EXPOSURE_SCAN_MIN_RATE={{ ops_exposure_scan_min_rate }}
+Environment=EXPOSURE_SCAN_SOURCE_PORT={{ ops_exposure_scan_source_port }}
+# + runs it outside the sandbox below.
+ExecStartPre=+/usr/sbin/nft -f /etc/exposure-scan/notrack.nft
+ExecStart=/usr/local/bin/exposure-scan{{ item.arguments }}
+RuntimeDirectory=exposure-scan
+RuntimeDirectoryPreserve=yes
+Nice=10
+IOSchedulingClass=idle
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp={{ "no" if ops_exposure_scan_textfile_dir.startswith("/tmp") else "yes" }}
+NoNewPrivileges=yes
+ReadWritePaths=-{{ ops_exposure_scan_textfile_dir }}
+CapabilityBoundingSet=CAP_NET_RAW CAP_NET_ADMIN CAP_DAC_OVERRIDE

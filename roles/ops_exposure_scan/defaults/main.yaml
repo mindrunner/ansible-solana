@@ -1,0 +1,18 @@
+---
+ops_exposure_scan_inventory_targets: []
+ops_exposure_scan_targets_file: targets
+ops_exposure_scan_tcp_ports: "1-65535"
+# UDP services that answer a probe and are a classic exposure or
+# amplification risk. A UDP port that does not answer looks the same as a
+# filtered one, so a full UDP sweep would add hours and find nothing.
+ops_exposure_scan_udp_ports: [53, 69, 111, 123, 137, 161, 443, 500, 623, 1194, 1900, 4500, 5353, 11211, 51820, 51821]
+ops_exposure_scan_min_rate: 1500
+# nmap sends every probe from this source port, and an nft table keeps
+# packets from and to it out of conntrack. Otherwise each probe leaves a
+# SYN_SENT entry for 120 seconds, and at 1500 probes per second the table of
+# the scanner fills up. The port is above the local port range (32768-60999),
+# so no real connection uses it, and it is not scanned itself.
+ops_exposure_scan_source_port: 61987
+ops_exposure_scan_on_calendar: "*-*-* 03:00:00"
+ops_exposure_scan_randomized_delay: 1h
+ops_exposure_scan_scanner: ""

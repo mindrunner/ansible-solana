@@ -1,0 +1,11 @@
+# Managed by Ansible, do not edit.
+[Unit]
+Description=Daily outside port scan
+
+[Timer]
+OnCalendar={{ ops_exposure_scan_on_calendar }}
+RandomizedDelaySec={{ ops_exposure_scan_randomized_delay }}
+Persistent=true
+
+[Install]
+WantedBy=timers.target
