@@ -1,0 +1,48 @@
+---
+argument_specs:
+  main:
+    short_description: Exports stake, rank, credits and balances of a Solana validator as Prometheus metrics
+    description:
+      - Installs a script and a timer that read the validator's numbers with the Solana command line tool and write them for a textfile collector.
+      - The metrics are the active, activating and deactivating stake, the rank by credits, commission, skip rate, delinquency and credits.
+      - The balances of the vote account and the identity are exported too.
+    options:
+      ops_sol_monitor_user:
+        type: str
+        default: '{{ solana_user | default(''sol'') }}'
+        description: Account the script runs as. It has to exist. The default is the shared variable C(solana_user), or C(sol).
+      ops_sol_monitor_group:
+        type: str
+        default: '{{ ops_sol_monitor_user }}'
+        description: Group of the account. It may read the configuration file with the RPC URL.
+      ops_sol_monitor_rpc_url:
+        type: str
+        default: '{{ solana_rpc_url | default('''') }}'
+        no_log: true
+        description: RPC endpoint the script reads from. The default is the shared variable C(solana_rpc_url). Required.
+      ops_sol_monitor_vote_account:
+        type: str
+        default: '{{ solana_vote_account | default('''') }}'
+        description: Vote account of the validator. The default is the shared variable C(solana_vote_account). Required.
+      ops_sol_monitor_identity_pubkey:
+        type: str
+        default: '{{ solana_identity_pubkey | default('''') }}'
+        description: Identity of the validator. The default is the shared variable C(solana_identity_pubkey). Required.
+      ops_sol_monitor_solana_bin_dir:
+        type: path
+        default: /home/{{ ops_sol_monitor_user }}/.local/share/solana/install/active_release/bin
+        description: Directory that holds the C(solana) command line tool.
+      ops_sol_monitor_interval:
+        type: str
+        default: 1min
+        description:
+          - How often the script runs, as a systemd time span.
+          - Every run lists all validators and all stake accounts of the vote account, so keep an eye on the request budget of your RPC endpoint.
+      ops_sol_monitor_textfile_dir:
+        type: str
+        default: ''
+        description: Directory of a Prometheus textfile collector. The script writes C(sol.prom) there. Required.
+      ops_sol_monitor_textfile_group:
+        type: str
+        default: ''
+        description: Group that may write to the textfile directory. The role adds the account to it.

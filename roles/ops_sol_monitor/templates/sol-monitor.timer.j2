@@ -1,0 +1,11 @@
+# Managed by Ansible, do not edit.
+[Unit]
+Description=Run the validator metrics every {{ ops_sol_monitor_interval }}
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec={{ ops_sol_monitor_interval }}
+Unit=sol-monitor.service
+
+[Install]
+WantedBy=timers.target
