@@ -1,0 +1,14 @@
+---
+- name: Stop, disable and mask the units
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    state: stopped
+    enabled: false
+    masked: true
+  loop: "{{ sys_disable_services_units }}"
+  register: _sys_disable_services_result
+  # The module fails with this message when the host does not have the unit.
+  # That is no error here, because such a unit cannot run. Every other failure counts.
+  failed_when:
+    - _sys_disable_services_result is failed
+    - "'Could not find the requested service' not in (_sys_disable_services_result.msg | default(''))"
