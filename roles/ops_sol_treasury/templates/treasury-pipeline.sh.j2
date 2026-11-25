@@ -1,0 +1,379 @@
+#!/bin/bash
+# Managed by Ansible, do not edit.
+# Runs the configured treasury actions in order.
+# -E: the ERR trap below also fires for failures inside functions.
+set -Eeuo pipefail
+
+SOLANA={{ (ops_sol_treasury_solana_bin_dir ~ '/solana') | quote }}
+SOLANA_KEYGEN={{ (ops_sol_treasury_solana_bin_dir ~ '/solana-keygen') | quote }}
+SPL_STAKE_POOL={{ _ops_sol_treasury_spl_stake_pool | quote }}
+# The RPC URL is in this file only. Both tools read it with --config, so it
+# never appears on a command line.
+CLI_CONFIG={{ (ops_sol_treasury_config_dir ~ '/cli.yml') | quote }}
+
+VOTE_ACCOUNT={{ ops_sol_treasury_vote_account | quote }}
+IDENTITY_PUBKEY={{ ops_sol_treasury_identity_pubkey | quote }}
+VOTE_MIN={{ ops_sol_treasury_vote_min | quote }}
+VOTE_TO_IDENTITY_MAX={{ ops_sol_treasury_vote_to_identity_max | quote }}
+VOTE_WITHDRAW_DESTINATION={{ ops_sol_treasury_vote_withdraw_destination | quote }}
+VOTE_WITHDRAW_MAX={{ ops_sol_treasury_vote_withdraw_max | quote }}
+VOTE_WITHDRAW_IDENTITY_MIN={{ ops_sol_treasury_vote_withdraw_identity_min | quote }}
+IDENTITY_WITHDRAW_DESTINATION={{ ops_sol_treasury_identity_withdraw_destination | quote }}
+IDENTITY_WITHDRAW_THRESHOLD={{ ops_sol_treasury_identity_withdraw_threshold | quote }}
+IDENTITY_WITHDRAW_REMAINDER={{ ops_sol_treasury_identity_withdraw_remainder | quote }}
+IDENTITY_WITHDRAW_VOTE_MIN={{ ops_sol_treasury_identity_withdraw_vote_min | quote }}
+VOTE_STAKE_VOTE_ACCOUNT={{ ops_sol_treasury_vote_stake_vote_account | quote }}
+VOTE_STAKE_AMOUNT={{ ops_sol_treasury_vote_stake_amount | quote }}
+VOTE_STAKE_MAX={{ ops_sol_treasury_vote_stake_max_amount | quote }}
+VOTE_STAKE_MIN_FUNDER={{ ops_sol_treasury_vote_stake_min_funder_balance | quote }}
+POOL={{ ops_sol_treasury_stake_pool_address | quote }}
+STAKE_POOL_PROGRAM_ID={{ ops_sol_treasury_stake_pool_program_id | quote }}
+STAKE_POOL_AMOUNT={{ ops_sol_treasury_stake_pool_deposit_amount | quote }}
+STAKE_POOL_MAX={{ ops_sol_treasury_stake_pool_deposit_max_amount | quote }}
+STAKE_POOL_REMAINDER={{ ops_sol_treasury_stake_pool_deposit_remainder | quote }}
+IDENTITY_KEY_NAME={{ ops_sol_treasury_identity_key_name | quote }}
+WITHDRAWER_KEY_NAME={{ ops_sol_treasury_withdrawer_key_name | quote }}
+TOPUP_KEY_NAME={{ ops_sol_treasury_topup_key_name | quote }}
+VOTE_STAKE_FUNDING_KEY_NAME={{ ops_sol_treasury_vote_stake_funding_key_name | quote }}
+STAKE_POOL_FUNDING_KEY_NAME={{ ops_sol_treasury_stake_pool_funding_key_name | quote }}
+LOCKFILE="/run/lock/treasury-pipeline.lock"
+FEE_BUFFER="0.01"
+
+declare -a WALLETS_NAME WALLETS_ADDR WALLETS_THRESH WALLETS_AMT
+{% for w in ops_sol_treasury_topup_wallets %}
+WALLETS_NAME+=({{ w.name | quote }})
+WALLETS_ADDR+=({{ w.address | quote }})
+WALLETS_THRESH+=({{ w.threshold | quote }})
+WALLETS_AMT+=({{ w.amount | quote }})
+{% endfor %}
+
+log() {
+    echo "$(date '+%Y-%m-%d %H:%M:%S') [treasury-pipeline] $*"
+}
+
+# Without this a failing step ends the run with nothing but the tool's own
+# stderr in the journal. One FAILED line names the step. Only the main shell
+# logs it, not command-substitution subshells, so a failure is reported once.
+CURRENT_STEP="setup"
+on_error() {
+    local rc=$?
+    if [[ "$BASHPID" == "$$" ]]; then
+        log "FAILED: step $CURRENT_STEP exited with status $rc"
+    fi
+    return "$rc"
+}
+trap on_error ERR
+
+# solana and spl-stake-pool say nothing when they cannot read the file. They
+# use their built-in endpoint and keypair instead.
+if [[ ! -r "$CLI_CONFIG" ]]; then
+    log "FATAL: cannot read $CLI_CONFIG"
+    exit 1
+fi
+
+exec 9>"$LOCKFILE"
+flock -n 9 || { log "Another run in progress, exiting"; exit 0; }
+
+{% include 'includes/key-scratch.sh.j2' %}
+key_scratch_init "treasury-pipeline"
+
+{% if ops_sol_treasury_key_fetch_command | length > 0 %}
+KEY_FETCH_COMMAND={{ ops_sol_treasury_key_fetch_command | quote }}
+IDENTITY_KEY="$tmpdir/$IDENTITY_KEY_NAME.json"
+WITHDRAWER_KEY="$tmpdir/$WITHDRAWER_KEY_NAME.json"
+TOPUP_KEY="$tmpdir/$TOPUP_KEY_NAME.json"
+VOTE_STAKE_FUNDING_KEY="$tmpdir/$VOTE_STAKE_FUNDING_KEY_NAME.json"
+STAKE_POOL_FUNDING_KEY="$tmpdir/$STAKE_POOL_FUNDING_KEY_NAME.json"
+
+# $1 is the name of a key, $2 its file in the scratch directory. Actions that
+# use the same key share one fetch.
+ensure_key() {
+    if [[ ! -f "$2" ]]; then
+        key_scratch_fetch "$1"
+    fi
+}
+{% else %}
+IDENTITY_KEY={{ ops_sol_treasury_identity_keypair_path | quote }}
+WITHDRAWER_KEY={{ ops_sol_treasury_withdrawer_keypair_path | quote }}
+TOPUP_KEY={{ ops_sol_treasury_topup_keypair_path | quote }}
+VOTE_STAKE_FUNDING_KEY={{ ops_sol_treasury_vote_stake_funding_keypair_path | quote }}
+STAKE_POOL_FUNDING_KEY={{ ops_sol_treasury_stake_pool_funding_keypair_path | quote }}
+
+# $1 is the name of a key, $2 its file on the host.
+ensure_key() {
+    if [[ ! -f "$2" ]]; then
+        log "FATAL: Key file not found for $1: $2"
+        return 1
+    fi
+}
+{% endif %}
+
+amount_min() {
+    local lhs="$1"
+    local rhs="$2"
+    if (( $(echo "$lhs > $rhs" | bc -l) )); then
+        echo "$rhs"
+    else
+        echo "$lhs"
+    fi
+}
+
+action_vote_withdraw() {
+    local destination="$1"
+    local max_amount="$2"
+    local identity_min="$3"
+
+    ensure_key "$IDENTITY_KEY_NAME" "$IDENTITY_KEY"
+    ensure_key "$WITHDRAWER_KEY_NAME" "$WITHDRAWER_KEY"
+
+    if [[ -z "$destination" || "$destination" == "identity" ]]; then
+        destination="$IDENTITY_PUBKEY"
+    fi
+
+    local vote_balance_sol
+    local identity_balance_sol
+    local available
+    vote_balance_sol=$("$SOLANA" balance "$VOTE_ACCOUNT" --config "$CLI_CONFIG" | awk '{print $1}')
+    identity_balance_sol=$("$SOLANA" balance "$IDENTITY_PUBKEY" --config "$CLI_CONFIG" | awk '{print $1}')
+    log "Vote ($VOTE_ACCOUNT): $vote_balance_sol SOL; identity ($IDENTITY_PUBKEY): $identity_balance_sol SOL"
+
+    available=$(echo "scale=9; $vote_balance_sol - $VOTE_MIN" | bc)
+    if (( $(echo "$available <= 0" | bc -l) )); then
+        log "No excess vote balance to withdraw"
+        return 0
+    fi
+
+    if [[ "$destination" != "$IDENTITY_PUBKEY" ]] && (( $(echo "$identity_balance_sol < $identity_min" | bc -l) )); then
+        local topup
+        topup=$(echo "scale=9; $identity_min - $identity_balance_sol" | bc)
+        topup=$(amount_min "$topup" "$available")
+        if (( $(echo "$topup > 0" | bc -l) )); then
+            log "Topping up identity with $topup SOL from vote account"
+            "$SOLANA" withdraw-from-vote-account \
+                --keypair "$IDENTITY_KEY" \
+                --authorized-withdrawer "$WITHDRAWER_KEY" \
+                --config "$CLI_CONFIG" \
+                "$VOTE_ACCOUNT" \
+                "$IDENTITY_PUBKEY" \
+                "$topup"
+            available=$(echo "scale=9; $available - $topup" | bc)
+        fi
+    fi
+
+    if (( $(echo "$available <= 0" | bc -l) )); then
+        log "No vote balance available after identity top-up"
+        return 0
+    fi
+    if [[ -n "$max_amount" ]]; then
+        available=$(amount_min "$available" "$max_amount")
+    fi
+
+    log "Withdrawing $available SOL from vote account to $destination"
+    "$SOLANA" withdraw-from-vote-account \
+        --keypair "$IDENTITY_KEY" \
+        --authorized-withdrawer "$WITHDRAWER_KEY" \
+        --config "$CLI_CONFIG" \
+        "$VOTE_ACCOUNT" \
+        "$destination" \
+        "$available"
+}
+
+action_identity_withdraw() {
+    ensure_key "$IDENTITY_KEY_NAME" "$IDENTITY_KEY"
+
+    if [[ -z "$IDENTITY_WITHDRAW_DESTINATION" ]]; then
+        log "FATAL: ops_sol_treasury_identity_withdraw_destination is required for identity_withdraw"
+        exit 1
+    fi
+
+    local identity_pubkey
+    local vote_balance_sol
+    local balance_sol
+    local withdraw_amount
+    identity_pubkey=$("$SOLANA_KEYGEN" pubkey "$IDENTITY_KEY")
+    vote_balance_sol=$("$SOLANA" balance "$VOTE_ACCOUNT" --config "$CLI_CONFIG" | awk '{print $1}')
+    balance_sol=$("$SOLANA" balance "$identity_pubkey" --config "$CLI_CONFIG" | awk '{print $1}')
+    log "Vote account ($VOTE_ACCOUNT) balance: $vote_balance_sol SOL"
+    log "Identity ($identity_pubkey) balance: $balance_sol SOL"
+
+    if (( $(echo "$vote_balance_sol < $IDENTITY_WITHDRAW_VOTE_MIN" | bc -l) )); then
+        local topup_amount
+        topup_amount=$(echo "scale=9; $IDENTITY_WITHDRAW_VOTE_MIN - $vote_balance_sol" | bc)
+        log "Vote account below minimum, topping up with $topup_amount SOL"
+        "$SOLANA" transfer \
+            --keypair "$IDENTITY_KEY" \
+            --config "$CLI_CONFIG" \
+            --allow-unfunded-recipient \
+            "$VOTE_ACCOUNT" \
+            "$topup_amount"
+    fi
+
+    if (( $(echo "$balance_sol <= $IDENTITY_WITHDRAW_THRESHOLD" | bc -l) )); then
+        log "Identity balance below threshold, skipping"
+        return 0
+    fi
+
+    withdraw_amount=$(echo "scale=9; $balance_sol - $IDENTITY_WITHDRAW_REMAINDER" | bc)
+    if (( $(echo "$withdraw_amount <= 0" | bc -l) )); then
+        log "No identity balance available after remainder floor"
+        return 0
+    fi
+
+    log "Transferring $withdraw_amount SOL from identity to $IDENTITY_WITHDRAW_DESTINATION"
+    "$SOLANA" transfer \
+        --keypair "$IDENTITY_KEY" \
+        --config "$CLI_CONFIG" \
+        "$IDENTITY_WITHDRAW_DESTINATION" \
+        "$withdraw_amount"
+}
+
+action_topup_wallets() {
+    ensure_key "$TOPUP_KEY_NAME" "$TOPUP_KEY"
+
+    if [[ {% raw %}${#WALLETS_ADDR[@]}{% endraw %} -eq 0 ]]; then
+        log "No topup wallets configured"
+        return 0
+    fi
+
+    for i in "${!WALLETS_ADDR[@]}"; do
+        local bal
+        bal=$("$SOLANA" balance "${WALLETS_ADDR[$i]}" --config "$CLI_CONFIG" | awk '{print $1}')
+        log "${WALLETS_NAME[$i]} (${WALLETS_ADDR[$i]}): $bal SOL"
+        if (( $(echo "$bal < ${WALLETS_THRESH[$i]}" | bc -l) )); then
+            log "Top up ${WALLETS_NAME[$i]} -> ${WALLETS_ADDR[$i]} amount: ${WALLETS_AMT[$i]} SOL"
+            "$SOLANA" transfer \
+                --keypair "$TOPUP_KEY" \
+                --config "$CLI_CONFIG" \
+                --allow-unfunded-recipient \
+                "${WALLETS_ADDR[$i]}" \
+                "${WALLETS_AMT[$i]}"
+        fi
+    done
+}
+
+action_vote_stake() {
+    ensure_key "$VOTE_STAKE_FUNDING_KEY_NAME" "$VOTE_STAKE_FUNDING_KEY"
+
+    local funder_pubkey
+    local funder_balance_sol
+    local available
+    local stake_amount
+    funder_pubkey=$("$SOLANA_KEYGEN" pubkey "$VOTE_STAKE_FUNDING_KEY")
+    funder_balance_sol=$("$SOLANA" balance "$funder_pubkey" --config "$CLI_CONFIG" | awk '{print $1}')
+    log "Vote stake funder ($funder_pubkey) balance: $funder_balance_sol SOL"
+
+    if (( $(echo "$funder_balance_sol < $VOTE_STAKE_MIN_FUNDER" | bc -l) )); then
+        log "Vote stake funder below minimum, skipping"
+        return 0
+    fi
+
+    available=$(echo "scale=9; $funder_balance_sol - $VOTE_STAKE_MIN_FUNDER - $FEE_BUFFER" | bc)
+    stake_amount=$(amount_min "$VOTE_STAKE_AMOUNT" "$available")
+    if [[ -n "$VOTE_STAKE_MAX" ]]; then
+        stake_amount=$(amount_min "$stake_amount" "$VOTE_STAKE_MAX")
+    fi
+    if (( $(echo "$stake_amount <= 0" | bc -l) )); then
+        log "No vote stake amount available after limits"
+        return 0
+    fi
+
+    log "Creating stake account for $stake_amount SOL, delegate to $VOTE_STAKE_VOTE_ACCOUNT"
+    # solana-keygen prints the seed phrase of the new keypair.
+    "$SOLANA_KEYGEN" new --no-bip39-passphrase -o "$tmpdir/stake-account.json" --force >/dev/null
+    chmod 0400 "$tmpdir/stake-account.json"
+    "$SOLANA" create-stake-account \
+        "$tmpdir/stake-account.json" \
+        "$stake_amount" \
+        --from "$VOTE_STAKE_FUNDING_KEY" \
+        --config "$CLI_CONFIG"
+    # The keypair of the CLI configuration signs: create-stake-account made it
+    # the stake authority of the new account.
+    "$SOLANA" delegate-stake \
+        "$tmpdir/stake-account.json" \
+        "$VOTE_STAKE_VOTE_ACCOUNT" \
+        --config "$CLI_CONFIG"
+}
+
+action_stake_pool_deposit() {
+    if [[ -z "$POOL" ]]; then
+        log "FATAL: ops_sol_treasury_stake_pool_address is not set"
+        exit 1
+    fi
+    if [[ ! -x "$SPL_STAKE_POOL" ]]; then
+        log "FATAL: spl-stake-pool not found at $SPL_STAKE_POOL"
+        exit 1
+    fi
+
+    ensure_key "$STAKE_POOL_FUNDING_KEY_NAME" "$STAKE_POOL_FUNDING_KEY"
+
+    local pool_funder_pubkey
+    local funder_balance_sol
+    local available
+    local deposit_amount
+    pool_funder_pubkey=$("$SOLANA_KEYGEN" pubkey "$STAKE_POOL_FUNDING_KEY")
+    funder_balance_sol=$("$SOLANA" balance "$pool_funder_pubkey" --config "$CLI_CONFIG" | awk '{print $1}')
+    log "Pool funder ($pool_funder_pubkey) balance: $funder_balance_sol SOL (remainder floor $STAKE_POOL_REMAINDER)"
+
+    available=$(echo "scale=9; $funder_balance_sol - $STAKE_POOL_REMAINDER - $FEE_BUFFER" | bc)
+    deposit_amount="$available"
+    if [[ -n "$STAKE_POOL_AMOUNT" ]]; then
+        deposit_amount=$(amount_min "$STAKE_POOL_AMOUNT" "$available")
+    fi
+    if [[ -n "$STAKE_POOL_MAX" ]]; then
+        deposit_amount=$(amount_min "$deposit_amount" "$STAKE_POOL_MAX")
+    fi
+    if (( $(echo "$deposit_amount <= 0" | bc -l) )); then
+        log "Nothing to deposit into stake pool after remainder floor"
+        return 0
+    fi
+
+    log "Depositing $deposit_amount SOL into stake pool $POOL"
+    local program_id_args=()
+    if [[ -n "$STAKE_POOL_PROGRAM_ID" ]]; then
+        program_id_args=(--program-id "$STAKE_POOL_PROGRAM_ID")
+    fi
+    "$SPL_STAKE_POOL" deposit-sol \
+        --from "$STAKE_POOL_FUNDING_KEY" \
+        --fee-payer "$STAKE_POOL_FUNDING_KEY" \
+        --token-owner "$STAKE_POOL_FUNDING_KEY" \
+        --config "$CLI_CONFIG" \
+        "${program_id_args[@]}" \
+        "$POOL" \
+        "$deposit_amount"
+}
+
+run_action() {
+    local action="$1"
+    CURRENT_STEP="$action"
+    log "Step: $action"
+    case "$action" in
+        vote_to_identity)
+            action_vote_withdraw "$IDENTITY_PUBKEY" "$VOTE_TO_IDENTITY_MAX" "0"
+            ;;
+        vote_withdraw)
+            action_vote_withdraw "$VOTE_WITHDRAW_DESTINATION" "$VOTE_WITHDRAW_MAX" "$VOTE_WITHDRAW_IDENTITY_MIN"
+            ;;
+        identity_withdraw)
+            action_identity_withdraw
+            ;;
+        topup_wallets)
+            action_topup_wallets
+            ;;
+        vote_stake)
+            action_vote_stake
+            ;;
+        stake_pool_deposit)
+            action_stake_pool_deposit
+            ;;
+        *)
+            log "FATAL: Unknown pipeline action '$action'"
+            exit 1
+            ;;
+    esac
+}
+
+{% for step in ops_sol_treasury_steps %}
+run_action {{ step | quote }}
+{% endfor %}
+
+log "Pipeline complete"

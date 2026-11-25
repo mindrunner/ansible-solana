@@ -1,0 +1,12 @@
+---
+- name: Restart the treasury pipeline timer
+  ansible.builtin.systemd_service:
+    name: treasury-pipeline.timer
+    daemon_reload: true
+    enabled: true
+    state: restarted
+  when: not ansible_check_mode or _ops_sol_treasury_timer.stat.exists
+
+- name: Reload systemd after the treasury pipeline removal
+  ansible.builtin.systemd_service:
+    daemon_reload: true

@@ -1,0 +1,52 @@
+---
+ops_sol_treasury_state: present
+ops_sol_treasury_steps: []
+ops_sol_treasury_on_calendar: "*-*-* 03:00:00"
+ops_sol_treasury_user: "{{ solana_user | default('sol') }}"
+ops_sol_treasury_group: "{{ ops_sol_treasury_user }}"
+ops_sol_treasury_rpc_url: "{{ solana_rpc_url | default('') }}"
+ops_sol_treasury_identity_pubkey: "{{ solana_identity_pubkey | default('') }}"
+ops_sol_treasury_vote_account: "{{ solana_vote_account | default('') }}"
+ops_sol_treasury_solana_bin_dir: "/home/{{ ops_sol_treasury_user }}/.local/share/solana/install/active_release/bin"
+ops_sol_treasury_config_dir: /etc/treasury-pipeline
+
+ops_sol_treasury_key_fetch_command: "{{ solana_key_fetch_command | default('') }}"
+ops_sol_treasury_identity_key_name: staked-identity
+ops_sol_treasury_identity_keypair_path: ""
+ops_sol_treasury_withdrawer_key_name: authorized-withdrawer
+ops_sol_treasury_withdrawer_keypair_path: ""
+ops_sol_treasury_withdrawer_keypair: ""
+ops_sol_treasury_cli_keypair_path: "{{ ops_sol_treasury_identity_keypair_path }}"
+
+ops_sol_treasury_vote_min: 5
+ops_sol_treasury_vote_to_identity_max: ""
+ops_sol_treasury_vote_withdraw_destination: ""
+ops_sol_treasury_vote_withdraw_max: ""
+ops_sol_treasury_vote_withdraw_identity_min: 10
+
+ops_sol_treasury_identity_withdraw_destination: ""
+ops_sol_treasury_identity_withdraw_threshold: 10
+ops_sol_treasury_identity_withdraw_remainder: 5
+ops_sol_treasury_identity_withdraw_vote_min: 1
+
+ops_sol_treasury_topup_wallets: []
+ops_sol_treasury_topup_key_name: staked-identity
+ops_sol_treasury_topup_keypair_path: "{{ ops_sol_treasury_identity_keypair_path }}"
+
+ops_sol_treasury_vote_stake_vote_account: "{{ ops_sol_treasury_vote_account }}"
+ops_sol_treasury_vote_stake_amount: 0
+ops_sol_treasury_vote_stake_max_amount: ""
+ops_sol_treasury_vote_stake_min_funder_balance: 10
+ops_sol_treasury_vote_stake_funding_key_name: staked-identity
+ops_sol_treasury_vote_stake_funding_keypair_path: "{{ ops_sol_treasury_identity_keypair_path }}"
+
+ops_sol_treasury_stake_pool_address: ""
+ops_sol_treasury_stake_pool_program_id: ""
+ops_sol_treasury_stake_pool_deposit_amount: ""
+ops_sol_treasury_stake_pool_deposit_max_amount: ""
+ops_sol_treasury_stake_pool_deposit_remainder: 20
+ops_sol_treasury_stake_pool_funding_key_name: staked-identity
+ops_sol_treasury_stake_pool_funding_keypair_path: "{{ ops_sol_treasury_identity_keypair_path }}"
+ops_sol_treasury_spl_stake_pool_download_url: ""
+ops_sol_treasury_spl_stake_pool_checksum: ""
+ops_sol_treasury_spl_stake_pool_binary_src: ""

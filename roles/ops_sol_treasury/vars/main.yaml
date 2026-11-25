@@ -1,0 +1,10 @@
+---
+_ops_sol_treasury_actions:
+  - identity_withdraw
+  - vote_to_identity
+  - vote_withdraw
+  - topup_wallets
+  - vote_stake
+  - stake_pool_deposit
+_ops_sol_treasury_script: /usr/local/bin/treasury-pipeline.sh
+_ops_sol_treasury_spl_stake_pool: /usr/local/bin/spl-stake-pool

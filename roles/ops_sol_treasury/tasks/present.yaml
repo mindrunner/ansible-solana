@@ -1,0 +1,218 @@
+---
+- name: Check the steps
+  ansible.builtin.assert:
+    that:
+      - ops_sol_treasury_steps | length > 0
+      - ops_sol_treasury_steps | difference(_ops_sol_treasury_actions) | length == 0
+    fail_msg: >-
+      Set ops_sol_treasury_steps to the actions the pipeline runs, in their order.
+      The actions are {{ _ops_sol_treasury_actions | join(', ') }}.
+    quiet: true
+
+- name: Check the accounts
+  ansible.builtin.assert:
+    that:
+      - ops_sol_treasury_identity_pubkey | length > 0
+      - ops_sol_treasury_vote_account | length > 0
+    fail_msg: >-
+      Set solana_identity_pubkey and solana_vote_account, or
+      ops_sol_treasury_identity_pubkey and ops_sol_treasury_vote_account.
+    quiet: true
+
+- name: Check the RPC URL
+  ansible.builtin.assert:
+    that: ops_sol_treasury_rpc_url | length > 0
+    fail_msg: Set solana_rpc_url or ops_sol_treasury_rpc_url to the RPC endpoint the pipeline sends its transactions to.
+    quiet: true
+  no_log: true
+
+- name: Check the key names
+  ansible.builtin.assert:
+    that:
+      - ops_sol_treasury_identity_key_name | length > 0
+      - ops_sol_treasury_withdrawer_key_name | length > 0
+      - ops_sol_treasury_topup_key_name | length > 0
+      - ops_sol_treasury_vote_stake_funding_key_name | length > 0
+      - ops_sol_treasury_stake_pool_funding_key_name | length > 0
+    fail_msg: Every ops_sol_treasury_*_key_name needs a value. The fetch command gets it as KEY_NAME.
+    quiet: true
+  when: ops_sol_treasury_key_fetch_command | length > 0
+
+- name: Check where the withdrawer keypair goes
+  ansible.builtin.assert:
+    that: ops_sol_treasury_withdrawer_keypair | length == 0 or ops_sol_treasury_withdrawer_keypair_path | length > 0
+    fail_msg: Set ops_sol_treasury_withdrawer_keypair_path to the file that gets the content of ops_sol_treasury_withdrawer_keypair.
+    quiet: true
+  no_log: true
+
+- name: Check the settings of the vote account withdrawal
+  ansible.builtin.assert:
+    that:
+      - ops_sol_treasury_vote_min | float >= 0
+      - ops_sol_treasury_key_fetch_command | length > 0 or ops_sol_treasury_identity_keypair_path | length > 0
+      - ops_sol_treasury_key_fetch_command | length > 0 or ops_sol_treasury_withdrawer_keypair_path | length > 0
+    fail_msg: >-
+      vote_withdraw and vote_to_identity sign with the identity and with the authorized withdrawer.
+      Set ops_sol_treasury_identity_keypair_path and ops_sol_treasury_withdrawer_keypair_path,
+      or set solana_key_fetch_command. ops_sol_treasury_vote_min must not be negative.
+    quiet: true
+  when: ops_sol_treasury_steps | intersect(['vote_withdraw', 'vote_to_identity']) | length > 0
+
+- name: Check the settings of the identity withdrawal
+  ansible.builtin.assert:
+    that:
+      - ops_sol_treasury_identity_withdraw_destination | length > 0
+      - ops_sol_treasury_identity_withdraw_threshold | float >= 0
+      - ops_sol_treasury_identity_withdraw_remainder | float >= 0
+      - ops_sol_treasury_identity_withdraw_vote_min | float >= 0
+      - ops_sol_treasury_key_fetch_command | length > 0 or ops_sol_treasury_identity_keypair_path | length > 0
+    fail_msg: >-
+      identity_withdraw needs ops_sol_treasury_identity_withdraw_destination and the identity keypair.
+      Set ops_sol_treasury_identity_keypair_path or solana_key_fetch_command.
+      The threshold, the remainder and the vote minimum must not be negative.
+    quiet: true
+  when: "'identity_withdraw' in ops_sol_treasury_steps"
+
+- name: Check the settings of the wallet top-up
+  ansible.builtin.assert:
+    that:
+      - ops_sol_treasury_topup_wallets | length > 0
+      - ops_sol_treasury_key_fetch_command | length > 0 or ops_sol_treasury_topup_keypair_path | length > 0
+    fail_msg: >-
+      topup_wallets needs at least one wallet in ops_sol_treasury_topup_wallets and the keypair that pays.
+      Set ops_sol_treasury_topup_keypair_path or solana_key_fetch_command.
+    quiet: true
+  when: "'topup_wallets' in ops_sol_treasury_steps"
+
+- name: Check the settings of the stake delegation
+  ansible.builtin.assert:
+    that:
+      - ops_sol_treasury_vote_stake_vote_account | length > 0
+      - ops_sol_treasury_vote_stake_amount | float > 0
+      - ops_sol_treasury_vote_stake_min_funder_balance | float >= 0
+      - ops_sol_treasury_key_fetch_command | length > 0 or ops_sol_treasury_vote_stake_funding_keypair_path | length > 0
+      - ops_sol_treasury_cli_keypair_path | length > 0
+    fail_msg: >-
+      vote_stake needs ops_sol_treasury_vote_stake_amount above 0, the funding keypair
+      (ops_sol_treasury_vote_stake_funding_keypair_path or solana_key_fetch_command) and
+      ops_sol_treasury_cli_keypair_path, the keypair that pays the fees and gets the authority over the new stake account.
+    quiet: true
+  when: "'vote_stake' in ops_sol_treasury_steps"
+
+- name: Check the settings of the stake pool deposit
+  ansible.builtin.assert:
+    that:
+      - ops_sol_treasury_stake_pool_address | length > 0
+      - ops_sol_treasury_stake_pool_deposit_amount | string | length == 0 or ops_sol_treasury_stake_pool_deposit_amount | float > 0
+      - ops_sol_treasury_key_fetch_command | length > 0 or ops_sol_treasury_stake_pool_funding_keypair_path | length > 0
+      - ops_sol_treasury_cli_keypair_path | length > 0
+    fail_msg: >-
+      stake_pool_deposit needs ops_sol_treasury_stake_pool_address, the funding keypair
+      (ops_sol_treasury_stake_pool_funding_keypair_path or solana_key_fetch_command) and
+      ops_sol_treasury_cli_keypair_path, a keypair file that spl-stake-pool can load.
+    quiet: true
+  when: "'stake_pool_deposit' in ops_sol_treasury_steps"
+
+- name: Check that spl-stake-pool has exactly one source
+  ansible.builtin.assert:
+    that:
+      - (ops_sol_treasury_spl_stake_pool_download_url | length > 0) != (ops_sol_treasury_spl_stake_pool_binary_src | length > 0)
+      - >-
+        ops_sol_treasury_spl_stake_pool_download_url | length == 0
+        or ops_sol_treasury_spl_stake_pool_checksum is match('^sha256:[0-9a-f]{64}$')
+    fail_msg: >-
+      stake_pool_deposit needs the spl-stake-pool tool. Set either ops_sol_treasury_spl_stake_pool_download_url
+      together with ops_sol_treasury_spl_stake_pool_checksum (sha256:<64 hex digits>), or
+      ops_sol_treasury_spl_stake_pool_binary_src to a binary on the controller. The project publishes no binary.
+    quiet: true
+  when: "'stake_pool_deposit' in ops_sol_treasury_steps"
+
+- name: Install bc for the arithmetic of the script
+  ansible.builtin.package:
+    name: bc
+    state: present
+
+- name: Download spl-stake-pool
+  ansible.builtin.get_url:
+    url: "{{ ops_sol_treasury_spl_stake_pool_download_url }}"
+    dest: "{{ _ops_sol_treasury_spl_stake_pool }}"
+    checksum: "{{ ops_sol_treasury_spl_stake_pool_checksum }}"
+    owner: root
+    group: root
+    mode: "0755"
+  when:
+    - "'stake_pool_deposit' in ops_sol_treasury_steps"
+    - ops_sol_treasury_spl_stake_pool_download_url | length > 0
+
+- name: Copy spl-stake-pool from the controller
+  ansible.builtin.copy:
+    src: "{{ ops_sol_treasury_spl_stake_pool_binary_src }}"
+    dest: "{{ _ops_sol_treasury_spl_stake_pool }}"
+    owner: root
+    group: root
+    mode: "0755"
+  when:
+    - "'stake_pool_deposit' in ops_sol_treasury_steps"
+    - ops_sol_treasury_spl_stake_pool_binary_src | length > 0
+
+- name: Write the withdrawer keypair
+  ansible.builtin.copy:
+    content: "{{ ops_sol_treasury_withdrawer_keypair }}\n"
+    dest: "{{ ops_sol_treasury_withdrawer_keypair_path }}"
+    owner: "{{ ops_sol_treasury_user }}"
+    group: "{{ ops_sol_treasury_group }}"
+    mode: "0600"
+  no_log: true
+  when: ops_sol_treasury_withdrawer_keypair | length > 0
+
+- name: Create the configuration directory
+  ansible.builtin.file:
+    path: "{{ ops_sol_treasury_config_dir }}"
+    state: directory
+    owner: root
+    group: "{{ ops_sol_treasury_group }}"
+    mode: "0750"
+
+- name: Write the Solana CLI configuration
+  ansible.builtin.template:
+    src: cli.yml.j2
+    dest: "{{ ops_sol_treasury_config_dir }}/cli.yml"
+    owner: root
+    group: "{{ ops_sol_treasury_group }}"
+    mode: "0640"
+  no_log: true
+
+- name: Install the pipeline script
+  ansible.builtin.template:
+    src: treasury-pipeline.sh.j2
+    dest: "{{ _ops_sol_treasury_script }}"
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Look for the timer
+  ansible.builtin.stat:
+    path: /etc/systemd/system/treasury-pipeline.timer
+  register: _ops_sol_treasury_timer
+
+- name: Install the systemd units
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - treasury-pipeline.service
+    - treasury-pipeline.timer
+  notify: Restart the treasury pipeline timer
+
+# In check mode the units of a first install are not written, and
+# systemd_service fails on a unit it cannot find.
+- name: Enable and start the timer
+  ansible.builtin.systemd_service:
+    name: treasury-pipeline.timer
+    daemon_reload: true
+    enabled: true
+    state: started
+  when: not ansible_check_mode or _ops_sol_treasury_timer.stat.exists
