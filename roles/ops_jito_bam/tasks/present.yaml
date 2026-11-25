@@ -1,0 +1,110 @@
+---
+# In check mode the unit of a first install is not there yet, and
+# systemd_service fails when it has to start a unit it cannot find.
+- name: Read the state of the unit
+  ansible.builtin.systemd_service:
+    name: bam-claim.timer
+  register: _ops_jito_bam_unit
+
+- name: Check that the tool has exactly one source
+  ansible.builtin.assert:
+    that: (ops_jito_bam_download_url | length > 0) != (ops_jito_bam_binary_src | length > 0)
+    fail_msg: >-
+      Set either ops_jito_bam_download_url together with ops_jito_bam_checksum, or ops_jito_bam_binary_src
+      to a jito-bam-boost-cli binary on the controller. The project publishes no binary.
+    quiet: true
+
+- name: Check that the download has a checksum
+  ansible.builtin.assert:
+    that: ops_jito_bam_download_url | length == 0 or ops_jito_bam_checksum is match('^sha256:[0-9a-f]{64}$')
+    fail_msg: Set ops_jito_bam_checksum to sha256:<64 hex digits> of the binary behind ops_jito_bam_download_url.
+    quiet: true
+
+- name: Check the first epoch and the key source
+  ansible.builtin.assert:
+    that:
+      - ops_jito_bam_first_epoch | int > 0
+      - ops_jito_bam_keypair_path | length > 0 or ops_jito_bam_key_fetch_command | length > 0
+    fail_msg: >-
+      Set ops_jito_bam_first_epoch to the first epoch the validator has rewards for, and
+      ops_jito_bam_keypair_path to the identity keypair on the host or solana_key_fetch_command
+      to the command that fetches it.
+    quiet: true
+
+- name: Check the RPC URL
+  ansible.builtin.assert:
+    that: ops_jito_bam_rpc_url | length > 0
+    fail_msg: Set solana_rpc_url or ops_jito_bam_rpc_url. Without it the tool uses a public endpoint.
+    quiet: true
+  no_log: true
+
+- name: Install curl and jq for the epoch query
+  ansible.builtin.package:
+    name:
+      - curl
+      - jq
+    state: present
+
+- name: Download jito-bam-boost-cli
+  ansible.builtin.get_url:
+    url: "{{ ops_jito_bam_download_url }}"
+    dest: /usr/local/bin/jito-bam-boost-cli
+    checksum: "{{ ops_jito_bam_checksum }}"
+    owner: root
+    group: root
+    mode: "0755"
+  when: ops_jito_bam_download_url | length > 0
+
+- name: Copy jito-bam-boost-cli from the controller
+  ansible.builtin.copy:
+    src: "{{ ops_jito_bam_binary_src }}"
+    dest: /usr/local/bin/jito-bam-boost-cli
+    owner: root
+    group: root
+    mode: "0755"
+  when: ops_jito_bam_binary_src | length > 0
+
+- name: Create the configuration directory
+  ansible.builtin.file:
+    path: /etc/bam-claim
+    state: directory
+    owner: root
+    group: "{{ ops_jito_bam_group }}"
+    mode: "0750"
+
+- name: Write the environment file with the RPC URL
+  ansible.builtin.template:
+    src: env.j2
+    dest: /etc/bam-claim/env
+    owner: root
+    group: "{{ ops_jito_bam_group }}"
+    mode: "0640"
+  no_log: true
+
+- name: Install the claim script
+  ansible.builtin.template:
+    src: bam-claim.j2
+    dest: /usr/local/bin/bam-claim
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install the units
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - bam-claim.service
+    - bam-claim.timer
+  notify: Restart the BAM claim timer
+
+- name: Enable and start the timer
+  ansible.builtin.systemd_service:
+    name: bam-claim.timer
+    daemon_reload: true
+    enabled: true
+    state: started
+  when: not ansible_check_mode or _ops_jito_bam_unit.status.LoadState != 'not-found'

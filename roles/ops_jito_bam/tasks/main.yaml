@@ -1,0 +1,8 @@
+---
+- name: Install the reward claim
+  ansible.builtin.include_tasks: present.yaml
+  when: ops_jito_bam_state == 'present'
+
+- name: Remove the reward claim
+  ansible.builtin.include_tasks: absent.yaml
+  when: ops_jito_bam_state == 'absent'
