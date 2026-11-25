@@ -1,0 +1,8 @@
+---
+- name: Install the payment
+  ansible.builtin.include_tasks: present.yaml
+  when: app_thevault_payment_state == 'present'
+
+- name: Remove the payment
+  ansible.builtin.include_tasks: absent.yaml
+  when: app_thevault_payment_state == 'absent'

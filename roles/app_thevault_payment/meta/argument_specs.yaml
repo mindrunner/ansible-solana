@@ -1,0 +1,115 @@
+---
+argument_specs:
+  main:
+    short_description: Pays the invoices of The Vault for a Solana validator
+    description:
+      - Installs a pinned release of vsol-bond-rs, its configuration and a daily timer.
+      - A run looks for unpaid invoices of The Vault for the vote account and pays them from a payer wallet, within the limits of the configuration.
+      - The timer is activated in a way that never runs a payment at once.
+    options:
+      app_thevault_payment_state:
+        type: str
+        default: present
+        choices:
+          - present
+          - absent
+        description: V(absent) stops the timer and removes the binary, the configuration, the payer keypair and the metrics file.
+      app_thevault_payment_version:
+        type: str
+        default: 0.1.8
+        description: Release of vsol-bond-rs, without the leading C(v).
+      app_thevault_payment_download_url:
+        type: str
+        default: >-
+          https://github.com/mindrunner/vsol-bond-rs/releases/download/v{{ app_thevault_payment_version
+          }}/vsol-bond-rs-v{{ app_thevault_payment_version }}-x86_64-unknown-linux-gnu.tar.gz
+        description: URL of the release archive of O(app_thevault_payment_version). The default is the x86_64 build.
+      app_thevault_payment_checksum:
+        type: str
+        default: sha256:547163e633abc86fc8e33e07cd6d3b31eff5ade0b2a4c0ae533bb4b96cae1dfc
+        description: Checksum of the archive as C(sha256:<hex>).
+      app_thevault_payment_user:
+        type: str
+        default: vsol-payment
+        description: System account the payment runs as. The role creates it.
+      app_thevault_payment_group:
+        type: str
+        default: vsol-payment
+        description: Group of the account. The role creates it.
+      app_thevault_payment_rpc_url:
+        type: str
+        default: '{{ solana_rpc_url | default('''') }}'
+        no_log: true
+        description:
+          - RPC endpoint for every read and for the transaction.
+          - The default is the shared variable C(solana_rpc_url). Required with O(app_thevault_payment_state=present).
+      app_thevault_payment_vote_account:
+        type: str
+        default: '{{ solana_vote_account | default('''') }}'
+        description:
+          - Vote account of the validator whose invoices are paid.
+          - The default is the shared variable C(solana_vote_account). Required with O(app_thevault_payment_state=present).
+      app_thevault_payment_validator_identity_pubkey:
+        type: str
+        default: '{{ solana_identity_pubkey | default('''') }}'
+        description:
+          - Identity of the validator. The role refuses a payer with this key, so that the identity never pays.
+          - The default is the shared variable C(solana_identity_pubkey). Empty skips the check.
+      app_thevault_payment_payer_pubkey:
+        type: str
+        default: ''
+        description: Public key of the wallet that pays. Required with O(app_thevault_payment_state=present).
+      app_thevault_payment_payer_keypair:
+        type: str
+        default: ''
+        no_log: true
+        description:
+          - Content of the payer's keypair file. The role writes it to O(app_thevault_payment_payer_keypair_path) with mode 0600.
+          - Leave it empty if you put the file there yourself.
+      app_thevault_payment_payer_keypair_path:
+        type: path
+        default: /etc/vsol-payment/payer.json
+        description: Where the payer keypair is on the host.
+      app_thevault_payment_max_total:
+        type: int
+        default: 5000000000
+        description: Most one run may pay, in the smallest unit of the token the invoices are in.
+      app_thevault_payment_min_sol_reserve_lamports:
+        type: int
+        default: 100000000
+        description: Lamports the payer keeps for fees.
+      app_thevault_payment_max_invoices:
+        type: int
+        default: 6
+        description: Most invoices one run pays.
+      app_thevault_payment_max_attempts:
+        type: int
+        default: 3
+        description: How often a transaction is tried.
+      app_thevault_payment_priority_fee_micro_lamports:
+        type: int
+        default: 1000
+        description: Priority fee of the transaction in micro-lamports per compute unit.
+      app_thevault_payment_deposit_slippage_bps:
+        type: int
+        default: 50
+        description: Value of C(deposit_slippage_bps) in the configuration of the tool.
+      app_thevault_payment_transaction_fee_buffer_lamports:
+        type: int
+        default: 1000000
+        description: Value of C(transaction_fee_buffer_lamports) in the configuration of the tool.
+      app_thevault_payment_on_calendar:
+        type: str
+        default: '*-*-* 00:00:00 UTC'
+        description: When the payment runs, as a systemd calendar expression.
+      app_thevault_payment_textfile_dir:
+        type: str
+        default: ''
+        description:
+          - Directory of a Prometheus textfile collector.
+          - Every run writes C(vsol_payment.prom) there.
+          - Required with O(app_thevault_payment_state=present).
+      app_thevault_payment_textfile_group:
+        type: str
+        default: ''
+        description: Group that may write to the textfile directory. The account joins it.

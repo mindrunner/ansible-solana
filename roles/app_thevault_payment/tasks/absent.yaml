@@ -1,0 +1,44 @@
+---
+- name: Look for the unit files
+  ansible.builtin.stat:
+    path: "/etc/systemd/system/{{ item }}"
+  loop:
+    - vsol-payment.timer
+    - vsol-payment.service
+  register: _app_thevault_payment_units
+
+- name: Stop and disable the units
+  ansible.builtin.systemd_service:
+    name: "{{ item.item }}"
+    enabled: false
+    state: stopped
+  loop: "{{ _app_thevault_payment_units.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when: item.stat.exists
+
+- name: Remove the unit files
+  ansible.builtin.file:
+    path: "/etc/systemd/system/{{ item }}"
+    state: absent
+  loop:
+    - vsol-payment.timer
+    - vsol-payment.service
+  notify: Reload systemd after the Vault payment removal
+
+- name: Remove the files of the payment
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - "{{ _app_thevault_payment_config_dir }}"
+    - "{{ _app_thevault_payment_binary }}"
+    - /opt/vsol-payment
+    - /var/cache/vsol-payment
+    - "{{ _app_thevault_payment_stamp }}"
+
+- name: Remove the metrics file
+  ansible.builtin.file:
+    path: "{{ app_thevault_payment_textfile_dir }}/vsol_payment.prom"
+    state: absent
+  when: app_thevault_payment_textfile_dir | length > 0

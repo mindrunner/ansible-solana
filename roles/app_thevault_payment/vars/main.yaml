@@ -1,0 +1,9 @@
+---
+_app_thevault_payment_config_dir: /etc/vsol-payment
+_app_thevault_payment_binary: /usr/local/bin/vsol-bond-rs
+_app_thevault_payment_stamp: /var/lib/systemd/timers/stamp-vsol-payment.timer
+_app_thevault_payment_release_name: "vsol-bond-rs-v{{ app_thevault_payment_version }}-x86_64-unknown-linux-gnu"
+_app_thevault_payment_digest: "{{ app_thevault_payment_checksum | regex_replace('^sha256:', '') }}"
+_app_thevault_payment_archive: "/var/cache/vsol-payment/{{ _app_thevault_payment_release_name }}-{{ _app_thevault_payment_digest }}.tar.gz"
+_app_thevault_payment_release_dir: "/opt/vsol-payment/{{ app_thevault_payment_version }}/{{ _app_thevault_payment_digest }}"
+_app_thevault_payment_release_binary: "{{ _app_thevault_payment_release_dir }}/{{ _app_thevault_payment_release_name }}/vsol-bond-rs"

@@ -1,0 +1,31 @@
+---
+# The timer is persistent: started with an old time stamp, it runs the
+# payment at once to catch up on the run it thinks it missed. A fresh stamp
+# before the reload and the start makes it wait for the next scheduled time.
+- name: Stop the timer
+  ansible.builtin.systemd_service:
+    name: vsol-payment.timer
+    state: stopped
+  when: _app_thevault_payment_timer.status.ActiveState == 'active'
+
+- name: Set the time of the last run to now
+  ansible.builtin.file:
+    path: "{{ _app_thevault_payment_stamp }}"
+    state: touch
+    owner: root
+    group: root
+    mode: "0644"
+    access_time: preserve
+    modification_time: now
+
+- name: Reload systemd
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+
+# In check mode the timer of a first install is not there yet.
+- name: Enable and start the timer
+  ansible.builtin.systemd_service:
+    name: vsol-payment.timer
+    enabled: true
+    state: started
+  when: not ansible_check_mode or _app_thevault_payment_timer.status.LoadState != 'not-found'
