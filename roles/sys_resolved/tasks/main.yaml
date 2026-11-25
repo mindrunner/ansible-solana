@@ -1,0 +1,54 @@
+---
+# In check mode the unit of a first install is not there yet, and
+# systemd_service fails when it has to start a unit it cannot find.
+- name: Read the state of the unit
+  ansible.builtin.systemd_service:
+    name: systemd-resolved
+  register: _sys_resolved_unit
+
+- name: Gather service facts
+  ansible.builtin.service_facts:
+
+# Checked first, because the link task replaces /etc/resolv.conf even when
+# its target does not exist.
+- name: Check that systemd-resolved is installed
+  ansible.builtin.assert:
+    that: ansible_facts['services']['systemd-resolved.service']['status'] | default('not-found') != 'not-found'
+    fail_msg: systemd-resolved is not installed on this host. The role changed nothing.
+    quiet: true
+
+- name: Create the drop-in directory
+  ansible.builtin.file:
+    path: /etc/systemd/resolved.conf.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: sys_resolved_dns | length > 0
+
+- name: Write the DNS drop-in
+  ansible.builtin.template:
+    src: resolved.conf.j2
+    dest: /etc/systemd/resolved.conf.d/dns.conf
+    owner: root
+    group: root
+    mode: "0644"
+  when: sys_resolved_dns | length > 0
+  notify: Restart systemd-resolved
+
+# With the stub file as target, programs that read /etc/resolv.conf
+# themselves ask systemd-resolved too. No owner, group or mode: the module
+# would set them on the link target, which systemd-resolved maintains.
+- name: Link /etc/resolv.conf to the systemd-resolved stub file
+  ansible.builtin.file:
+    src: /run/systemd/resolve/stub-resolv.conf
+    dest: /etc/resolv.conf
+    state: link
+    force: true
+
+- name: Enable and start systemd-resolved
+  ansible.builtin.systemd_service:
+    name: systemd-resolved
+    enabled: true
+    state: started
+  when: not ansible_check_mode or _sys_resolved_unit.status.LoadState != 'not-found'
