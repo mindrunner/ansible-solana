@@ -1,0 +1,14 @@
+# Managed by Ansible, do not edit.
+rpc_url = {{ app_thevault_payment_rpc_url | to_json }}
+vote_account = {{ app_thevault_payment_vote_account | to_json }}
+payer_pubkey = {{ app_thevault_payment_payer_pubkey | to_json }}
+payer_keypair_path = {{ app_thevault_payment_payer_keypair_path | to_json }}
+metrics_path = {{ (app_thevault_payment_textfile_dir ~ '/vsol_payment.prom') | to_json }}
+
+max_total_vsol = {{ app_thevault_payment_max_total | int }}
+min_sol_reserve_lamports = {{ app_thevault_payment_min_sol_reserve_lamports | int }}
+max_invoices = {{ app_thevault_payment_max_invoices | int }}
+max_attempts = {{ app_thevault_payment_max_attempts | int }}
+priority_fee_micro_lamports = {{ app_thevault_payment_priority_fee_micro_lamports | int }}
+deposit_slippage_bps = {{ app_thevault_payment_deposit_slippage_bps | int }}
+transaction_fee_buffer_lamports = {{ app_thevault_payment_transaction_fee_buffer_lamports | int }}

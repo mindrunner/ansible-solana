@@ -1,0 +1,26 @@
+---
+app_thevault_payment_state: present
+app_thevault_payment_version: "0.1.8"
+app_thevault_payment_download_url: >-
+  https://github.com/mindrunner/vsol-bond-rs/releases/download/v{{ app_thevault_payment_version
+  }}/vsol-bond-rs-v{{ app_thevault_payment_version }}-x86_64-unknown-linux-gnu.tar.gz
+app_thevault_payment_checksum: sha256:547163e633abc86fc8e33e07cd6d3b31eff5ade0b2a4c0ae533bb4b96cae1dfc
+app_thevault_payment_user: vsol-payment
+app_thevault_payment_group: vsol-payment
+app_thevault_payment_rpc_url: "{{ solana_rpc_url | default('') }}"
+app_thevault_payment_vote_account: "{{ solana_vote_account | default('') }}"
+app_thevault_payment_validator_identity_pubkey: "{{ solana_identity_pubkey | default('') }}"
+app_thevault_payment_payer_pubkey: ""
+app_thevault_payment_payer_keypair: ""
+app_thevault_payment_payer_keypair_path: /etc/vsol-payment/payer.json
+# The limits from the configuration example of vsol-bond-rs.
+app_thevault_payment_max_total: 5000000000
+app_thevault_payment_min_sol_reserve_lamports: 100000000
+app_thevault_payment_max_invoices: 6
+app_thevault_payment_max_attempts: 3
+app_thevault_payment_priority_fee_micro_lamports: 1000
+app_thevault_payment_deposit_slippage_bps: 50
+app_thevault_payment_transaction_fee_buffer_lamports: 1000000
+app_thevault_payment_on_calendar: "*-*-* 00:00:00 UTC"
+app_thevault_payment_textfile_dir: ""
+app_thevault_payment_textfile_group: ""

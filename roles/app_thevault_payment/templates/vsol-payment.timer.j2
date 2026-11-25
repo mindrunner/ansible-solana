@@ -1,0 +1,11 @@
+# Managed by Ansible, do not edit.
+[Unit]
+Description=Run guarded vSOL invoice payment daily
+
+[Timer]
+OnCalendar={{ app_thevault_payment_on_calendar }}
+Persistent=true
+Unit=vsol-payment.service
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,40 @@
+# Managed by Ansible, do not edit.
+[Unit]
+Description=Guarded vSOL invoice payment
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User={{ app_thevault_payment_user }}
+Group={{ app_thevault_payment_group }}
+{% if app_thevault_payment_textfile_group | length > 0 %}
+SupplementaryGroups={{ app_thevault_payment_textfile_group }}
+{% endif %}
+ExecStart={{ _app_thevault_payment_binary }} pay --config {{ _app_thevault_payment_config_dir }}/config.toml
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=vsol-payment
+UMask=0027
+
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectHostname=true
+ProtectClock=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictAddressFamilies=AF_INET AF_INET6
+SystemCallArchitectures=native
+ReadWritePaths={{ app_thevault_payment_textfile_dir }}
