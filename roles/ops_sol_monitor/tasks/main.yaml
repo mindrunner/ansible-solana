@@ -1,0 +1,77 @@
+---
+# In check mode the unit of a first install is not there yet, and
+# systemd_service fails when it has to start a unit it cannot find.
+- name: Read the state of the unit
+  ansible.builtin.systemd_service:
+    name: sol-monitor.timer
+  register: _ops_sol_monitor_unit
+
+- name: Check the accounts, the RPC URL and the textfile directory
+  ansible.builtin.assert:
+    that:
+      - ops_sol_monitor_vote_account | length > 0
+      - ops_sol_monitor_identity_pubkey | length > 0
+      - ops_sol_monitor_rpc_url | length > 0
+      - ops_sol_monitor_textfile_dir | length > 0
+    fail_msg: >-
+      Set solana_vote_account, solana_identity_pubkey and solana_rpc_url, and
+      ops_sol_monitor_textfile_dir to the directory of your textfile collector.
+    quiet: true
+  no_log: true
+
+- name: Install jq
+  ansible.builtin.package:
+    name: jq
+    state: present
+
+- name: Let the account write to the textfile directory
+  ansible.builtin.user:
+    name: "{{ ops_sol_monitor_user }}"
+    groups: "{{ ops_sol_monitor_textfile_group }}"
+    append: true
+  when: ops_sol_monitor_textfile_group | length > 0
+
+- name: Create the configuration directory
+  ansible.builtin.file:
+    path: /etc/sol-monitor
+    state: directory
+    owner: root
+    group: "{{ ops_sol_monitor_group }}"
+    mode: "0750"
+
+- name: Write the Solana CLI configuration
+  ansible.builtin.template:
+    src: cli.yml.j2
+    dest: /etc/sol-monitor/cli.yml
+    owner: root
+    group: "{{ ops_sol_monitor_group }}"
+    mode: "0640"
+  no_log: true
+
+- name: Install the monitor script
+  ansible.builtin.template:
+    src: sol-monitor.sh.j2
+    dest: /usr/local/bin/sol-monitor.sh
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install the units
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - sol-monitor.service
+    - sol-monitor.timer
+  notify: Restart the validator monitor timer
+
+- name: Enable and start the timer
+  ansible.builtin.systemd_service:
+    name: sol-monitor.timer
+    daemon_reload: true
+    enabled: true
+    state: started
+  when: not ansible_check_mode or _ops_sol_monitor_unit.status.LoadState != 'not-found'

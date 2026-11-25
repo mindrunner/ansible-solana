@@ -1,0 +1,84 @@
+#!/bin/bash
+# Managed by Ansible, do not edit.
+# Writes stake, rank, credits and balances of one validator as Prometheus
+# textfile metrics. A run that cannot read from the RPC endpoint leaves the
+# file of the last good run in place.
+set -uo pipefail
+
+SOLANA={{ (ops_sol_monitor_solana_bin_dir ~ '/solana') | quote }}
+CONFIG=/etc/sol-monitor/cli.yml
+VOTE_ACCOUNT={{ ops_sol_monitor_vote_account | quote }}
+IDENTITY={{ ops_sol_monitor_identity_pubkey | quote }}
+OUT={{ (ops_sol_monitor_textfile_dir ~ '/sol.prom') | quote }}
+
+fail() {
+    echo "sol-monitor: $*" >&2
+    exit 1
+}
+
+# solana says nothing when it cannot read the file and uses its built-in
+# endpoint instead.
+[[ -r "$CONFIG" ]] || fail "cannot read $CONFIG"
+
+sum_sol() {
+    awk '{print $3}' | awk '{s+=$1}END{print s}'
+}
+
+stakes=$("$SOLANA" --config "$CONFIG" stakes "$VOTE_ACCOUNT") || fail "solana stakes failed"
+validators=$("$SOLANA" --config "$CONFIG" validators --sort=credits -r -n) || fail "solana validators failed"
+stats=$("$SOLANA" --config "$CONFIG" validators --sort=credits -r -n --output json \
+    | jq --arg vote "$VOTE_ACCOUNT" '.validators[] | select(.voteAccountPubkey == $vote)') || fail "solana validators failed"
+[[ -n "$stats" ]] || fail "$VOTE_ACCOUNT is not in the validator list"
+balance_vote_account=$("$SOLANA" --config "$CONFIG" balance "$VOTE_ACCOUNT" | awk '{print $1}') || fail "solana balance failed"
+balance_validator=$("$SOLANA" --config "$CONFIG" balance "$IDENTITY" | awk '{print $1}') || fail "solana balance failed"
+
+active=$(printf '%s\n' "$stakes" | grep Active | sum_sol)
+activating=$(printf '%s\n' "$stakes" | grep Activating | sum_sol)
+deactivating=$(printf '%s\n' "$stakes" | grep -B 1 deactivates | grep Active | sum_sol)
+rank=$(printf '%s\n' "$validators" | grep "$VOTE_ACCOUNT" | awk '{print $1}' | sed 's/\xC2\xA0//g')
+
+skip_rate=$(jq .skipRate <<<"$stats")
+[[ "$skip_rate" == null ]] && skip_rate=-1
+commission=$(jq 'if .commission != null then .commission elif .commissionBps != null then (.commissionBps / 100) else -1 end' <<<"$stats")
+if [[ "$(jq .delinquent <<<"$stats")" == false ]]; then delinquent=0; else delinquent=1; fi
+
+tmp=$(mktemp "$OUT.XXXXXX") || fail "cannot write to $(dirname "$OUT")"
+trap 'rm -f "$tmp"' EXIT
+{
+    echo "# HELP sol_stake_amount_active Staked SOL in total"
+    echo "# TYPE sol_stake_amount_active gauge"
+    echo "sol_stake_amount_active $active"
+    echo "# HELP sol_stake_amount_activating Activating SOL in total"
+    echo "# TYPE sol_stake_amount_activating gauge"
+    echo "sol_stake_amount_activating ${activating:-0}"
+    echo "# HELP sol_stake_amount_deactivating Deactivating SOL in total"
+    echo "# TYPE sol_stake_amount_deactivating gauge"
+    echo "sol_stake_amount_deactivating ${deactivating:-0}"
+    echo "# HELP sol_rank Rank"
+    echo "# TYPE sol_rank gauge"
+    echo "sol_rank ${rank// /}"
+    echo "# HELP sol_commission Commission"
+    echo "# TYPE sol_commission gauge"
+    echo "sol_commission $commission"
+    echo "# HELP sol_skip_rate Skip rate"
+    echo "# TYPE sol_skip_rate gauge"
+    echo "sol_skip_rate $skip_rate"
+    echo "# HELP sol_delinquent Delinquent"
+    echo "# TYPE sol_delinquent gauge"
+    echo "sol_delinquent $delinquent"
+    echo "# HELP sol_credits Credits"
+    echo "# TYPE sol_credits gauge"
+    echo "sol_credits $(jq .credits <<<"$stats")"
+    echo "# HELP sol_epoch_credits Epoch Credits"
+    echo "# TYPE sol_epoch_credits gauge"
+    echo "sol_epoch_credits $(jq .epochCredits <<<"$stats")"
+    echo "# HELP sol_vote_account_balance Vote Account Balance"
+    echo "# TYPE sol_vote_account_balance gauge"
+    echo "sol_vote_account_balance $balance_vote_account"
+    echo "# HELP sol_validator_balance Validator Balance"
+    echo "# TYPE sol_validator_balance gauge"
+    echo "sol_validator_balance $balance_validator"
+} > "$tmp"
+chmod 0644 "$tmp"
+mv "$tmp" "$OUT"
+trap - EXIT

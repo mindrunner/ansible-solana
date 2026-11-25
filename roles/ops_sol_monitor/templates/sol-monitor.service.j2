@@ -1,0 +1,15 @@
+# Managed by Ansible, do not edit.
+[Unit]
+Description=Validator metrics for the textfile collector
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User={{ ops_sol_monitor_user }}
+Group={{ ops_sol_monitor_group }}
+{% if ops_sol_monitor_textfile_group | length > 0 %}
+SupplementaryGroups={{ ops_sol_monitor_textfile_group }}
+{% endif %}
+ExecStart=/usr/local/bin/sol-monitor.sh
+SyslogIdentifier=sol-monitor

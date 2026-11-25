@@ -1,0 +1,10 @@
+---
+ops_sol_monitor_user: "{{ solana_user | default('sol') }}"
+ops_sol_monitor_group: "{{ ops_sol_monitor_user }}"
+ops_sol_monitor_rpc_url: "{{ solana_rpc_url | default('') }}"
+ops_sol_monitor_vote_account: "{{ solana_vote_account | default('') }}"
+ops_sol_monitor_identity_pubkey: "{{ solana_identity_pubkey | default('') }}"
+ops_sol_monitor_solana_bin_dir: "/home/{{ ops_sol_monitor_user }}/.local/share/solana/install/active_release/bin"
+ops_sol_monitor_interval: 1min
+ops_sol_monitor_textfile_dir: ""
+ops_sol_monitor_textfile_group: ""
