@@ -1,0 +1,50 @@
+#!/bin/bash
+# Managed by Ansible, do not edit.
+set -euo pipefail
+if [[ "${1:-}" == "--force" ]]; then
+  /usr/local/bin/cm fetch --config /etc/cm/config.toml --force
+else
+  /usr/local/bin/cm fetch --config /etc/cm/config.toml
+fi
+{% if app_cm_rs_max_bootstrap_lag_slots | int > 0 %}
+
+SNAPSHOTS_DIR={{ app_cm_rs_snapshot_dir | quote }}
+MAX_LAG={{ app_cm_rs_max_bootstrap_lag_slots | int }}
+RPC_URL=$(< /etc/cm/rpc-url)
+
+full_slot=0
+for f in "$SNAPSHOTS_DIR"/snapshot-*; do
+  name=${f##*/}
+  if [[ $name =~ ^snapshot-([0-9]+)-[^.]+\.tar\.[a-z0-9]+$ && ! -e "$f.aria2" ]] \
+    && (( BASH_REMATCH[1] > full_slot )); then
+    full_slot=${BASH_REMATCH[1]}
+  fi
+done
+
+bootstrap_slot=$full_slot
+for f in "$SNAPSHOTS_DIR"/incremental-snapshot-"$full_slot"-*; do
+  name=${f##*/}
+  if [[ $name =~ ^incremental-snapshot-[0-9]+-([0-9]+)-[^.]+\.tar\.[a-z0-9]+$ && ! -e "$f.aria2" ]] \
+    && (( BASH_REMATCH[1] > bootstrap_slot )); then
+    bootstrap_slot=${BASH_REMATCH[1]}
+  fi
+done
+
+cluster_slot=$(printf 'url = "%s"\n' "$RPC_URL" \
+  | curl -sS --fail --max-time 10 -K - \
+      -H 'Content-Type: application/json' \
+      -d '{"jsonrpc":"2.0","id":1,"method":"getSlot"}' \
+  | jq -r '.result // empty') || cluster_slot=""
+
+if [[ ! $cluster_slot =~ ^[0-9]+$ ]]; then
+  echo "get-snapshot: cluster slot unavailable, skipping lag check (local bootstrap slot $bootstrap_slot)" >&2
+  exit 0
+fi
+
+lag=$(( cluster_slot - bootstrap_slot ))
+if (( lag > MAX_LAG )); then
+  echo "get-snapshot: local bootstrap slot $bootstrap_slot is $lag slots behind cluster slot $cluster_slot (max $MAX_LAG), refusing to start" >&2
+  exit 1
+fi
+echo "get-snapshot: local bootstrap slot $bootstrap_slot, $lag slots behind cluster slot $cluster_slot"
+{% endif %}

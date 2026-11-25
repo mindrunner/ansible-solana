@@ -1,0 +1,28 @@
+# Managed by Ansible, do not edit.
+
+[Unit]
+Description=Solana Cluster Manager
+Documentation=https://github.com/mindrunner/cm-rs
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User={{ app_cm_rs_user }}
+Group={{ app_cm_rs_group }}
+
+ExecStart=/usr/local/bin/cm daemon --config /etc/cm/config.toml
+
+Restart=always
+RestartSec=10
+
+SyslogIdentifier=cm
+Environment=RUST_LOG=cm=info
+{% if app_cm_rs_s3_enabled %}
+EnvironmentFile=/etc/cm/env
+{% endif %}
+
+LimitNOFILE=1000000
+
+[Install]
+WantedBy=multi-user.target

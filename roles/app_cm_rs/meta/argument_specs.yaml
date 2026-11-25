@@ -1,0 +1,158 @@
+---
+argument_specs:
+  main:
+    short_description: Runs cm, a snapshot manager for Solana nodes
+    description:
+      - Downloads the cm binary, writes its configuration and runs it as a systemd service.
+      - Installs a get-snapshot wrapper that fetches the newest snapshot from the peers.
+    options:
+      app_cm_rs_snapshot_dir:
+        type: path
+        required: true
+        description: Directory of the node's snapshots. cm serves the snapshots in it and downloads into it. It has to exist.
+      app_cm_rs_version:
+        type: str
+        default: v0.3.0
+        description: Release of cm that the default download URL points to.
+      app_cm_rs_download_url:
+        type: str
+        default: https://github.com/mindrunner/cm-rs/releases/download/{{ app_cm_rs_version }}/cm-x86_64-linux
+        description: URL of the cm binary. The default is the x86_64 build of O(app_cm_rs_version).
+      app_cm_rs_checksum:
+        type: str
+        default: sha256:aa2aa4bf0e7fc76c044c3b7ba0e621353ef68229ca3edd0b7d672c7238f75c59
+        description: Checksum of the binary as C(sha256:<hex>). It has to match O(app_cm_rs_download_url).
+      app_cm_rs_user:
+        type: str
+        default: '{{ solana_user | default(''sol'') }}'
+        description: Account cm runs as. The default is the shared variable C(solana_user), or C(sol). It needs write access to the snapshot directory.
+      app_cm_rs_group:
+        type: str
+        default: '{{ app_cm_rs_user }}'
+        description: Group cm runs as. It may read the configuration.
+      app_cm_rs_cluster_name:
+        type: str
+        default: '{{ solana_cluster | default('''') }}'
+        description: Label on all metrics. The default is the shared variable C(solana_cluster). Empty leaves the label out.
+      app_cm_rs_listen_addr:
+        type: str
+        default: 0.0.0.0:13080
+        description: Address of the API that peers poll and download from.
+      app_cm_rs_metrics_addr:
+        type: str
+        default: 127.0.0.1:9184
+        description: Address of the Prometheus metrics.
+      app_cm_rs_poll_interval:
+        type: str
+        default: 15s
+        description: How often cm polls its peers.
+      app_cm_rs_dc_affinity:
+        type: list
+        default: []
+        elements: str
+        description: Datacenters whose peers cm prefers.
+      app_cm_rs_static_peers:
+        type: list
+        default: []
+        elements: str
+        description: Peers as C(host:port).
+      app_cm_rs_tailscale_enabled:
+        type: bool
+        default: false
+        description: Find peers on the tailnet by their tag. The host has to be on a tailnet.
+      app_cm_rs_tailscale_tag:
+        type: str
+        default: ''
+        description: Tailscale tag of the peers, such as C(tag:mainnet). Required with O(app_cm_rs_tailscale_enabled).
+      app_cm_rs_tailscale_port:
+        type: int
+        default: 13080
+        description: Port the peers found on the tailnet listen on.
+      app_cm_rs_download_backend:
+        type: str
+        default: builtin
+        choices:
+          - builtin
+          - aria2c
+        description: Download backend.
+      app_cm_rs_parallel_chunks:
+        type: int
+        default: 16
+        description: Number of parallel download chunks.
+      app_cm_rs_min_slots_behind:
+        type: int
+        default: 2500
+        description: cm fetches a full snapshot only when the local one is at least this many slots behind the best peer.
+      app_cm_rs_max_full_snapshots:
+        type: int
+        default: 2
+        description: Number of full snapshots cm keeps.
+      app_cm_rs_max_incremental_snapshots:
+        type: int
+        default: 4
+        description: Number of incremental snapshots cm keeps.
+      app_cm_rs_min_speed:
+        type: int
+        default: 0
+        description: Minimum download speed in bytes per second. cm gives up on a peer that stays below it for 60 seconds. V(0) turns the limit off.
+      app_cm_rs_auto_enabled:
+        type: bool
+        default: false
+        description: Let the daemon fetch snapshots on its own. Off means cm fetches only when the get-snapshot wrapper is called.
+      app_cm_rs_auto_check_interval:
+        type: str
+        default: 30s
+        description: How often the daemon looks for new snapshots when O(app_cm_rs_auto_enabled) is on.
+      app_cm_rs_s3_enabled:
+        type: bool
+        default: false
+        description: Upload snapshots to an S3 bucket.
+      app_cm_rs_s3_bucket:
+        type: str
+        default: ''
+        description: Name of the bucket. Required with O(app_cm_rs_s3_enabled).
+      app_cm_rs_s3_region:
+        type: str
+        default: ''
+        description: Region of the bucket.
+      app_cm_rs_s3_endpoint:
+        type: str
+        default: ''
+        description: URL of the S3 endpoint, for a store that is not AWS.
+      app_cm_rs_s3_prefix:
+        type: str
+        default: ''
+        description: Key prefix of the uploaded objects.
+      app_cm_rs_s3_path_style:
+        type: bool
+        default: false
+        description: Use path-style bucket addresses.
+      app_cm_rs_s3_upload_interval:
+        type: str
+        default: 5m
+        description: How often cm looks for snapshots to upload.
+      app_cm_rs_s3_access_key:
+        type: str
+        default: ''
+        no_log: true
+        description: Access key for the bucket. Required with O(app_cm_rs_s3_enabled).
+      app_cm_rs_s3_secret_key:
+        type: str
+        default: ''
+        no_log: true
+        description: Secret key for the bucket. Required with O(app_cm_rs_s3_enabled).
+      app_cm_rs_get_snapshot_path:
+        type: path
+        default: /usr/local/bin/get-snapshot
+        description: Where the role installs the get-snapshot wrapper. Call it before the node starts, for example from C(ExecStartPre) of its unit.
+      app_cm_rs_max_bootstrap_lag_slots:
+        type: int
+        default: 0
+        description:
+          - The wrapper fails when the newest local snapshot is more than this many slots behind the cluster, so the node does not start from it.
+          - V(0) turns the check off.
+      app_cm_rs_rpc_url:
+        type: str
+        default: '{{ solana_rpc_url | default('''') }}'
+        no_log: true
+        description: RPC endpoint the lag check asks for the cluster slot. The default is the shared variable C(solana_rpc_url).

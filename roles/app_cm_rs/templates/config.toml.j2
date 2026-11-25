@@ -1,0 +1,60 @@
+# Managed by Ansible, do not edit.
+
+[node]
+snapshot_dir = "{{ app_cm_rs_snapshot_dir }}"
+listen_addr = "{{ app_cm_rs_listen_addr }}"
+metrics_addr = "{{ app_cm_rs_metrics_addr }}"
+{% if app_cm_rs_cluster_name | length > 0 %}
+cluster_name = "{{ app_cm_rs_cluster_name }}"
+{% endif %}
+
+[peers]
+poll_interval = "{{ app_cm_rs_poll_interval }}"
+{% if app_cm_rs_dc_affinity | length > 0 %}
+dc_affinity = {{ app_cm_rs_dc_affinity | to_json }}
+{% endif %}
+
+{% if app_cm_rs_static_peers | length > 0 %}
+[peers.static]
+hosts = {{ app_cm_rs_static_peers | to_json }}
+
+{% endif %}
+{% if app_cm_rs_tailscale_enabled %}
+[peers.tailscale]
+enabled = true
+tag = "{{ app_cm_rs_tailscale_tag }}"
+port = {{ app_cm_rs_tailscale_port }}
+{% endif %}
+
+[download]
+backend = "{{ app_cm_rs_download_backend }}"
+parallel_chunks = {{ app_cm_rs_parallel_chunks }}
+min_slots_behind = {{ app_cm_rs_min_slots_behind }}
+max_full_snapshots = {{ app_cm_rs_max_full_snapshots }}
+max_incremental_snapshots = {{ app_cm_rs_max_incremental_snapshots }}
+{% if app_cm_rs_min_speed | int > 0 %}
+min_speed = {{ app_cm_rs_min_speed }}
+{% endif %}
+
+[auto]
+enabled = {{ app_cm_rs_auto_enabled | lower }}
+check_interval = "{{ app_cm_rs_auto_check_interval }}"
+
+{% if app_cm_rs_s3_enabled %}
+[s3]
+enabled = true
+bucket = "{{ app_cm_rs_s3_bucket }}"
+upload_interval = "{{ app_cm_rs_s3_upload_interval }}"
+{% if app_cm_rs_s3_region | length > 0 %}
+region = "{{ app_cm_rs_s3_region }}"
+{% endif %}
+{% if app_cm_rs_s3_endpoint | length > 0 %}
+endpoint = "{{ app_cm_rs_s3_endpoint }}"
+{% endif %}
+{% if app_cm_rs_s3_prefix | length > 0 %}
+prefix = "{{ app_cm_rs_s3_prefix }}"
+{% endif %}
+{% if app_cm_rs_s3_path_style %}
+path_style = true
+{% endif %}
+{% endif %}
