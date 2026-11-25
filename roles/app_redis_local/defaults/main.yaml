@@ -1,0 +1,14 @@
+---
+app_redis_local_package: redis-server
+app_redis_local_service: redis-server
+app_redis_local_config_path: /etc/redis/redis.conf
+app_redis_local_bind: 127.0.0.1
+app_redis_local_port: 6379
+app_redis_local_protected_mode: "yes"
+app_redis_local_timeout: 0
+app_redis_local_tcp_keepalive: 300
+app_redis_local_databases: 1
+app_redis_local_maxmemory: 512mb
+app_redis_local_maxmemory_policy: allkeys-lru
+app_redis_local_save: ""
+app_redis_local_appendonly: "no"

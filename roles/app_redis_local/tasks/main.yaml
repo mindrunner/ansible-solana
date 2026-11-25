@@ -1,0 +1,40 @@
+---
+# In check mode the unit of a first install is not there yet, and
+# systemd_service fails when it has to start a unit it cannot find.
+- name: Read the state of the unit
+  ansible.builtin.systemd_service:
+    name: "{{ app_redis_local_service }}"
+  register: _app_redis_local_unit
+
+- name: Install Redis
+  ansible.builtin.package:
+    name: "{{ app_redis_local_package }}"
+    state: present
+
+- name: Write the Redis configuration
+  ansible.builtin.template:
+    src: redis.conf.j2
+    dest: "{{ app_redis_local_config_path }}"
+    owner: redis
+    group: redis
+    mode: "0640"
+  notify: Restart the local Redis
+
+- name: Enable and start Redis
+  ansible.builtin.systemd_service:
+    name: "{{ app_redis_local_service }}"
+    enabled: true
+    state: started
+  when: not ansible_check_mode or _app_redis_local_unit.status.LoadState != 'not-found'
+
+# Restart now, so that a service a later role starts finds the Redis with
+# the new configuration.
+- name: Restart Redis now if its configuration changed
+  ansible.builtin.meta: flush_handlers
+
+- name: Wait until Redis accepts connections
+  ansible.builtin.wait_for:
+    host: "{{ app_redis_local_bind }}"
+    port: "{{ app_redis_local_port }}"
+    timeout: 30
+  when: not ansible_check_mode or _app_redis_local_unit.status.LoadState != 'not-found'

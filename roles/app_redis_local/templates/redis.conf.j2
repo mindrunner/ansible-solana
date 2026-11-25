@@ -1,0 +1,18 @@
+# Managed by Ansible, do not edit.
+bind {{ app_redis_local_bind }}
+port {{ app_redis_local_port }}
+protected-mode {{ app_redis_local_protected_mode }}
+daemonize no
+supervised systemd
+pidfile /run/redis/redis-server.pid
+loglevel notice
+logfile /var/log/redis/redis-server.log
+databases {{ app_redis_local_databases }}
+timeout {{ app_redis_local_timeout }}
+tcp-keepalive {{ app_redis_local_tcp_keepalive }}
+
+maxmemory {{ app_redis_local_maxmemory }}
+maxmemory-policy {{ app_redis_local_maxmemory_policy }}
+
+save {{ app_redis_local_save if app_redis_local_save | length > 0 else '""' }}
+appendonly {{ app_redis_local_appendonly }}
