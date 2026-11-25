@@ -1,0 +1,50 @@
+---
+- name: Check that the validator has a name
+  ansible.builtin.assert:
+    that: ops_validator_info_name | length > 0
+    fail_msg: Set ops_validator_info_name to the name the validator publishes.
+    quiet: true
+
+- name: Check that the identity keypair has a source
+  ansible.builtin.assert:
+    that: ops_validator_info_keypair_path | length > 0 or ops_validator_info_key_fetch_command | length > 0
+    fail_msg: >-
+      Set ops_validator_info_keypair_path to the identity keypair on the host,
+      or set solana_key_fetch_command to the command that fetches it.
+    quiet: true
+
+- name: Create the configuration directory
+  ansible.builtin.file:
+    path: "{{ ops_validator_info_config_dir }}"
+    state: directory
+    owner: root
+    group: "{{ ops_validator_info_group }}"
+    mode: "0750"
+
+- name: Write the Solana CLI configuration
+  ansible.builtin.template:
+    src: cli.yml.j2
+    dest: "{{ ops_validator_info_config_dir }}/cli.yml"
+    owner: root
+    group: "{{ ops_validator_info_group }}"
+    mode: "0640"
+  no_log: true
+  notify: Publish the validator info
+
+- name: Install the publish script
+  ansible.builtin.template:
+    src: validator-info.sh.j2
+    dest: /usr/local/bin/validator-info.sh
+    owner: root
+    group: root
+    mode: "0755"
+  notify: Publish the validator info
+
+- name: Install the publish unit
+  ansible.builtin.template:
+    src: validator-info-publish.service.j2
+    dest: /etc/systemd/system/validator-info-publish.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Publish the validator info

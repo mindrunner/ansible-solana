@@ -1,0 +1,72 @@
+---
+argument_specs:
+  main:
+    short_description: Publishes the validator info of a Solana validator on-chain
+    description:
+      - Installs a script and a oneshot unit that run C(solana validator-info publish) with the identity keypair.
+      - The unit runs when the role changes the script, its configuration or the unit.
+    options:
+      ops_validator_info_state:
+        type: str
+        default: present
+        choices:
+          - present
+          - absent
+        description: V(absent) removes the script, the unit and the configuration directory. The info stays on-chain.
+      ops_validator_info_name:
+        type: str
+        default: ""
+        description: Name of the validator. Required with O(ops_validator_info_state=present).
+      ops_validator_info_website:
+        type: str
+        default: ""
+        description: Website of the validator.
+      ops_validator_info_description:
+        type: str
+        default: ""
+        description: Description of the validator.
+      ops_validator_info_icon:
+        type: str
+        default: ""
+        description: URL of the validator's icon.
+      ops_validator_info_user:
+        type: str
+        default: "{{ solana_user | default('sol') }}"
+        description: Account the publish runs as. The default is the shared variable C(solana_user), or C(sol).
+      ops_validator_info_group:
+        type: str
+        default: "{{ ops_validator_info_user }}"
+        description: Group that may read the configuration file, which holds the RPC URL.
+      ops_validator_info_unit:
+        type: str
+        default: "{{ solana_unit }}"
+        description: Systemd unit of the validator. The publish is ordered after it. The default is the shared variable C(solana_unit).
+      ops_validator_info_rpc_url:
+        type: str
+        default: "{{ solana_rpc_url }}"
+        no_log: true
+        description: RPC endpoint the publish is sent to. The default is the shared variable C(solana_rpc_url).
+      ops_validator_info_solana_bin_dir:
+        type: path
+        default: "/home/{{ ops_validator_info_user }}/.local/share/solana/install/active_release/bin"
+        description: Directory that holds the C(solana) command line tool.
+      ops_validator_info_keypair_path:
+        type: path
+        default: ""
+        description:
+          - Identity keypair on the host.
+          - Required unless O(ops_validator_info_key_fetch_command) is set.
+      ops_validator_info_key_fetch_command:
+        type: str
+        default: "{{ solana_key_fetch_command | default('') }}"
+        description:
+          - Command that fetches the identity keypair for the length of one run. It gets C(KEY_NAME) and C(KEY_FILE) in its environment.
+          - The default is the shared variable C(solana_key_fetch_command). Empty means the keypair is read from O(ops_validator_info_keypair_path).
+      ops_validator_info_key_name:
+        type: str
+        default: staked-identity
+        description: Name of the identity key that the fetch command gets as C(KEY_NAME).
+      ops_validator_info_config_dir:
+        type: path
+        default: /etc/validator-info
+        description: Directory of the Solana CLI configuration file that holds the RPC URL.

@@ -1,0 +1,16 @@
+---
+- name: Remove the publish unit
+  ansible.builtin.file:
+    path: /etc/systemd/system/validator-info-publish.service
+    state: absent
+  notify: Reload systemd after removing the validator info unit
+
+- name: Remove the publish script
+  ansible.builtin.file:
+    path: /usr/local/bin/validator-info.sh
+    state: absent
+
+- name: Remove the configuration directory
+  ansible.builtin.file:
+    path: "{{ ops_validator_info_config_dir }}"
+    state: absent

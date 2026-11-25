@@ -1,0 +1,8 @@
+# Managed by Ansible, do not edit.
+# websocket_url has to be here. Without it solana-cli 4.4.0 ignores the whole
+# file without a word and uses its default endpoint.
+json_rpc_url: {{ ops_validator_info_rpc_url | to_json }}
+websocket_url: ""
+keypair_path: {{ ops_validator_info_keypair_path | to_json }}
+address_labels: {}
+commitment: confirmed
