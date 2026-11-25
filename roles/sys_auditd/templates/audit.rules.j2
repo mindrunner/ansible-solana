@@ -1,0 +1,18 @@
+# Managed by Ansible, do not edit.
+-D
+-b {{ sys_auditd_backlog_limit }}
+--backlog_wait_time {{ sys_auditd_backlog_wait_time }}
+-f {{ sys_auditd_failure_mode }}
+
+{% for arch in ['b64', 'b32'] %}
+{% for watch in sys_auditd_watched_files %}
+-a always,exit -F arch={{ arch }} -F path={{ watch.path }} -F perm={{ watch.perm }} -k {{ watch.key }}
+{% endfor %}
+{% for watch in _sys_auditd_existing_dirs %}
+-a always,exit -F arch={{ arch }} -F dir={{ watch.path }} -F perm={{ watch.perm }} -k {{ watch.key }}
+{% endfor %}
+{% if sys_auditd_syscall_rules_enabled %}
+-a always,exit -F arch={{ arch }} -S init_module,finit_module,delete_module -k modules
+-a always,exit -F arch={{ arch }} -S execve -F uid>=1000 -F euid=0 -k root_exec
+{% endif %}
+{% endfor %}

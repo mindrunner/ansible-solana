@@ -1,0 +1,129 @@
+---
+argument_specs:
+  main:
+    short_description: Installs auditd with a watch rule set and sends audit events to syslog
+    options:
+      sys_auditd_rules_file:
+        type: str
+        default: sys_auditd.rules
+        description:
+          - Name of the rules file in C(/etc/audit/rules.d).
+          - It has to end in C(.rules), because augenrules reads no other files.
+          - augenrules reads the files in the order of their names, and the last C(-D), C(-b) and C(-f) line wins.
+      sys_auditd_backlog_limit:
+        type: int
+        default: 8192
+        description: Number of audit buffers the kernel may hold (C(auditctl -b)).
+      sys_auditd_backlog_wait_time:
+        type: int
+        default: 0
+        description: Time the kernel waits when the backlog limit is reached (C(auditctl --backlog_wait_time)).
+      sys_auditd_failure_mode:
+        type: int
+        default: 1
+        choices:
+          - 0
+          - 1
+          - 2
+        description: How the kernel handles critical audit errors (C(auditctl -f)), 0 is silent, 1 is printk, 2 is panic.
+      sys_auditd_watched_files:
+        type: list
+        elements: dict
+        default:
+          - path: /etc/passwd
+            perm: wa
+            key: identity
+          - path: /etc/shadow
+            perm: wa
+            key: identity
+          - path: /etc/group
+            perm: wa
+            key: identity
+          - path: /etc/gshadow
+            perm: wa
+            key: identity
+          - path: /etc/sudoers
+            perm: wa
+            key: sudoers
+          - path: /etc/ssh/sshd_config
+            perm: wa
+            key: sshd
+        description: Files that get a watch rule. A file gets its rule whether it exists or not.
+        options:
+          path:
+            type: path
+            required: true
+            description: Full path of the file.
+          perm:
+            type: str
+            required: true
+            description: Access types that trigger the rule, any of C(r) (read), C(w) (write), C(x) (execute) and C(a) (attribute change).
+          key:
+            type: str
+            required: true
+            description: Key the events of this rule are filed under.
+      sys_auditd_watched_dirs:
+        type: list
+        elements: dict
+        default:
+          - path: /etc/sudoers.d
+            perm: wa
+            key: sudoers
+          - path: /etc/ssh/sshd_config.d
+            perm: wa
+            key: sshd
+          - path: /etc/systemd/system
+            perm: wa
+            key: systemd
+          - path: /etc/cron.d
+            perm: wa
+            key: cron
+          - path: /var/spool/cron
+            perm: wa
+            key: cron
+          - path: /root/.ssh
+            perm: wa
+            key: ssh_keys
+        description:
+          - Directories that get a recursive watch rule.
+          - A directory gets its rule only if it exists when the role runs.
+        options:
+          path:
+            type: path
+            required: true
+            description: Full path of the directory.
+          perm:
+            type: str
+            required: true
+            description: Access types that trigger the rule, any of C(r) (read), C(w) (write), C(x) (execute) and C(a) (attribute change).
+          key:
+            type: str
+            required: true
+            description: Key the events of this rule are filed under.
+      sys_auditd_extra_watched_dirs:
+        type: list
+        elements: dict
+        default: []
+        description:
+          - Directories to watch on top of O(sys_auditd_watched_dirs), for example the key directories of a service account.
+          - The rules follow the ones of O(sys_auditd_watched_dirs). A path that is in both lists gets one rule, from the first entry.
+          - A directory gets its rule only if it exists when the role runs.
+        options:
+          path:
+            type: path
+            required: true
+            description: Full path of the directory.
+          perm:
+            type: str
+            required: true
+            description: Access types that trigger the rule, any of C(r) (read), C(w) (write), C(x) (execute) and C(a) (attribute change).
+          key:
+            type: str
+            required: true
+            description: Key the events of this rule are filed under.
+      sys_auditd_syscall_rules_enabled:
+        type: bool
+        default: true
+        description:
+          - Adds a rule for loading and unloading kernel modules (key C(modules)).
+          - Adds a rule for programs that users with a UID of 1000 or higher start with the effective UID 0 (key C(root_exec)).

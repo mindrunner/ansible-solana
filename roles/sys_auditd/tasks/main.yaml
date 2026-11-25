@@ -1,0 +1,63 @@
+---
+# In check mode the unit of a first install is not there yet, and
+# systemd_service fails when it has to start a unit it cannot find.
+- name: Read the state of the unit
+  ansible.builtin.systemd_service:
+    name: auditd
+  register: _sys_auditd_unit
+
+- name: Read the kernel command line
+  ansible.builtin.setup:
+    gather_subset:
+      - "!all"
+      - "!min"
+      - cmdline
+  when: ansible_facts['cmdline'] is not defined
+
+# The packaged auditd.service does not start on a kernel booted with audit=0
+# or audit=off, so the role leaves such a host alone.
+- name: Set up auditd
+  when: (ansible_facts['cmdline']['audit'] | default('1') | string) not in ['0', 'off']
+  block:
+    - name: Install auditd
+      ansible.builtin.package:
+        name: auditd
+        state: present
+
+    - name: Find watched directories present on this host
+      ansible.builtin.stat:
+        path: "{{ item.path }}"
+      loop: "{{ (sys_auditd_watched_dirs + sys_auditd_extra_watched_dirs) | unique(attribute='path') }}"
+      loop_control:
+        label: "{{ item.path }}"
+      register: _sys_auditd_dir_stat
+
+    - name: Select existing watched directories
+      ansible.builtin.set_fact:
+        _sys_auditd_existing_dirs: >-
+          {{ _sys_auditd_dir_stat.results | selectattr('stat.exists') | selectattr('stat.isdir') | map(attribute='item') | list }}
+
+    - name: Deploy audit rules
+      ansible.builtin.template:
+        src: audit.rules.j2
+        dest: "/etc/audit/rules.d/{{ sys_auditd_rules_file }}"
+        owner: root
+        group: root
+        mode: "0640"
+      notify: Load audit rules
+
+    - name: Send audit events to syslog
+      ansible.builtin.template:
+        src: syslog.conf.j2
+        dest: /etc/audit/plugins.d/syslog.conf
+        owner: root
+        group: root
+        mode: "0640"
+      notify: Reload auditd
+
+    - name: Enable and start auditd
+      ansible.builtin.systemd_service:
+        name: auditd
+        state: started
+        enabled: true
+      when: not ansible_check_mode or _sys_auditd_unit.status.LoadState != 'not-found'
