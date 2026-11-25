@@ -1,0 +1,18 @@
+# Managed by Ansible, do not edit.
+# Loaded before every scan (ExecStartPre). Scan probes leave from
+# {{ ops_exposure_scan_source_port }} and their answers come back to it; neither
+# gets a conntrack entry.
+table inet exposure_scan
+delete table inet exposure_scan
+table inet exposure_scan {
+  chain output {
+    type filter hook output priority raw; policy accept;
+    tcp sport {{ ops_exposure_scan_source_port }} notrack
+    udp sport {{ ops_exposure_scan_source_port }} notrack
+  }
+  chain prerouting {
+    type filter hook prerouting priority raw; policy accept;
+    tcp dport {{ ops_exposure_scan_source_port }} notrack
+    udp dport {{ ops_exposure_scan_source_port }} notrack
+  }
+}

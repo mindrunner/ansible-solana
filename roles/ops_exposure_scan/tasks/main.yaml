@@ -1,0 +1,83 @@
+---
+# In check mode the unit of a first install is not there yet, and
+# systemd_service fails when it has to start a unit it cannot find.
+- name: Read the state of the unit
+  ansible.builtin.systemd_service:
+    name: exposure-scan.timer
+  register: _ops_exposure_scan_unit
+
+- name: Install nmap and nftables
+  ansible.builtin.package:
+    name:
+      - nmap
+      - nftables
+    state: present
+
+- name: Create the configuration directory
+  ansible.builtin.file:
+    path: /etc/exposure-scan
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install the scan script
+  ansible.builtin.copy:
+    src: exposure-scan
+    dest: /usr/local/bin/exposure-scan
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Write the targets
+  ansible.builtin.template:
+    src: targets.conf.j2
+    dest: "/etc/exposure-scan/{{ ops_exposure_scan_targets_file }}.conf"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Write the conntrack exception
+  ansible.builtin.template:
+    src: notrack.nft.j2
+    dest: /etc/exposure-scan/notrack.nft
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Install the scan units
+  ansible.builtin.template:
+    src: exposure-scan.service.j2
+    dest: "/etc/systemd/system/{{ item.name }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - name: exposure-scan.service
+      description: Outside port scan of all targets
+      arguments: ""
+    - name: exposure-scan@.service
+      description: Outside port scan of %i
+      arguments: " %i"
+  loop_control:
+    label: "{{ item.name }}"
+  notify: Reload systemd for the exposure scan
+
+- name: Install the timer
+  ansible.builtin.template:
+    src: exposure-scan.timer.j2
+    dest: /etc/systemd/system/exposure-scan.timer
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload systemd for the exposure scan
+
+- name: Load the changed units
+  ansible.builtin.meta: flush_handlers
+
+- name: Enable the daily scan
+  ansible.builtin.systemd_service:
+    name: exposure-scan.timer
+    state: started
+    enabled: true
+  when: not ansible_check_mode or _ops_exposure_scan_unit.status.LoadState != 'not-found'

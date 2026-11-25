@@ -1,0 +1,11 @@
+---
+# delegate_to is templated before when, so it needs a value on hosts without
+# a scanner too. The task is skipped there.
+- name: Ask the outside scanner to scan this host
+  ansible.builtin.systemd_service:
+    name: "exposure-scan@{{ inventory_hostname }}.service"
+    state: started
+    no_block: true
+  delegate_to: "{{ ops_exposure_scan_scanner | default(inventory_hostname, true) }}"
+  failed_when: false
+  when: ops_exposure_scan_scanner | length > 0

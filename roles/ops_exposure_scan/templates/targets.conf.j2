@@ -1,0 +1,38 @@
+# Managed by Ansible, do not edit.
+# One target per line: name, addresses, DNS names, allowed ports.
+# Lists are comma separated, "-" means none. Allowed ports are in nmap
+# --exclude-ports syntax and are not scanned.
+{% for host in ops_exposure_scan_inventory_targets %}
+{%   set hv = hostvars[host] %}
+{%   set allow = [] %}
+{%   for item in hv.sys_ufw_ports | default([]) %}
+{%     set port, _, proto = (item | string).partition('/') %}
+{%     set low, _, high = port.partition(':') %}
+{%     for p in ([proto] if proto else ['tcp', 'udp']) %}
+{%       set _ = allow.append({'proto': p, 'port_from': low | int, 'port_to': (high or low) | int}) %}
+{%     endfor %}
+{%   endfor %}
+{%   for entry in hv.sys_ufw_docker_allow | default([]) if entry.source | default('any') == 'any' and entry.state | default('present') != 'absent' %}
+{%     set low, _, high = (entry.host_port | default(entry.port) | string).replace('-', ':').partition(':') %}
+{%     set proto = entry.proto | default('any') %}
+{%     for p in ([proto] if proto != 'any' else ['tcp', 'udp']) %}
+{%       set _ = allow.append({'proto': p, 'port_from': low | int, 'port_to': (high or low) | int}) %}
+{%     endfor %}
+{%   endfor %}
+{%   if hv.sys_ufw_ssh_public_enabled | default(true) | bool %}
+{%     set _ = allow.append({'proto': 'tcp', 'port_from': hv.sys_ufw_ssh_port | default(22) | int, 'port_to': hv.sys_ufw_ssh_port | default(22) | int}) %}
+{%   endif %}
+{%   set allow = allow + hv.ops_exposure_scan_extra_allow | default([]) %}
+{%   set exclude = [] %}
+{%   for proto, letter in [('tcp', 'T'), ('udp', 'U')] %}
+{%     set ranges = [] %}
+{%     for a in allow if a.proto == proto %}
+{%       set _ = ranges.append(a.port_from | string if a.port_from == a.port_to else a.port_from | string + '-' + a.port_to | string) %}
+{%     endfor %}
+{%     if ranges %}
+{%       set _ = exclude.append(letter + ':' + (ranges | unique | join(','))) %}
+{%     endif %}
+{%   endfor %}
+{%   set addresses = hv.ops_exposure_scan_addresses | default([hv.ansible_host]) %}
+{{ host }} {{ addresses | join(',') or '-' }} {{ hv.ops_exposure_scan_dns | default([]) | join(',') or '-' }} {{ exclude | join(',') or '-' }}
+{% endfor %}

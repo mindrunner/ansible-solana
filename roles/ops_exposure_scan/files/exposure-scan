@@ -1,0 +1,145 @@
+#!/bin/bash
+# Managed by Ansible, do not edit.
+# exposure-scan [TARGET ...]: scan targets from outside (all TCP ports and a
+# list of UDP ports, IPv4 and IPv6). The allowed ports of each target are left
+# out of the scan, so every open port nmap finds is not allowed. Results go to
+# the textfile collector, one file per target. No TARGET: all targets.
+set -uo pipefail
+
+# Settings come from the systemd unit. Targets: every *.conf in the config
+# directory (one file per repo that deploys targets to this scanner), or the
+# single file in EXPOSURE_SCAN_CONFIG.
+config_dir=${EXPOSURE_SCAN_CONFIG_DIR:-/etc/exposure-scan}
+if [[ -n ${EXPOSURE_SCAN_CONFIG:-} ]]; then
+  configs=("$EXPOSURE_SCAN_CONFIG")
+else
+  configs=("$config_dir"/*.conf)
+fi
+out_dir=${EXPOSURE_SCAN_OUT_DIR:?}
+ports=${EXPOSURE_SCAN_PORTS:?}
+min_rate=${EXPOSURE_SCAN_MIN_RATE:-1500}
+source_port=${EXPOSURE_SCAN_SOURCE_PORT:-}
+lock=${EXPOSURE_SCAN_LOCK:-/run/exposure-scan/lock}
+
+# One scan at a time: the daily run and the scans after Ansible runs.
+exec 9>"$lock"
+flock 9
+
+# Grepable output ("Ports: 22/open/tcp//ssh///, 53/open|filtered/udp//...")
+# to "proto port" lines. Only "open" counts; UDP "open|filtered" means no
+# answer at all.
+open_ports() {
+  awk -F'Ports: ' '/Ports: /{
+    split($2, list, "\t"); n = split(list[1], p, ", ")
+    for (i = 1; i <= n; i++) { split(p[i], x, "/"); if (x[2] == "open") print x[3], x[1] }
+  }'
+}
+
+# "proto port" lines to an nmap port list ("T:22,80,U:53").
+port_spec() {
+  local tcp udp
+  tcp=$(awk '$1 == "tcp" {print $2}' <<<"$1" | paste -sd,)
+  udp=$(awk '$1 == "udp" {print $2}' <<<"$1" | paste -sd,)
+  echo "${tcp:+T:$tcp}${tcp:+${udp:+,}}${udp:+U:$udp}"
+}
+
+scan() {
+  local name=$1 addresses=$2 dns=$3 exclude=$4
+  local start address family result name_ resolved found_ports confirmed
+  local -a targets=() options=() six=() types=() src=()
+  local -A success=()
+  start=$(date +%s)
+
+  [[ $addresses != - ]] && IFS=, read -ra targets <<<"$addresses"
+  if [[ $dns != - ]]; then
+    for name_ in ${dns//,/ }; do
+      # A few tries: one slow answer of the resolver should not fail the scan.
+      resolved=
+      for _ in 1 2 3; do
+        resolved=$(getent ahosts "$name_" | awk '{print $1}' | sort -u) && break
+        sleep 10
+      done
+      [[ -n $resolved ]] && mapfile -t -O "${#targets[@]}" targets <<<"$resolved"
+    done
+  fi
+  if [[ -n $source_port ]]; then
+    # Probes leave from source_port (kept out of conntrack, see notrack.nft).
+    # The port is not scanned: a scanner that scans this host at the same
+    # time sends from the same port, and nmap would take its SYN for an
+    # answer from that port.
+    if [[ $exclude == - ]]; then
+      exclude="T:$source_port,U:$source_port"
+    else
+      if [[ $exclude == *T:* ]]; then exclude=${exclude/T:/T:$source_port,}; else exclude="T:$source_port,$exclude"; fi
+      if [[ $exclude == *U:* ]]; then exclude=${exclude/U:/U:$source_port,}; else exclude="$exclude,U:$source_port"; fi
+    fi
+    src=(-g "$source_port")
+  fi
+  [[ $exclude != - ]] && options+=(--exclude-ports "$exclude")
+  # A target without any address (DNS failed) counts as a failed scan.
+  [[ ${#targets[@]} -eq 0 ]] && success[ipv4]=0
+
+  {
+    echo "# Open from outside and not allowed (allowed ports are not scanned)."
+    for address in $(printf '%s\n' "${targets[@]}" | sort -u); do
+      family=ipv4 six=()
+      [[ $address == *:* ]] && family=ipv6 six=(-6)
+      result=$(nmap "${six[@]}" -n -Pn -sS -sU -p "$ports" "${src[@]}" "${options[@]}" \
+        --max-retries 2 --min-rate "$min_rate" --host-timeout 45m -oG - "$address" 2>&1)
+      # -Pn reports every scanned address as up; no "Status: Up" means nmap
+      # did not scan it (bad address, no route for the family).
+      if [[ $? -ne 0 || $result != *"Status: Up"* || $result == *"host timeout"* ]]; then
+        echo "$name $address: scan failed: ${result:0:500}" >&2
+        success[$family]=0
+        continue
+      fi
+      : "${success[$family]:=1}"
+      found_ports=$(open_ports <<<"$result")
+      [[ -z $found_ports ]] && continue
+      # Confirm with a second scan of just those ports. nmap counts a bare SYN
+      # as open (split handshake), so a scanner that scans this host at the
+      # same time can show up with its nmap source port. With a fixed source
+      # port that port is not scanned (see above); without one, a second scan
+      # from a new source port does not see it again.
+      types=()
+      grep -q '^tcp ' <<<"$found_ports" && types+=(-sS)
+      grep -q '^udp ' <<<"$found_ports" && types+=(-sU)
+      result=$(nmap "${six[@]}" -n -Pn "${types[@]}" "${src[@]}" \
+        -p "$(port_spec "$found_ports")" --max-retries 2 -oG - "$address" 2>&1)
+      confirmed=$(open_ports <<<"$result")
+      while read -r proto port; do
+        [[ -z $proto ]] && continue
+        printf 'exposure_scan_open_port{target="%s",address="%s",family="%s",proto="%s",port="%s"} 1\n' \
+          "$name" "$address" "$family" "$proto" "$port"
+      done < <(comm -12 <(sort <<<"$found_ports") <(sort <<<"$confirmed"))
+    done
+    for family in "${!success[@]}"; do
+      echo "exposure_scan_success{target=\"$name\",family=\"$family\"} ${success[$family]}"
+    done
+    echo "exposure_scan_last_run_timestamp_seconds{target=\"$name\"} $(date +%s)"
+    echo "exposure_scan_duration_seconds{target=\"$name\"} $(($(date +%s) - start))"
+  } >"$out_dir/.exposure_scan_$name.tmp"
+  mv "$out_dir/.exposure_scan_$name.tmp" "$out_dir/exposure_scan_$name.prom"
+  echo "$name: scanned in $(($(date +%s) - start))s"
+}
+
+found=0
+while read -r name addresses dns exclude; do
+  [[ -z $name || $name == \#* ]] && continue
+  [[ $# -gt 0 && " $* " != *" $name "* ]] && continue
+  scan "$name" "$addresses" "$dns" "$exclude"
+  found=1
+done < <(cat "${configs[@]}")
+
+if [[ $# -eq 0 ]]; then
+  # Drop results of targets that are no longer in the config.
+  for file in "$out_dir"/exposure_scan_*.prom; do
+    [[ -e $file ]] || continue
+    name=${file##*/exposure_scan_}
+    name=${name%.prom}
+    grep -qh "^$name " "${configs[@]}" || rm -f "$file"
+  done
+elif [[ $found -eq 0 ]]; then
+  echo "not a target of this scanner: $*" >&2
+  exit 1
+fi
