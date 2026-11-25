@@ -1,0 +1,70 @@
+---
+argument_specs:
+  main:
+    short_description: Runs shred-fwd instances that copy UDP shreds to other hosts
+    description:
+      - Installs a pinned release of shred-fwd and one systemd unit for every instance in O(sys_shred_fwd_instances).
+      - An instance captures the UDP packets for one port with an AF_PACKET socket and sends their payload to a list of receivers.
+        The process that owns the port still gets every packet.
+      - An instance that is taken off the list is stopped and removed on the next run.
+    options:
+      sys_shred_fwd_state:
+        type: str
+        default: present
+        choices:
+          - present
+          - absent
+        description: V(absent) stops and removes every instance, the binary and the downloaded releases.
+      sys_shred_fwd_version:
+        type: str
+        default: 0.2.0
+        description: Release of shred-fwd, without the leading C(v). The units use an option that came with 0.2.0.
+      sys_shred_fwd_download_url:
+        type: str
+        default: >-
+          https://github.com/mindrunner/shred-fwd/releases/download/v{{ sys_shred_fwd_version
+          }}/shred-fwd-v{{ sys_shred_fwd_version }}-x86_64-unknown-linux-gnu.tar.gz
+        description: URL of the release archive of O(sys_shred_fwd_version). The default is the x86_64 build.
+      sys_shred_fwd_checksum:
+        type: str
+        default: sha256:ece65318e94bf83aef1cb0b4e71aced0c8696f79548ac380aa446da7d40f417c
+        description: Checksum of the archive as C(sha256:<hex>).
+      sys_shred_fwd_instances:
+        type: list
+        elements: dict
+        default: []
+        description:
+          - The forwarders to run, one unit C(shred-fwd-<name>.service) each.
+          - A change to an instance restarts that instance only. A new release restarts all of them.
+        options:
+          name:
+            type: str
+            required: true
+            description: Name of the instance, in lower case letters, digits and hyphens.
+          listen_port:
+            type: int
+            required: true
+            description: UDP destination port to capture.
+          dests:
+            type: list
+            elements: str
+            required: true
+            description:
+              - Receivers of the payload, each as C(<IPv4 address>:<port>).
+              - Do not name the captured port on the same host. The instance would capture what it sent.
+          metrics_port:
+            type: int
+            required: true
+            description: Port of the Prometheus metrics endpoint of this instance. Above 1023, and different for every instance.
+          metrics_bind:
+            type: str
+            default: 127.0.0.1
+            description: Address the metrics endpoint listens on.
+          iface:
+            type: str
+            default: ''
+            description: Interface to capture on. Empty captures on every interface.
+          dst_ip:
+            type: str
+            default: ''
+            description: Capture only packets for this IPv4 destination address, for example a multicast group. Empty takes any.

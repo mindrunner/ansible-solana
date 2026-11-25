@@ -1,0 +1,116 @@
+---
+- name: Check the release and the list of instances
+  ansible.builtin.assert:
+    that:
+      - sys_shred_fwd_checksum is match('^sha256:[0-9a-f]{64}$')
+      - sys_shred_fwd_instances | map(attribute='name') | unique | length == sys_shred_fwd_instances | length
+      - sys_shred_fwd_instances | map(attribute='metrics_port') | unique | length == sys_shred_fwd_instances | length
+    fail_msg: >-
+      Set sys_shred_fwd_checksum to sha256:<64 hex digits>.
+      Every instance needs a name and a metrics port that no other instance has.
+    quiet: true
+
+- name: Check every instance
+  ansible.builtin.assert:
+    that:
+      - item.name is match('^[a-z0-9][a-z0-9-]*$')
+      - item.listen_port | int > 0 and item.listen_port | int < 65536
+      - item.metrics_port | int > 1023 and item.metrics_port | int < 65536
+      - item.dests | length > 0
+      - item.dests | select('match', '^([0-9]{1,3}[.]){3}[0-9]{1,3}:[0-9]{1,5}$') | length == item.dests | length
+      - item.iface | default('') is match('^[A-Za-z0-9_.-]{0,15}$')
+      - item.dst_ip | default('') is match('^(([0-9]{1,3}[.]){3}[0-9]{1,3})?$')
+      - item.metrics_bind | default('127.0.0.1') is match('^[0-9a-fA-F:.]+$')
+    fail_msg: >-
+      Instance {{ item.name }}: the name is lower case letters, digits and hyphens, the ports are numbers
+      (the metrics port above 1023), dests is a list of <IPv4 address>:<port>, iface is an interface name,
+      and dst_ip and metrics_bind are addresses.
+    quiet: true
+  loop: "{{ sys_shred_fwd_instances }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Create the directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - /opt/shred-fwd
+    - /var/cache/shred-fwd
+    - "/opt/shred-fwd/{{ sys_shred_fwd_version }}"
+    - "{{ _sys_shred_fwd_release_dir }}"
+
+- name: Look for the release on the host
+  ansible.builtin.stat:
+    path: "{{ _sys_shred_fwd_release_binary }}"
+  register: _sys_shred_fwd_release
+
+# Check mode creates no directories, so a release that is not on the host yet
+# can be neither downloaded nor unpacked there.
+- name: Download the release
+  ansible.builtin.get_url:
+    url: "{{ sys_shred_fwd_download_url }}"
+    dest: "{{ _sys_shred_fwd_archive }}"
+    checksum: "{{ sys_shred_fwd_checksum }}"
+    owner: root
+    group: root
+    mode: "0644"
+  when: not ansible_check_mode or _sys_shred_fwd_release.stat.exists
+
+- name: Unpack the release
+  ansible.builtin.unarchive:
+    src: "{{ _sys_shred_fwd_archive }}"
+    dest: "{{ _sys_shred_fwd_release_dir }}"
+    remote_src: true
+    owner: root
+    group: root
+    creates: "{{ _sys_shred_fwd_release_binary }}"
+  when: not ansible_check_mode or _sys_shred_fwd_release.stat.exists
+
+- name: Link the binary of this release
+  ansible.builtin.file:
+    src: "{{ _sys_shred_fwd_release_binary }}"
+    dest: "{{ _sys_shred_fwd_binary }}"
+    state: link
+    owner: root
+    group: root
+    force: true
+  register: _sys_shred_fwd_link
+  notify: Restart the shred-fwd instances
+
+- name: Install the units
+  ansible.builtin.template:
+    src: shred-fwd.service.j2
+    dest: "/etc/systemd/system/shred-fwd-{{ item.name }}.service"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ sys_shred_fwd_instances }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: _sys_shred_fwd_units
+  notify: Restart the shred-fwd instances
+
+- name: Restart the instances whose unit or binary changed
+  ansible.builtin.meta: flush_handlers
+
+# In check mode the unit of a new instance is not written, and
+# systemd_service fails on a unit it cannot find.
+- name: Enable and start the instances
+  ansible.builtin.systemd_service:
+    name: "shred-fwd-{{ item.name }}.service"
+    daemon_reload: true
+    enabled: true
+    state: started
+  loop: "{{ sys_shred_fwd_instances }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when: not ansible_check_mode or ('shred-fwd-' ~ item.name ~ '.service') in _sys_shred_fwd_on_host
+
+- name: Remove the instances that are no longer listed
+  ansible.builtin.include_tasks: remove_units.yaml
+  vars:
+    _sys_shred_fwd_remove: "{{ _sys_shred_fwd_on_host | difference(_sys_shred_fwd_wanted) }}"

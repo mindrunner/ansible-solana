@@ -1,0 +1,33 @@
+# Managed by Ansible, do not edit.
+[Unit]
+Description=Shred forwarder ({{ item.name }})
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+ExecStart={{ _sys_shred_fwd_binary }} \
+  --listen-port {{ item.listen_port }} \
+{% if item.iface | default('') | length > 0 %}
+  --iface {{ item.iface }} \
+{% endif %}
+{% if item.dst_ip | default('') | length > 0 %}
+  --dst-ip {{ item.dst_ip }} \
+{% endif %}
+{% for dest in item.dests %}
+  --dest {{ dest }} \
+{% endfor %}
+  --metrics-bind {{ item.metrics_bind | default('127.0.0.1') }} \
+  --metrics-port {{ item.metrics_port }}
+Restart=always
+RestartSec=1
+# The packet socket is all that needs a privilege.
+DynamicUser=true
+AmbientCapabilities=CAP_NET_RAW
+CapabilityBoundingSet=CAP_NET_RAW
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

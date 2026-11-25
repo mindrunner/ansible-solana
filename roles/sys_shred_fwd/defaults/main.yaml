@@ -1,0 +1,8 @@
+---
+sys_shred_fwd_state: present
+sys_shred_fwd_version: "0.2.0"
+sys_shred_fwd_download_url: >-
+  https://github.com/mindrunner/shred-fwd/releases/download/v{{ sys_shred_fwd_version
+  }}/shred-fwd-v{{ sys_shred_fwd_version }}-x86_64-unknown-linux-gnu.tar.gz
+sys_shred_fwd_checksum: sha256:ece65318e94bf83aef1cb0b4e71aced0c8696f79548ac380aa446da7d40f417c
+sys_shred_fwd_instances: []

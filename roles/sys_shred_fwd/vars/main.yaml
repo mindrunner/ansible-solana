@@ -1,0 +1,11 @@
+---
+_sys_shred_fwd_binary: /usr/local/bin/shred-fwd
+_sys_shred_fwd_release_name: "shred-fwd-v{{ sys_shred_fwd_version }}-x86_64-unknown-linux-gnu"
+_sys_shred_fwd_digest: "{{ sys_shred_fwd_checksum | regex_replace('^sha256:', '') }}"
+_sys_shred_fwd_archive: "/var/cache/shred-fwd/{{ _sys_shred_fwd_release_name }}-{{ _sys_shred_fwd_digest }}.tar.gz"
+_sys_shred_fwd_release_dir: "/opt/shred-fwd/{{ sys_shred_fwd_version }}/{{ _sys_shred_fwd_digest }}"
+_sys_shred_fwd_release_binary: "{{ _sys_shred_fwd_release_dir }}/{{ _sys_shred_fwd_release_name }}/shred-fwd"
+_sys_shred_fwd_wanted: >-
+  {{ sys_shred_fwd_instances | map(attribute='name') | map('regex_replace', '^', 'shred-fwd-')
+  | map('regex_replace', '$', '.service') | list }}
+_sys_shred_fwd_on_host: "{{ _sys_shred_fwd_found.files | map(attribute='path') | map('basename') | list }}"

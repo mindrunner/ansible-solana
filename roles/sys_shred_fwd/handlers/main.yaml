@@ -1,0 +1,16 @@
+---
+- name: Restart the shred-fwd instances
+  ansible.builtin.systemd_service:
+    name: "shred-fwd-{{ item.item.name }}.service"
+    daemon_reload: true
+    state: restarted
+  loop: "{{ _sys_shred_fwd_units.results }}"
+  loop_control:
+    label: "{{ item.item.name }}"
+  when:
+    - item.changed or _sys_shred_fwd_link.changed
+    - not ansible_check_mode or ('shred-fwd-' ~ item.item.name ~ '.service') in _sys_shred_fwd_on_host
+
+- name: Reload systemd after a shred-fwd removal
+  ansible.builtin.systemd_service:
+    daemon_reload: true
