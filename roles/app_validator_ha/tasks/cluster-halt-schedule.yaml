@@ -1,0 +1,46 @@
+---
+- name: Look for the stamp of an executed cluster halt
+  ansible.builtin.stat:
+    path: "{{ app_validator_ha_cluster_halt_stamp_path }}"
+  register: _app_validator_ha_cluster_halt_stamp
+
+- name: Cancel the scheduled cluster halt
+  ansible.builtin.command:
+    argv:
+      - "{{ _app_validator_ha_cluster_halt_script }}"
+      - cancel
+    chdir: "{{ app_validator_ha_home }}"
+  become: true
+  become_user: "{{ app_validator_ha_user }}"
+  register: _app_validator_ha_cluster_halt_cancel
+  changed_when: "'cancelled 0' not in _app_validator_ha_cluster_halt_cancel.stdout"
+  when: not app_validator_ha_cluster_halt_schedule_enabled | bool
+
+# Times in this format sort like the points in time they stand for.
+- name: Check that the time of the cluster halt is in the future
+  ansible.builtin.assert:
+    that:
+      - app_validator_ha_cluster_halt_at is match('^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}$')
+      - app_validator_ha_cluster_halt_at > now(utc=true, fmt='%Y-%m-%d %H:%M:%S')
+    fail_msg: >-
+      Set app_validator_ha_cluster_halt_at to a time in the future, in UTC and written as YYYY-MM-DD HH:MM:SS,
+      or set app_validator_ha_cluster_halt_schedule_enabled to false.
+    quiet: true
+  when:
+    - app_validator_ha_cluster_halt_schedule_enabled | bool
+    - not _app_validator_ha_cluster_halt_stamp.stat.exists
+
+- name: Schedule the cluster halt
+  ansible.builtin.command:
+    argv:
+      - "{{ _app_validator_ha_cluster_halt_script }}"
+      - schedule
+      - "{{ app_validator_ha_cluster_halt_at }}"
+    chdir: "{{ app_validator_ha_home }}"
+  become: true
+  become_user: "{{ app_validator_ha_user }}"
+  register: _app_validator_ha_cluster_halt_schedule
+  changed_when: "'scheduled execute' in _app_validator_ha_cluster_halt_schedule.stdout"
+  when:
+    - app_validator_ha_cluster_halt_schedule_enabled | bool
+    - not _app_validator_ha_cluster_halt_stamp.stat.exists

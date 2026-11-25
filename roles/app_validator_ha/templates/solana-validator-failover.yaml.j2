@@ -1,0 +1,106 @@
+# Managed by Ansible, do not edit.
+validator:
+{% if app_validator_ha_failover_validator_bin | length > 0 %}
+  bin: {{ app_validator_ha_failover_validator_bin }}
+{% else %}
+  bin: {{ _app_validator_ha_validator_bin }}
+{% endif %}
+  cluster: {{ app_validator_ha_cluster }}
+{% if app_validator_ha_failover_cluster_rpc_url | length > 0 %}
+  cluster_rpc_url: {{ app_validator_ha_failover_cluster_rpc_url }}
+{% endif %}
+{% if app_validator_ha_failover_validator_name | length > 0 %}
+  name: {{ app_validator_ha_failover_validator_name }}
+{% endif %}
+{% if app_validator_ha_failover_average_slot_duration | length > 0 %}
+  average_slot_duration: {{ app_validator_ha_failover_average_slot_duration }}
+{% endif %}
+{% if app_validator_ha_failover_public_ip | length > 0 %}
+  public_ip: {{ app_validator_ha_failover_public_ip }}
+{% endif %}
+  identities:
+{% if app_validator_ha_failover_identity_active | length > 0 %}
+    active: {{ app_validator_ha_failover_identity_active }}
+{% elif not _app_validator_ha_fetch_keys %}
+    active: {{ app_validator_ha_active_identity_keypair_path }}
+{% endif %}
+{% if app_validator_ha_failover_identity_active_pubkey | length > 0 %}
+    active_pubkey: {{ app_validator_ha_failover_identity_active_pubkey }}
+{% elif _app_validator_ha_fetch_keys %}
+    active_pubkey: {{ app_validator_ha_active_identity_pubkey }}
+{% endif %}
+{% if app_validator_ha_failover_identity_passive | length > 0 %}
+    passive: {{ app_validator_ha_failover_identity_passive }}
+{% endif %}
+{% if app_validator_ha_failover_identity_passive_pubkey | length > 0 %}
+    passive_pubkey: {{ app_validator_ha_failover_identity_passive_pubkey }}
+{% endif %}
+  ledger_dir: {{ app_validator_ha_ledger_dir }}
+  rpc_address: {{ app_validator_ha_failover_rpc_address }}
+  tower:
+    dir: {{ app_validator_ha_tower_dir }}
+    auto_empty_when_passive: {{ app_validator_ha_failover_tower_auto_empty_when_passive | bool | lower }}
+    file_name_template: "{{ app_validator_ha_tower_file_name | replace('%s', '{{ .Identities.Active.PubKey }}') }}"
+  failover:
+{% if app_validator_ha_failover_consensus_mode | length > 0 %}
+    consensus:
+      mode: {{ app_validator_ha_failover_consensus_mode }}
+{% endif %}
+    server:
+      port: {{ app_validator_ha_failover_server_port }}
+{% if app_validator_ha_failover_server_heartbeat_interval | length > 0 %}
+      heartbeat_interval: {{ app_validator_ha_failover_server_heartbeat_interval }}
+{% endif %}
+{% if app_validator_ha_failover_server_stream_timeout | length > 0 %}
+      stream_timeout: {{ app_validator_ha_failover_server_stream_timeout }}
+{% endif %}
+{% if app_validator_ha_failover_tls | length > 0 %}
+    tls:
+{{ app_validator_ha_failover_tls | to_nice_yaml(indent=6) | indent(6, true) }}
+{% endif %}
+{% if app_validator_ha_failover_set_identity_active_cmd_template | length > 0 %}
+    set_identity_active_cmd_template: "{{ app_validator_ha_failover_set_identity_active_cmd_template }}"
+{% else %}
+    set_identity_active_cmd_template: "{{ _app_validator_ha_set_role_script }} active"
+{% endif %}
+{% if app_validator_ha_failover_set_identity_passive_cmd_template | length > 0 %}
+    set_identity_passive_cmd_template: "{{ app_validator_ha_failover_set_identity_passive_cmd_template }}"
+{% else %}
+    set_identity_passive_cmd_template: "{{ _app_validator_ha_set_role_script }} passive"
+{% endif %}
+    peers:
+{% if app_validator_ha_failover_peers_config | length > 0 %}
+{{ app_validator_ha_failover_peers_config | to_nice_yaml(indent=6) | indent(6, true) }}
+{% else %}
+{% for peer in _app_validator_ha_failover_peers %}
+      {{ peer }}:
+        address: {{ peer }}:{{ app_validator_ha_failover_server_port }}
+{% endfor %}
+{% endif %}
+    min_time_to_leader_slot: {{ app_validator_ha_failover_min_time_to_leader_slot }}
+{% if app_validator_ha_failover_monitor | length > 0 %}
+    monitor:
+{{ app_validator_ha_failover_monitor | to_nice_yaml(indent=6) | indent(6, true) }}
+{% elif (app_validator_ha_failover_monitor_credit_samples_count | string | length > 0) or (app_validator_ha_failover_monitor_credit_samples_interval | string | length > 0) %}
+    monitor:
+      credit_samples:
+{% if app_validator_ha_failover_monitor_credit_samples_count | string | length > 0 %}
+        count: {{ app_validator_ha_failover_monitor_credit_samples_count }}
+{% endif %}
+{% if app_validator_ha_failover_monitor_credit_samples_interval | string | length > 0 %}
+        interval: {{ app_validator_ha_failover_monitor_credit_samples_interval }}
+{% endif %}
+{% endif %}
+{% if app_validator_ha_failover_hooks | length > 0 %}
+    hooks:
+{{ app_validator_ha_failover_hooks | to_nice_yaml(indent=6) | indent(6, true) }}
+{% endif %}
+{% if app_validator_ha_failover_rollback | length > 0 %}
+    rollback:
+{{ app_validator_ha_failover_rollback | to_nice_yaml(indent=6) | indent(6, true) }}
+{% endif %}
+{% if app_validator_ha_failover_update_check_on_startup is not none %}
+update:
+  check_on_startup: {{ app_validator_ha_failover_update_check_on_startup | bool | lower }}
+{% endif %}
+

@@ -1,0 +1,363 @@
+#!/bin/bash
+# Managed by Ansible, do not edit.
+set -euo pipefail
+
+SOL_HOME="{{ app_validator_ha_home }}"
+SOL_BIN="{{ app_validator_ha_solana_bin_dir }}"
+LOCAL_BIN="{{ app_validator_ha_bin_dir }}"
+CLUSTER_HALT="${LOCAL_BIN}/cluster-halt.sh"
+HA_SET_ROLE="${LOCAL_BIN}/ha-set-role.sh"
+STAMP_PATH="{{ app_validator_ha_cluster_halt_stamp_path }}"
+LOG_PATH="{{ app_validator_ha_cluster_halt_log_path }}"
+HA_SERVICE="{{ _app_validator_ha_manager_unit }}"
+LEDGER_DIR="{{ app_validator_ha_ledger_dir }}"
+VALIDATOR_SERVICE="{{ app_validator_ha_unit }}"
+VALIDATOR_BIN="{{ _app_validator_ha_validator_bin }}"
+
+export HOME="${SOL_HOME}"
+export PATH="${SOL_BIN}:${LOCAL_BIN}:/usr/local/bin:/usr/bin:/bin"
+
+log() {
+    local msg="$(date '+%Y-%m-%d %H:%M:%S') [cluster-halt] $*"
+    echo "$msg"
+    mkdir -p "$(dirname "${LOG_PATH}")"
+    echo "$msg" >> "${LOG_PATH}"
+}
+
+require_cmd() {
+    local name="$1"
+    if ! command -v "$name" >/dev/null 2>&1; then
+        echo "missing: $name" >&2
+        return 1
+    fi
+}
+
+cancel_at_jobs() {
+    local removed=0
+    if ! command -v atq >/dev/null 2>&1; then
+        return 0
+    fi
+    while read -r job _rest; do
+        [[ -z "${job}" ]] && continue
+        if at -c "${job}" 2>/dev/null | grep -q 'cluster-halt.sh execute'; then
+            atrm "${job}" 2>/dev/null || true
+            removed=$((removed + 1))
+        fi
+    done < <(atq 2>/dev/null || true)
+    echo "${removed}"
+}
+
+cmd_preflight() {
+    local failed=0
+    local item
+
+    for item in \
+        "${CLUSTER_HALT}" \
+        "${HA_SET_ROLE}"; do
+        if [[ ! -x "${item}" ]]; then
+            echo "missing or not executable: ${item}" >&2
+            failed=1
+        fi
+    done
+
+    for item in \
+        "${VALIDATOR_BIN}" \
+        agave-ledger-tool \
+        solana-keygen \
+        systemctl \
+        at \
+        atq \
+        atrm \
+        date; do
+        if ! require_cmd "${item}"; then
+            failed=1
+        fi
+    done
+
+    local usage_line
+    usage_line="$(env -i HOME="${SOL_HOME}" PATH=/usr/bin:/bin "${HA_SET_ROLE}" 2>&1 | head -1 || true)"
+    if [[ "${usage_line}" != Usage:* ]]; then
+        echo "ha-set-role PATH bootstrap check failed: ${usage_line}" >&2
+        failed=1
+    fi
+
+    if [[ "${failed}" -ne 0 ]]; then
+        echo "preflight failed" >&2
+        return 1
+    fi
+    echo "preflight ok"
+}
+
+cmd_status() {
+    echo "stamp: ${STAMP_PATH}"
+    if [[ -f "${STAMP_PATH}" ]]; then
+        echo "halt executed: yes ($(stat -c '%y' "${STAMP_PATH}"))"
+    else
+        echo "halt executed: no"
+    fi
+
+    if command -v atq >/dev/null 2>&1; then
+        local found=0
+        while read -r job _rest; do
+            [[ -z "${job}" ]] && continue
+            if at -c "${job}" 2>/dev/null | grep -q 'cluster-halt.sh execute'; then
+                found=1
+                echo "scheduled job: ${job}"
+                at -c "${job}" 2>/dev/null | tail -n +2
+            fi
+        done < <(atq 2>/dev/null || true)
+        if [[ "${found}" -eq 0 ]]; then
+            echo "scheduled job: none"
+        fi
+    else
+        echo "scheduled job: atq unavailable"
+    fi
+}
+
+cmd_cancel() {
+    local removed
+    removed="$(cancel_at_jobs)"
+    log "cancelled ${removed} scheduled job(s)"
+    echo "cancelled ${removed} scheduled job(s)"
+}
+
+cmd_schedule() {
+    local when="$1"
+    local at_time payload removed
+
+    cmd_preflight
+
+    if ! at_time="$(date -u -d "${when} UTC" '+%H:%M %Y-%m-%d' 2>/dev/null)"; then
+        echo "invalid datetime (expected UTC, e.g. '2026-06-15 10:00:00'): ${when}" >&2
+        return 1
+    fi
+
+    if ! date -u -d "${when} UTC" >/dev/null 2>&1; then
+        echo "invalid datetime: ${when}" >&2
+        return 1
+    fi
+
+    if [[ "$(date -u -d "${when} UTC" '+%s')" -le "$(date -u '+%s')" ]]; then
+        echo "datetime must be in the future (UTC): ${when}" >&2
+        return 1
+    fi
+
+    removed="$(cancel_at_jobs)"
+    payload="export HOME='${SOL_HOME}'; export PATH='${PATH}'; ${CLUSTER_HALT} execute"
+    # at records cwd; queue from $HOME so the job survives Ansible tmpdir cleanup
+    (cd "${SOL_HOME}" && echo "${payload}" | at "${at_time}")
+    log "scheduled execute at ${when} UTC (replaced ${removed} existing job(s))"
+    echo "scheduled execute at ${when} UTC"
+    cmd_status
+}
+
+cmd_execute() {
+    if [[ -f "${STAMP_PATH}" ]]; then
+        log "stamp already present, skipping execute"
+        echo "halt already executed (stamp present)"
+        return 0
+    fi
+
+    log "starting cluster halt execute"
+
+    if systemctl is-active --quiet "${HA_SERVICE}" 2>/dev/null; then
+        log "stopping ${HA_SERVICE}"
+        sudo systemctl stop "${HA_SERVICE}"
+    fi
+    if systemctl is-enabled --quiet "${HA_SERVICE}" 2>/dev/null; then
+        log "disabling ${HA_SERVICE}"
+        sudo systemctl disable "${HA_SERVICE}"
+    fi
+
+    log "switching to passive identity via ${HA_SET_ROLE}"
+    "${HA_SET_ROLE}" passive
+
+    mkdir -p "$(dirname "${STAMP_PATH}")"
+    touch "${STAMP_PATH}"
+    log "cluster halt execute complete"
+    echo "cluster halt execute complete"
+}
+
+cmd_reset() {
+    if [[ -f "${STAMP_PATH}" ]]; then
+        rm -f "${STAMP_PATH}"
+        log "removed stamp file"
+    fi
+{% if app_validator_ha_cluster_restart | bool %}
+    log "cluster restart in progress: leaving ${HA_SERVICE} disabled until supermajority"
+    echo "reset complete: stamp removed (${HA_SERVICE} left disabled during the cluster restart)"
+    return 0
+{% endif %}
+{% if app_validator_ha_manager_enabled | bool %}
+    sudo systemctl enable "${HA_SERVICE}" 2>/dev/null || true
+    log "re-enabled ${HA_SERVICE} (not started; run playbook to start)"
+    echo "reset complete: stamp removed, ${HA_SERVICE} re-enabled"
+{% else %}
+    # The role does not manage the HA manager on this host, so its unit has to
+    # stay disabled. Enabled here, it would start on the next reboot.
+    log "HA manager is not managed on this host: leaving ${HA_SERVICE} disabled"
+    echo "reset complete: stamp removed (${HA_SERVICE} stays disabled on this host)"
+{% endif %}
+}
+
+validator_is_active() {
+    local state
+    state="$(systemctl is-active "${VALIDATOR_SERVICE}" 2>/dev/null || true)"
+    case "${state}" in
+        inactive|failed) return 1 ;;
+        *) return 0 ;;
+    esac
+}
+
+wait_validator_stopped() {
+    local timeout="$1"
+    local waited=0
+    while validator_is_active && [[ "${waited}" -lt "${timeout}" ]]; do
+        sleep 1
+        waited=$((waited + 1))
+    done
+}
+
+require_validator_stopped() {
+    if validator_is_active; then
+        echo "ERROR: ${VALIDATOR_SERVICE} is still running; run: ${CLUSTER_HALT} stop-validator" >&2
+        return 1
+    fi
+}
+
+cmd_stop_validator() {
+    local mode="${1:-}"
+    local waited=0
+    local stop_timeout=120
+
+    if ! validator_is_active; then
+        echo "${VALIDATOR_SERVICE} already inactive"
+        return 0
+    fi
+
+    if [[ "${mode}" == "--force" ]]; then
+        log "force-stopping ${VALIDATOR_SERVICE}"
+        sudo systemctl kill "${VALIDATOR_SERVICE}" 2>/dev/null || true
+        sleep 2
+        if validator_is_active; then
+            sudo systemctl kill -s SIGKILL "${VALIDATOR_SERVICE}" 2>/dev/null || true
+            wait_validator_stopped 30
+        fi
+    else
+        log "stopping ${VALIDATOR_SERVICE} (timeout ${stop_timeout}s; use stop-validator --force if this hangs)"
+        sudo systemctl stop "${VALIDATOR_SERVICE}" &
+        local stop_pid=$!
+        while validator_is_active && [[ "${waited}" -lt "${stop_timeout}" ]]; do
+            sleep 5
+            waited=$((waited + 5))
+        done
+        if validator_is_active; then
+            kill "${stop_pid}" 2>/dev/null || true
+            wait "${stop_pid}" 2>/dev/null || true
+            echo "ERROR: ${VALIDATOR_SERVICE} still active after ${stop_timeout}s (agave-validator exit often hangs after cluster halt)" >&2
+            echo "Retry with: ${CLUSTER_HALT} stop-validator --force" >&2
+            return 1
+        fi
+        wait "${stop_pid}" 2>/dev/null || true
+    fi
+
+    if validator_is_active; then
+        echo "ERROR: failed to stop ${VALIDATOR_SERVICE}" >&2
+        return 1
+    fi
+
+    log "${VALIDATOR_SERVICE} stopped"
+    echo "${VALIDATOR_SERVICE} stopped"
+}
+
+cmd_find_fork_slot() {
+    local output top_slot
+
+    require_validator_stopped || return 1
+    require_cmd agave-ledger-tool || return 1
+
+    if [[ ! -d "${LEDGER_DIR}" ]]; then
+        echo "ERROR: ledger directory not found: ${LEDGER_DIR}" >&2
+        return 1
+    fi
+
+    echo "ledger: ${LEDGER_DIR}"
+    echo ""
+
+    output="$(agave-ledger-tool blockstore latest-optimistic-slots \
+        --ledger "${LEDGER_DIR}" \
+        --exclude-vote-only-slots)"
+    echo "${output}"
+
+    top_slot="$(echo "${output}" | awk '
+        /^[[:space:]]*Slot[[:space:]]+[0-9]+[[:space:]]*$/ { print $2; exit }
+        /^[[:space:]]+[0-9]+[[:space:]]/ { print $1; exit }
+    ')"
+
+    echo ""
+    if [[ -n "${top_slot}" ]]; then
+        echo "Highest optimistic slot (exclude-vote-only-slots): ${top_slot}"
+        echo "Compare it with the slot that the restart instructions for the cluster name."
+    else
+        echo "Could not parse highest optimistic slot from agave-ledger-tool output" >&2
+        return 1
+    fi
+}
+
+usage() {
+    cat <<EOF
+Usage: $0 <command> [args]
+
+Commands:
+  execute                 Stop HA and switch to passive identity now
+  schedule <UTC datetime>   Schedule execute via at (e.g. '2026-06-15 10:00:00')
+  cancel                    Remove pending scheduled jobs
+  status                    Show stamp file and scheduled jobs
+  preflight                 Verify required binaries and PATH bootstrap
+  reset                     Remove stamp; re-enable HA unit unless a cluster restart is in progress
+  stop-validator [--force]  Stop validator after cluster halt (graceful, or --force)
+  find-fork-slot            Highest optimistic slot from local blockstore
+EOF
+}
+
+main() {
+    local cmd="${1:-}"
+    shift || true
+
+    case "${cmd}" in
+        execute)
+            cmd_execute
+            ;;
+        schedule)
+            [[ $# -eq 1 ]] || { echo "usage: $0 schedule '<UTC datetime>'" >&2; exit 1; }
+            cmd_schedule "$1"
+            ;;
+        cancel)
+            cmd_cancel
+            ;;
+        status)
+            cmd_status
+            ;;
+        preflight)
+            cmd_preflight
+            ;;
+        reset)
+            cmd_reset
+            ;;
+        stop-validator)
+            cmd_stop_validator "${1:-}"
+            ;;
+        find-fork-slot)
+            cmd_find_fork_slot
+            ;;
+        ""|-h|--help|help)
+            usage
+            ;;
+        *)
+            usage >&2
+            exit 1
+            ;;
+    esac
+}
+
+main "$@"

@@ -1,0 +1,299 @@
+#!/bin/bash
+# Managed by Ansible, do not edit.
+set -euo pipefail
+
+export HOME="{{ app_validator_ha_home }}"
+export PATH="{{ app_validator_ha_solana_bin_dir }}:{{ app_validator_ha_bin_dir }}:/usr/local/bin:/usr/bin:/bin"
+
+ROLE="${1:-}"
+
+if [[ "$ROLE" != "active" && "$ROLE" != "passive" ]]; then
+    echo "Usage: $0 [active|passive]"
+    exit 1
+fi
+
+UNSTAKED_IDENTITY="{{ app_validator_ha_passive_identity_keypair_path }}"
+LEDGER_PATH="{{ app_validator_ha_ledger_dir }}"
+TOWER_DIR="{{ app_validator_ha_tower_dir }}"
+RPC_URL="http://{{ app_validator_ha_rpc_bind_address }}:{{ app_validator_ha_rpc_port }}"
+{% set _fd_minor = app_validator_ha_firedancer_version | regex_search('^v(\\d+)\\.(\\d+)', '\\1', '\\2') | default(['0', '0'], true) | map('int') | list %}
+{% set _fd_v26_10 = _app_validator_ha_firedancer and _fd_minor >= [26, 10] %}
+SERVICE_NAME="{{ app_validator_ha_unit }}"
+{% if _app_validator_ha_firedancer %}
+FIREDANCER_CONFIG="{{ app_validator_ha_firedancer_config_path }}"
+FIREDANCER_BIN="{{ app_validator_ha_solana_bin_dir }}/firedancer"
+{% endif %}
+{% set has_separate_authorized_voter = _app_validator_ha_separate_voter %}
+{% set add_staked_identity_authorized_voter = app_validator_ha_authorized_voter_add_identity | bool %}
+{% set manage_authorized_voters = app_validator_ha_manage_authorized_voters | bool %}
+{% set manage_vote_history = app_validator_ha_manage_vote_history | bool %}
+
+log() {
+    echo "$(date '+%Y-%m-%d %H:%M:%S') [ha-set-role] $*"
+}
+
+# --- RPC helpers ---
+
+get_rpc_identity() {
+    local result
+    result=$(curl -sSf -X POST -H "Content-Type: application/json" \
+        -d '{"jsonrpc":"2.0","id":1,"method":"getIdentity"}' \
+        "$RPC_URL" 2>/dev/null | jq -er '.result.identity' 2>/dev/null) || true
+    echo "${result:-unknown}"
+}
+
+require_rpc_healthy() {
+    local health
+    health=$(curl -sSf "$RPC_URL/health" 2>/dev/null) || return 1
+    [[ "$health" == "ok" ]]
+}
+
+wait_for_rpc_healthy() {
+    log "Waiting for RPC to become healthy at $RPC_URL ..."
+    while ! require_rpc_healthy; do
+        sleep 1
+    done
+    log "RPC is healthy"
+}
+
+# --- Validator commands ---
+
+set_identity() {
+    local identity_file="$1"
+    shift
+    {% if _app_validator_ha_firedancer %}
+    "$FIREDANCER_BIN" set-identity --config "$FIREDANCER_CONFIG" "$@" "$identity_file"
+    {% else %}
+    agave-validator -l "$LEDGER_PATH" set-identity "$@" "$identity_file"
+    {% endif %}
+}
+
+authorized_voter_add() {
+    local identity_file="$1"
+{% if _app_validator_ha_firedancer %}
+    "$FIREDANCER_BIN" add-authorized-voter --config "$FIREDANCER_CONFIG" "$identity_file"
+{% else %}
+    agave-validator --ledger "$LEDGER_PATH" authorized-voter add "$identity_file"
+{% endif %}
+}
+
+authorized_voter_remove_all() {
+{% if _app_validator_ha_firedancer %}
+    "$FIREDANCER_BIN" remove-all-authorized-voters --config "$FIREDANCER_CONFIG"
+{% else %}
+    agave-validator --ledger "$LEDGER_PATH" authorized-voter remove-all
+{% endif %}
+}
+
+# --- Tower helpers ---
+
+get_pubkey() {
+    local keyfile="$1"
+    {% if _app_validator_ha_firedancer %}
+    "$FIREDANCER_BIN" keys pubkey "$keyfile" 2>/dev/null || solana-keygen pubkey "$keyfile"
+    {% else %}
+    solana-keygen pubkey "$keyfile"
+    {% endif %}
+}
+
+tower_file_path() {
+    local pubkey="$1"
+    echo "$TOWER_DIR/{{ app_validator_ha_tower_file_name | replace('%s', '${pubkey}') }}"
+}
+
+# --- Active transition ---
+
+{% if _app_validator_ha_fetch_keys %}
+{% include 'includes/key-scratch.sh.j2' %}
+
+KEY_FETCH_COMMAND={{ app_validator_ha_key_fetch_command | quote }}
+
+{% endif %}
+set_active() {
+{% if not (app_validator_ha_cluster_restart | bool) %}
+    require_rpc_healthy || { log "FATAL: RPC is unhealthy, refusing to switch to active"; exit 1; }
+{% endif %}
+
+{% if _app_validator_ha_fetch_keys %}
+    # The fetched keys are in the scratch directory for this run only.
+    # tmpdir is global on purpose so the EXIT trap can clean up.
+    key_scratch_init "solana-keys"
+    key_scratch_fetch {{ app_validator_ha_active_identity_key_name | quote }}
+    local identity_file="$tmpdir/"{{ app_validator_ha_active_identity_key_name | quote }}.json
+    local staked_pubkey
+    staked_pubkey=$(get_pubkey "$identity_file")
+{% else %}
+    local identity_file="{{ app_validator_ha_active_identity_keypair_path }}"
+    local staked_pubkey
+    staked_pubkey=$(get_pubkey "$identity_file")
+{% endif %}
+
+{% if has_separate_authorized_voter %}
+{% if _app_validator_ha_fetch_keys %}
+    key_scratch_fetch {{ app_validator_ha_authorized_voter_key_name | quote }}
+    local voter_file="$tmpdir/"{{ app_validator_ha_authorized_voter_key_name | quote }}.json
+{% else %}
+    local voter_file="{{ app_validator_ha_authorized_voter_keypair_path }}"
+{% endif %}
+{% else %}
+    local voter_file="$identity_file"
+{% endif %}
+
+    # Check if already active with the desired identity
+    local current_identity
+    current_identity=$(get_rpc_identity)
+    if [[ "$current_identity" == "$staked_pubkey" ]]; then
+        log "Already active with identity $staked_pubkey"
+{% if has_separate_authorized_voter %}
+        {% if manage_authorized_voters %}
+        authorized_voter_add "$voter_file" || log "WARN: authorized-voter add failed (already present?), continuing"
+        {% endif %}
+{% endif %}
+{% if has_separate_authorized_voter and add_staked_identity_authorized_voter %}
+        {% if manage_authorized_voters %}
+        authorized_voter_add "$identity_file" || log "WARN: staked identity authorized-voter add failed (already present?), continuing"
+        {% endif %}
+{% endif %}
+{% if _app_validator_ha_fetch_keys %}
+        shred -u "$identity_file" 2>/dev/null || rm -f "$identity_file"
+{% if has_separate_authorized_voter %}
+        shred -u "$voter_file" 2>/dev/null || rm -f "$voter_file"
+{% endif %}
+{% endif %}
+        return 0
+    fi
+
+    log "Switching to active: $staked_pubkey (current: $current_identity)"
+
+    # Preserve the tower / vote-history file — never delete it here.
+    #
+    # Controlled failover (solana-validator-failover): the peer has just synced its tower
+    # to this path. Alpenglow REQUIRES the vote-history file to adopt an identity with
+    # prior votes, and the synced tower carries the lockout history that prevents
+    # equivocation. Deleting it here was a bug (silent on Tower-BFT, fatal on Alpenglow).
+    #
+    # Uncontrolled failover (solana-validator-ha, peer down): the on-disk tower may be
+    # absent or outdated. If a (possibly stale) file is present we adopt the identity with
+    # it as-is. If none exists we fall back to --do-not-require-vote-history to restore
+    # liveness, accepting the equivocation risk inherent to promoting without a tower.
+    local set_identity_args=()
+{% if manage_vote_history %}
+{% if not _app_validator_ha_firedancer %}
+    local tower_file
+    tower_file="$(tower_file_path "$staked_pubkey")"
+    if [[ -f "$tower_file" ]]; then
+        log "Tower/vote-history file present, preserving: $tower_file"
+    else
+        # No tower/vote-history file on disk (uncontrolled failover, peer likely down).
+        #
+        # Pre-Alpenglow agave (e.g. 2.x) does NOT require a tower for set-identity and has
+        # NO --do-not-require-vote-history flag — passing it would be rejected as an
+        # unknown argument and break the switch. So we only add the flag when THIS binary
+        # actually supports it (Alpenglow), where set-identity otherwise refuses to adopt
+        # an identity with prior votes. Pre-Alpenglow simply proceeds without a tower as
+        # it always has.
+        if { agave-validator set-identity --help 2>&1 || true; } | grep -q -- '--do-not-require-vote-history'; then
+            log "WARN: no vote-history file at $tower_file — adopting identity with --do-not-require-vote-history (uncontrolled failover; equivocation risk accepted)"
+            set_identity_args+=("--do-not-require-vote-history")
+        else
+            log "WARN: no tower file at $tower_file — proceeding without it (pre-Alpenglow set-identity tolerates a missing tower)"
+        fi
+    fi
+{% elif _fd_v26_10 %}
+    local tower_file
+    tower_file="$(tower_file_path "$staked_pubkey")"
+    if [[ -f "$tower_file" ]]; then
+        log "Tower/vote-history file present, passing to set-identity: $tower_file"
+        set_identity_args+=("--vote-history-file" "$tower_file")
+    else
+        log "WARN: no tower/vote-history file at $tower_file — switching without it (uncontrolled failover; equivocation risk accepted)"
+    fi
+{% endif %}
+{% endif %}
+
+    # Add authorized voter, then switch identity
+{% if manage_authorized_voters %}
+    authorized_voter_add "$voter_file" || log "WARN: authorized-voter add failed (already present?), continuing"
+{% endif %}
+{% if has_separate_authorized_voter and add_staked_identity_authorized_voter %}
+{% if manage_authorized_voters %}
+    authorized_voter_add "$identity_file" || log "WARN: staked identity authorized-voter add failed (already present?), continuing"
+{% endif %}
+{% endif %}
+    # set -e ends the script on this line if set-identity fails. With fetched
+    # keys the EXIT trap then wipes the scratch directory.
+    set_identity "$identity_file" ${set_identity_args[@]+"${set_identity_args[@]}"}
+
+{% if _app_validator_ha_fetch_keys %}
+    # Remove the fetched keys at once
+    shred -u "$identity_file" 2>/dev/null || rm -f "$identity_file"
+{% if has_separate_authorized_voter %}
+    shred -u "$voter_file" 2>/dev/null || rm -f "$voter_file"
+{% endif %}
+{% endif %}
+
+    log "Successfully switched to active: $staked_pubkey"
+}
+
+# --- Passive transition ---
+
+set_passive() {
+    # Wait for RPC to be healthy (service may be starting up)
+    wait_for_rpc_healthy
+
+    local unstaked_pubkey
+    unstaked_pubkey=$(get_pubkey "$UNSTAKED_IDENTITY")
+
+{% if not _app_validator_ha_fetch_keys %}
+{% if manage_authorized_voters %}
+    # Keys on disk: the validator unit starts with --authorized-voter; strip before identity check
+    authorized_voter_remove_all || log "WARN: authorized-voter remove-all failed (service may have restarted), continuing"
+{% endif %}
+{% endif %}
+
+    # Check if already passive with the desired identity
+    local current_identity
+    current_identity=$(get_rpc_identity)
+    if [[ "$current_identity" == "$unstaked_pubkey" ]]; then
+        log "Already passive with identity $unstaked_pubkey, nothing to do"
+        return 0
+    fi
+
+    log "Switching to passive: $unstaked_pubkey (current: $current_identity)"
+
+    # Switch to unstaked identity and remove authorized voters
+    if ! set_identity "$UNSTAKED_IDENTITY"; then
+        log "ERROR: set-identity to passive failed, force-restarting $SERVICE_NAME"
+        # Rather be hard down than risk dual leaders
+        if systemctl restart "$SERVICE_NAME" 2>&1; then
+            log "Service restarted successfully"
+        elif systemctl stop "$SERVICE_NAME" 2>&1; then
+            log "WARN: Restart failed, service stopped"
+        else
+            log "FATAL: Could not restart or stop $SERVICE_NAME"
+            exit 1
+        fi
+    else
+        log "Successfully switched to passive: $unstaked_pubkey"
+    fi
+
+    # Remove all authorized voters on the now-passive node
+{% if manage_authorized_voters %}
+    authorized_voter_remove_all || log "WARN: authorized-voter remove-all failed (service may have restarted), continuing"
+{% endif %}
+
+    # The tower file stays in place, so that a manual failover can copy it to the node that becomes active.
+}
+
+# --- Main ---
+
+log "Starting: $0 $ROLE"
+
+case "$ROLE" in
+    active)
+        set_active
+        ;;
+    passive)
+        set_passive
+        ;;
+esac

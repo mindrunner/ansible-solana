@@ -1,0 +1,74 @@
+---
+- name: Look for the stamp of an executed cluster halt
+  ansible.builtin.stat:
+    path: "{{ app_validator_ha_cluster_halt_stamp_path }}"
+  register: _app_validator_ha_cluster_halt_stamp
+
+- name: Look for the unit of the HA manager
+  ansible.builtin.stat:
+    path: "/etc/systemd/system/{{ _app_validator_ha_manager_unit }}"
+  register: _app_validator_ha_manager_unit_file
+
+- name: Fetch the release of the HA manager
+  ansible.builtin.include_tasks: release.yaml
+  vars:
+    _app_validator_ha_release: "{{ _app_validator_ha_releases.manager }}"
+
+- name: Install the HA manager binary
+  ansible.builtin.copy:
+    src: "{{ _app_validator_ha_releases.manager.dir }}/solana-validator-ha"
+    dest: "{{ app_validator_ha_bin_dir }}/solana-validator-ha"
+    remote_src: true
+    owner: root
+    group: root
+    mode: "0755"
+  when: _app_validator_ha_release_binary.stat.exists
+  notify: Restart the validator HA manager
+
+- name: Create the configuration directory of the HA manager
+  ansible.builtin.file:
+    path: "{{ app_validator_ha_manager_config_dir }}"
+    state: directory
+    owner: "{{ app_validator_ha_user }}"
+    group: "{{ app_validator_ha_group }}"
+    mode: "0755"
+
+# The RPC URLs in this file usually carry an API key, so it has mode 0600.
+- name: Write the configuration of the HA manager
+  ansible.builtin.template:
+    src: solana-validator-ha-config.yaml.j2
+    dest: "{{ _app_validator_ha_manager_config }}"
+    owner: "{{ app_validator_ha_user }}"
+    group: "{{ app_validator_ha_group }}"
+    mode: "0600"
+  no_log: true
+  when: _app_validator_ha_manager_peers | length > 0
+  notify: Restart the validator HA manager
+
+- name: Install the unit of the HA manager
+  ansible.builtin.template:
+    src: solana-validator-ha.service.j2
+    dest: "/etc/systemd/system/{{ _app_validator_ha_manager_unit }}"
+    owner: root
+    group: root
+    mode: "0644"
+  when: _app_validator_ha_manager_peers | length > 0
+  notify: Reload systemd for the validator HA manager
+
+- name: Reload systemd and restart the HA manager after a change
+  ansible.builtin.meta: flush_handlers
+
+# After an executed cluster halt and during a cluster restart the HA manager
+# has to stay down, or it would promote this node. In check mode the unit of
+# a first install is not written, and systemd_service fails on a unit it
+# cannot find.
+- name: Enable and start the HA manager
+  ansible.builtin.systemd_service:
+    name: "{{ _app_validator_ha_manager_unit }}"
+    enabled: "{{ app_validator_ha_manager_service_enabled | bool }}"
+    state: "{{ app_validator_ha_manager_service_state }}"
+  when:
+    - _app_validator_ha_manager_peers | length > 0
+    - not _app_validator_ha_cluster_halt_stamp.stat.exists
+    - not app_validator_ha_cluster_restart | bool
+    - not ansible_check_mode or _app_validator_ha_manager_unit_file.stat.exists

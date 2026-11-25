@@ -1,0 +1,16 @@
+---
+- name: Reload systemd for the validator HA manager
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+
+# A node without a peer has no unit, unless an earlier run left one. In check
+# mode the unit of a first install is not written, and systemd_service fails
+# on a unit it cannot find.
+- name: Restart the validator HA manager
+  ansible.builtin.systemd_service:
+    name: "{{ _app_validator_ha_manager_unit }}"
+    state: restarted
+  when:
+    - app_validator_ha_manager_service_enabled | bool
+    - _app_validator_ha_manager_peers | length > 0 or _app_validator_ha_manager_unit_file.stat.exists
+    - not ansible_check_mode or _app_validator_ha_manager_unit_file.stat.exists

@@ -1,0 +1,9 @@
+---
+# Entry point for a play that only handles the cluster halt, on a host that
+# has the rest of the role already:
+# include_role with tasks_from: cluster-halt.
+- name: Install the cluster halt helper
+  ansible.builtin.include_tasks: cluster-halt-setup.yaml
+
+- name: Schedule or cancel the cluster halt
+  ansible.builtin.include_tasks: cluster-halt-schedule.yaml

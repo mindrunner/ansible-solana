@@ -1,0 +1,30 @@
+---
+- name: Check the settings
+  ansible.builtin.include_tasks: validate.yaml
+
+# The cluster halt helper, the HA manager and the failover tool all call
+# ha-set-role.sh, and the preflight of the helper checks that it is there.
+- name: Install the identity switch script
+  ansible.builtin.include_tasks: set-role.yaml
+  when: >-
+    app_validator_ha_cluster_halt_enabled | bool
+    or app_validator_ha_manager_enabled | bool
+    or app_validator_ha_failover_enabled | bool
+
+# Before the HA manager: this clears the stamp of an earlier halt, and the
+# manager is only started when there is no stamp.
+- name: Install the cluster halt helper
+  ansible.builtin.include_tasks: cluster-halt-setup.yaml
+  when: app_validator_ha_cluster_halt_enabled | bool
+
+- name: Install the HA manager
+  ansible.builtin.include_tasks: manager.yaml
+  when: app_validator_ha_manager_enabled | bool
+
+- name: Install the failover tool
+  ansible.builtin.include_tasks: failover.yaml
+  when: app_validator_ha_failover_enabled | bool
+
+- name: Schedule or cancel the cluster halt
+  ansible.builtin.include_tasks: cluster-halt-schedule.yaml
+  when: app_validator_ha_cluster_halt_enabled | bool

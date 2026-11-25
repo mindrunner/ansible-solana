@@ -1,0 +1,47 @@
+---
+_app_validator_ha_fetch_keys: "{{ app_validator_ha_key_fetch_command | length > 0 }}"
+_app_validator_ha_firedancer: "{{ app_validator_ha_client == 'firedancer' }}"
+_app_validator_ha_validator_bin: "{{ 'firedancer' if _app_validator_ha_firedancer else 'agave-validator' }}"
+_app_validator_ha_separate_voter: >-
+  {{ (app_validator_ha_authorized_voter_key_name | length > 0)
+     if _app_validator_ha_fetch_keys
+     else (app_validator_ha_authorized_voter_keypair_path | length > 0) }}
+
+_app_validator_ha_set_role_script: "{{ app_validator_ha_bin_dir }}/ha-set-role.sh"
+_app_validator_ha_cluster_halt_script: "{{ app_validator_ha_bin_dir }}/cluster-halt.sh"
+_app_validator_ha_manager_unit: solana-validator-ha.service
+_app_validator_ha_manager_config: "{{ app_validator_ha_manager_config_dir }}/solana-validator-ha-config.yaml"
+_app_validator_ha_failover_config: "{{ app_validator_ha_failover_config_dir }}/solana-validator-failover.yaml"
+
+_app_validator_ha_releases:
+  manager:
+    name: solana-validator-ha
+    url: "{{ app_validator_ha_manager_download_url }}"
+    checksum: "{{ app_validator_ha_manager_checksum }}"
+    dir: >-
+      /opt/solana-validator-ha/{{ app_validator_ha_manager_version }}/{{
+      app_validator_ha_manager_checksum | regex_replace('^sha256:', '') }}
+  failover:
+    name: solana-validator-failover
+    url: "{{ app_validator_ha_failover_download_url }}"
+    checksum: "{{ app_validator_ha_failover_checksum }}"
+    dir: >-
+      /opt/solana-validator-failover/{{ app_validator_ha_failover_version }}/{{
+      app_validator_ha_failover_checksum | regex_replace('^sha256:', '') }}
+
+# The HA manager promotes a node only when it has at least one peer and sees
+# none of them active. A peer at an address that never answers gives a
+# single node that state. 192.0.2.1 is from a range reserved for documentation.
+_app_validator_ha_unreachable_peer_name: dummy-offline
+_app_validator_ha_unreachable_peer_ip: 192.0.2.1
+
+# No set arithmetic here: its order changes from run to run, and the order
+# of the peers ends up in the configuration files.
+_app_validator_ha_other_members: "{{ app_validator_ha_members | unique | reject('equalto', inventory_hostname) | list }}"
+_app_validator_ha_manager_peers: >-
+  {{ (_app_validator_ha_other_members
+      if _app_validator_ha_other_members | length > 0
+      else ([_app_validator_ha_unreachable_peer_name] if app_validator_ha_manager_unreachable_peer_enabled | bool else []))
+     if (app_validator_ha_members | length >= 2 or app_validator_ha_manager_unreachable_peer_enabled | bool)
+     else [] }}
+_app_validator_ha_failover_peers: "{{ _app_validator_ha_other_members if app_validator_ha_members | length >= 2 else [] }}"

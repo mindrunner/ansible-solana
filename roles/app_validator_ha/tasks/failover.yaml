@@ -1,0 +1,41 @@
+---
+- name: Fetch the release of the failover tool
+  ansible.builtin.include_tasks: release.yaml
+  vars:
+    _app_validator_ha_release: "{{ _app_validator_ha_releases.failover }}"
+
+- name: Install the failover tool binary
+  ansible.builtin.copy:
+    src: "{{ _app_validator_ha_releases.failover.dir }}/solana-validator-failover"
+    dest: "{{ app_validator_ha_bin_dir }}/solana-validator-failover"
+    remote_src: true
+    owner: root
+    group: root
+    mode: "0755"
+  when: _app_validator_ha_release_binary.stat.exists
+
+- name: Create the configuration directory of the failover tool
+  ansible.builtin.file:
+    path: "{{ app_validator_ha_failover_config_dir }}"
+    state: directory
+    owner: "{{ app_validator_ha_user }}"
+    group: "{{ app_validator_ha_group }}"
+    mode: "0755"
+
+- name: Install the failover wrapper
+  ansible.builtin.template:
+    src: bin/failover.j2
+    dest: "{{ app_validator_ha_bin_dir }}/failover"
+    owner: "{{ app_validator_ha_user }}"
+    group: "{{ app_validator_ha_group }}"
+    mode: "0755"
+
+# The RPC URL in this file usually carries an API key, so it has mode 0600.
+- name: Write the configuration of the failover tool
+  ansible.builtin.template:
+    src: solana-validator-failover.yaml.j2
+    dest: "{{ _app_validator_ha_failover_config }}"
+    owner: "{{ app_validator_ha_user }}"
+    group: "{{ app_validator_ha_group }}"
+    mode: "0600"
+  no_log: true
