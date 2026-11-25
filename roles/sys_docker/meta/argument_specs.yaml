@@ -1,0 +1,37 @@
+---
+argument_specs:
+  main:
+    short_description: Installs Docker Engine and the compose plugin
+    options:
+      sys_docker_distribution_packages:
+        type: dict
+        default:
+          Ubuntu:
+            - docker.io
+            - docker-compose-plugin
+          Debian:
+            - docker.io
+            - docker-cli
+            - docker-compose
+        description: The packages per distribution, with the value of the fact C(distribution) as key.
+      sys_docker_packages:
+        type: list
+        elements: str
+        default: "{{ sys_docker_distribution_packages[ansible_facts['distribution']] }}"
+        description: Packages to install. The default is the list of the host's distribution from O(sys_docker_distribution_packages).
+      sys_docker_install_recommends:
+        type: bool
+        default: "{{ ansible_facts['distribution'] != 'Debian' }}"
+        description:
+          - Whether apt also installs the packages that the listed ones recommend.
+          - The default is V(false) on Debian, where docker.io recommends needrestart, and V(true) elsewhere.
+      sys_docker_repo_enabled:
+        type: bool
+        default: "{{ ansible_facts['distribution'] == 'Ubuntu' }}"
+        description:
+          - Whether the role adds Docker's apt repository (C(download.docker.com)) with its signing key.
+          - The default is V(true) on Ubuntu, where the compose plugin comes from that repository.
+      sys_docker_repo_architecture:
+        type: str
+        default: "{{ {'x86_64': 'amd64', 'aarch64': 'arm64'}[ansible_facts['architecture']] }}"
+        description: Architecture of the repository entry, in dpkg terms. The default is derived from the fact C(architecture).
