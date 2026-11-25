@@ -1,0 +1,5 @@
+---
+argument_specs:
+  main:
+    short_description: Installs fail2ban and starts its service
+    options: {}
