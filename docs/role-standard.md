@@ -131,7 +131,7 @@ Every pull request runs `tests/check.sh` on the oldest and the newest supported 
 - `tests/check_roles.py`, which checks each role's files, README sections, variable names and that `defaults/main.yaml` and `meta/argument_specs.yaml` agree,
 - `ansible-galaxy collection build` and an install of the built archive,
 - `ansible-playbook --syntax-check` on a play that applies every role from that install,
-- the unit tests of the filter plugins.
+- the unit tests in `tests/unit`, for filter plugins and for templates that are worth a test.
 
 The tool versions are pinned in `tests/requirements.txt`. `meta/runtime.yml` names the oldest ansible-core.
 

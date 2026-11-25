@@ -8,6 +8,7 @@ trap 'rm -rf "$build"' EXIT
 
 ansible-lint
 python3 tests/check_roles.py
+python3 -m pytest -q tests/unit
 
 # From here on Ansible sees only what the built archive installs.
 export ANSIBLE_COLLECTIONS_PATH="$build/collections"
