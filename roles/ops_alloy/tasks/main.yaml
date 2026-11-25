@@ -1,0 +1,148 @@
+---
+# In check mode the unit of a first install is not there yet, and
+# systemd_service fails when it has to start a unit it cannot find.
+- name: Read the state of the unit
+  ansible.builtin.systemd_service:
+    name: alloy
+  register: _ops_alloy_unit
+
+- name: Create the keyring directory
+  ansible.builtin.file:
+    path: /etc/apt/keyrings
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Download the signing key of the Grafana repository
+  ansible.builtin.get_url:
+    url: https://apt.grafana.com/gpg-full.key
+    dest: /etc/apt/keyrings/grafana.asc
+    owner: root
+    group: root
+    mode: "0644"
+    force: true
+
+- name: Add the Grafana repository
+  ansible.builtin.deb822_repository:
+    name: grafana
+    types:
+      - deb
+    uris: https://apt.grafana.com
+    suites: stable
+    components:
+      - main
+    signed_by: /etc/apt/keyrings/grafana.asc
+    state: present
+  register: _ops_alloy_repo
+  notify: Update the package lists for the Grafana repository
+
+# The install below needs the lists of a repository that was just added.
+- name: Update the package lists now
+  ansible.builtin.meta: flush_handlers
+
+# In check mode a repository that is new on the host is not added, so its
+# packages cannot be found.
+- name: Install Alloy
+  ansible.builtin.apt:
+    name: "alloy{{ '=' ~ ops_alloy_version if ops_alloy_version | length > 0 else '' }}"
+    state: present
+  when: not (ansible_check_mode and _ops_alloy_repo is changed)
+
+- name: Upgrade Alloy to the newest version in the repository
+  ansible.builtin.include_tasks: upgrade.yaml
+  when:
+    - ops_alloy_upgrade_enabled
+    - ops_alloy_version | length == 0
+    - not (ansible_check_mode and _ops_alloy_repo is changed)
+
+- name: Let Alloy read the journal
+  ansible.builtin.user:
+    name: alloy
+    groups: systemd-journal
+    append: true
+  notify: Restart Alloy
+  when: ops_alloy_loki_targets | length > 0
+
+- name: Let Alloy read container logs from the Docker API
+  ansible.builtin.user:
+    name: alloy
+    groups: docker
+    append: true
+  notify: Restart Alloy
+  when: ops_alloy_docker_logs_enabled
+
+# The package lets useradd make Alloy's home, with the mode the distribution
+# gives new homes. On Debian 13 that is 0700, and then the group cannot get
+# through to the textfile directory below it.
+- name: Let the group alloy into the state directory of Alloy
+  ansible.builtin.file:
+    path: /var/lib/alloy
+    state: directory
+    owner: alloy
+    group: alloy
+    mode: "0750"
+  when: ops_alloy_textfile_dir is match('^/var/lib/alloy/')
+
+- name: Create the textfile collector directory
+  ansible.builtin.file:
+    path: "{{ ops_alloy_textfile_dir }}"
+    state: directory
+    owner: alloy
+    group: alloy
+    mode: "2775"
+  when: ops_alloy_textfile_dir | length > 0
+
+- name: Write the environment of the service
+  ansible.builtin.template:
+    src: alloy.env.j2
+    dest: /etc/default/alloy
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart Alloy
+
+- name: Create the drop-in directory of the service
+  ansible.builtin.file:
+    path: /etc/systemd/system/alloy.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: ops_alloy_memory_high | length > 0 or ops_alloy_memory_max | length > 0
+
+- name: Write the memory limits of the service
+  ansible.builtin.template:
+    src: resource-limits.conf.j2
+    dest: /etc/systemd/system/alloy.service.d/resource-limits.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart Alloy
+  when: ops_alloy_memory_high | length > 0 or ops_alloy_memory_max | length > 0
+
+- name: Remove the memory limits of the service
+  ansible.builtin.file:
+    path: /etc/systemd/system/alloy.service.d/resource-limits.conf
+    state: absent
+  notify: Restart Alloy
+  when:
+    - ops_alloy_memory_high | length == 0
+    - ops_alloy_memory_max | length == 0
+
+- name: Write the Alloy configuration
+  ansible.builtin.template:
+    src: config.alloy.j2
+    dest: /etc/alloy/config.alloy
+    owner: root
+    group: "{{ ops_alloy_config_group }}"
+    mode: "{{ ops_alloy_config_mode }}"
+  no_log: true
+  notify: Restart Alloy
+
+- name: Enable and start Alloy
+  ansible.builtin.systemd_service:
+    name: alloy
+    state: started
+    enabled: true
+  when: not ansible_check_mode or _ops_alloy_unit.status.LoadState != 'not-found'

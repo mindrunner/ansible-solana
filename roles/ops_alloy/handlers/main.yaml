@@ -1,0 +1,11 @@
+---
+- name: Update the package lists for the Grafana repository
+  ansible.builtin.apt:
+    update_cache: true
+
+- name: Restart Alloy
+  ansible.builtin.systemd_service:
+    name: alloy
+    state: restarted
+    daemon_reload: true
+  when: not ansible_check_mode or _ops_alloy_unit.status.LoadState != 'not-found'

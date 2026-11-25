@@ -1,0 +1,113 @@
+---
+ops_alloy_version: ""
+ops_alloy_upgrade_enabled: false
+ops_alloy_custom_args: "--server.http.listen-addr=127.0.0.1:12345"
+ops_alloy_gomemlimit: ""
+ops_alloy_memory_high: ""
+ops_alloy_memory_max: ""
+# The configuration holds the passwords of the targets and exporters.
+ops_alloy_config_group: alloy
+ops_alloy_config_mode: "0640"
+ops_alloy_prometheus_targets: []
+ops_alloy_loki_targets: []
+ops_alloy_hostname: "{{ inventory_hostname }}"
+ops_alloy_external_labels: {}
+ops_alloy_log_labels: "{{ {'hostname': ops_alloy_hostname} | combine(ops_alloy_external_labels) }}"
+ops_alloy_otel_log_labels: "{{ {'instance': ops_alloy_hostname} | combine(ops_alloy_external_labels) }}"
+ops_alloy_self_metric_labels: {}
+ops_alloy_self_log_labels: "{{ ops_alloy_external_labels }}"
+ops_alloy_scrape_standard_labels: {}
+ops_alloy_drop_labels: []
+ops_alloy_drop_metrics: []
+ops_alloy_scrape_interval: 60s
+ops_alloy_scrape_timeout: 10s
+ops_alloy_scrape_body_size_limit: ""
+ops_alloy_scrape_targets: []
+ops_alloy_redis_exporters: []
+ops_alloy_postgres_exporters: []
+ops_alloy_unix_enable_collectors:
+  - processes
+  - systemd
+  - sysctl
+  - ethtool
+  - bonding
+# The xfs collector logs 'parsing "xpc": invalid syntax' on hosts with XFS mounts.
+ops_alloy_unix_disable_collectors:
+  - xfs
+# Service units only, so the collector does not export scopes, slices, mounts and timers.
+ops_alloy_unix_systemd_unit_include: '.+\.service$'
+ops_alloy_unix_systemd_full_state_units_regex: ""
+ops_alloy_textfile_dir: /var/lib/alloy/textcollector
+ops_alloy_self_metrics_keep:
+  - alloy_build_info
+  - alloy_component_controller_running_components
+  - alloy_component_dependencies_wait_seconds
+  - alloy_component_dependencies_wait_seconds_bucket
+  - alloy_component_evaluation_seconds
+  - alloy_component_evaluation_seconds_bucket
+  - alloy_component_evaluation_seconds_count
+  - alloy_component_evaluation_seconds_sum
+  - alloy_component_evaluation_slow_seconds
+  - alloy_config_hash
+  - alloy_resources_machine_rx_bytes_total
+  - alloy_resources_machine_tx_bytes_total
+  - alloy_resources_process_cpu_seconds_total
+  - alloy_resources_process_resident_memory_bytes
+  - cluster_node_gossip_health_score
+  - cluster_node_gossip_proto_version
+  - cluster_node_gossip_received_events_total
+  - cluster_node_info
+  - cluster_node_lamport_time
+  - cluster_node_peers
+  - cluster_node_update_observers
+  - cluster_transport_rx_bytes_total
+  - cluster_transport_rx_packet_queue_length
+  - cluster_transport_rx_packets_failed_total
+  - cluster_transport_rx_packets_total
+  - cluster_transport_stream_rx_bytes_total
+  - cluster_transport_stream_rx_packets_failed_total
+  - cluster_transport_stream_rx_packets_total
+  - cluster_transport_stream_tx_bytes_total
+  - cluster_transport_stream_tx_packets_failed_total
+  - cluster_transport_stream_tx_packets_total
+  - cluster_transport_streams
+  - cluster_transport_tx_bytes_total
+  - cluster_transport_tx_packet_queue_length
+  - cluster_transport_tx_packets_failed_total
+  - cluster_transport_tx_packets_total
+  - go_gc_duration_seconds_count
+  - go_goroutines
+  - go_memstats_heap_inuse_bytes
+  - otelcol_exporter_send_failed_spans_total
+  - otelcol_exporter_sent_spans_total
+  - otelcol_processor_batch_batch_send_size_bucket
+  - otelcol_processor_batch_metadata_cardinality
+  - otelcol_processor_batch_timeout_trigger_send_total
+  - otelcol_receiver_accepted_spans_total
+  - otelcol_receiver_refused_spans_total
+  - prometheus_remote_storage_bytes_total
+  - prometheus_remote_storage_highest_timestamp_in_seconds
+  - prometheus_remote_storage_metadata_bytes_total
+  - prometheus_remote_storage_queue_highest_sent_timestamp_seconds
+  - prometheus_remote_storage_samples_failed_total
+  - prometheus_remote_storage_samples_retried_total
+  - prometheus_remote_storage_samples_total
+  - prometheus_remote_storage_sent_batch_duration_seconds_bucket
+  - prometheus_remote_storage_sent_batch_duration_seconds_count
+  - prometheus_remote_storage_sent_batch_duration_seconds_sum
+  - prometheus_remote_storage_shards
+  - prometheus_remote_storage_shards_max
+  - prometheus_remote_storage_shards_min
+  - prometheus_remote_write_wal_samples_appended_total
+  - prometheus_remote_write_wal_storage_active_series
+  - rpc_server_duration_milliseconds_bucket
+  - scrape_duration_seconds
+  - up
+ops_alloy_docker_logs_enabled: false
+ops_alloy_otel_enabled: false
+ops_alloy_otel_address: 127.0.0.1
+ops_alloy_otel_grpc_port: 4317
+ops_alloy_otel_http_port: 4318
+ops_alloy_tempo_endpoint: ""
+ops_alloy_tempo_username: ""
+ops_alloy_tempo_password: ""
