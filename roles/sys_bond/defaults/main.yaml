@@ -1,0 +1,13 @@
+---
+sys_bond_name: bond0
+sys_bond_mode: 802.3ad
+sys_bond_transmit_hash_policy: layer3+4
+sys_bond_lacp_rate: fast
+sys_bond_mii_monitor_interval: "100"
+sys_bond_up_delay: "0"
+sys_bond_down_delay: "0"
+sys_bond_mtu_fallback: 1500
+sys_bond_netplan_files:
+  - /etc/netplan/99-static-conf.yaml
+  - /etc/netplan/50-cloud-init.yaml
+  - /etc/netplan/01-netcfg.yaml
