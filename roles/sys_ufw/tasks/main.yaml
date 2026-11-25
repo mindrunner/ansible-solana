@@ -1,0 +1,75 @@
+---
+# In check mode the unit of a first install is not there yet, and
+# systemd_service fails when it has to start a unit it cannot find.
+- name: Read the state of the unit
+  ansible.builtin.systemd_service:
+    name: ufw
+  register: _sys_ufw_unit
+
+- name: Install ufw
+  ansible.builtin.package:
+    name: ufw
+    state: present
+
+- name: Delete all ufw rules
+  community.general.ufw:
+    state: reset
+  when: sys_ufw_reset_enabled
+
+- name: Enable and start the ufw service
+  ansible.builtin.systemd_service:
+    name: ufw
+    enabled: true
+    state: started
+  when: not ansible_check_mode or _sys_ufw_unit.status.LoadState != 'not-found'
+
+- name: Allow all incoming traffic on the trusted interfaces
+  community.general.ufw:
+    rule: allow
+    interface: "{{ item }}"
+    direction: in
+  loop: "{{ sys_ufw_trusted_interfaces }}"
+
+- name: Open the ports
+  community.general.ufw:
+    rule: allow
+    port: "{{ item.split('/')[0] }}"
+    proto: "{{ item.split('/')[1] | default('any') }}"
+  loop: "{{ sys_ufw_ports }}"
+
+- name: Open the ports for single sources
+  community.general.ufw:
+    rule: allow
+    from_ip: "{{ item.source }}"
+    port: "{{ item.port.split('/')[0] }}"
+    proto: "{{ item.port.split('/')[1] }}"
+  loop: "{{ sys_ufw_source_rules }}"
+
+- name: Allow the trusted sources to reach every port
+  community.general.ufw:
+    rule: allow
+    from_ip: "{{ item }}"
+    comment: "sys_ufw: trusted source"
+  loop: "{{ sys_ufw_trusted_sources }}"
+
+- name: Deny the blocked sources
+  community.general.ufw:
+    rule: deny
+    from_ip: "{{ item }}"
+  loop: "{{ sys_ufw_blocked_sources }}"
+
+# With delete the module removes the rule when SSH is not public. A host that
+# once had the public rule would keep it otherwise.
+- name: Open or close the SSH port for everyone
+  community.general.ufw:
+    rule: allow
+    port: "{{ sys_ufw_ssh_port }}"
+    proto: tcp
+    delete: "{{ not sys_ufw_ssh_public_enabled }}"
+
+- name: Enable ufw and deny incoming traffic by default
+  community.general.ufw:
+    state: enabled
+    policy: deny
+    direction: incoming
+    logging: "{{ sys_ufw_logging }}"
