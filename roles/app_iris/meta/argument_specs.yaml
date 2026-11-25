@@ -1,0 +1,104 @@
+---
+argument_specs:
+  main:
+    short_description: Runs iris, a Solana transaction sender, as a systemd service
+    description:
+      - Installs an iris binary that you provide, writes its environment file and runs it as C(iris.service).
+      - The values go to iris as environment variables. The sample configuration of the iris project explains them.
+    options:
+      app_iris_download_url:
+        type: str
+        default: ''
+        description: URL of the iris binary. Set this with O(app_iris_checksum), or set O(app_iris_binary_src).
+      app_iris_checksum:
+        type: str
+        default: ''
+        description: Checksum of the binary behind O(app_iris_download_url), as C(sha256:<hex>).
+      app_iris_binary_src:
+        type: path
+        default: ''
+        description: Path of an iris binary on the controller.
+      app_iris_user:
+        type: str
+        default: '{{ solana_user | default(''sol'') }}'
+        description:
+          - Account iris runs as. It has to exist and to be able to read the identity keypair.
+          - The default is the shared variable C(solana_user), or C(sol).
+      app_iris_group:
+        type: str
+        default: '{{ app_iris_user }}'
+        description: Group iris runs as. It may read the environment file.
+      app_iris_identity_keypair_path:
+        type: str
+        default: ''
+        description: Identity keypair of the validator on the host. iris signs its connections to the leaders with it. Required.
+      app_iris_rpc_url:
+        type: str
+        default: '{{ solana_rpc_url | default('''') }}'
+        no_log: true
+        description: RPC endpoint iris reads the cluster state from. The default is the shared variable C(solana_rpc_url). Required.
+      app_iris_ws_url:
+        type: str
+        default: ''
+        no_log: true
+        description: WebSocket endpoint that belongs to the RPC endpoint. Required.
+      app_iris_address:
+        type: str
+        default: 0.0.0.0:7000
+        description: Address of the JSON-RPC endpoint that takes transactions.
+      app_iris_quic_bind_address:
+        type: str
+        default: 0.0.0.0:7001
+        description: Address of the QUIC endpoint that takes transactions.
+      app_iris_prometheus_addr:
+        type: str
+        default: 127.0.0.1:10025
+        description: Address of the Prometheus metrics.
+      app_iris_admin_bind_port:
+        type: int
+        default: 1504
+        description: Port of the admin RPC on localhost. Change it if more than one iris runs on the host.
+      app_iris_num_connections:
+        type: int
+        default: 32
+        description: Value of C(NUM_CONNECTIONS).
+      app_iris_worker_channel_size:
+        type: int
+        default: 512
+        description: Value of C(WORKER_CHANNEL_SIZE).
+      app_iris_max_reconnect_attempts:
+        type: int
+        default: 5
+        description: Value of C(MAX_RECONNECT_ATTEMPTS).
+      app_iris_leaders_fanout:
+        type: int
+        default: 2
+        description: Number of upcoming leaders a transaction is sent to.
+      app_iris_otpl_endpoint:
+        type: str
+        default: ''
+        description: OpenTelemetry endpoint for traces. Empty sends none.
+      app_iris_shield_policy_key:
+        type: str
+        default: 4QXuzwHutRGjMHRfpGgZpaC9LEYR2wqVmLJBbPbK1zQo
+        description: Public key of the Yellowstone Shield policy. The default is the one from the sample configuration of iris.
+      app_iris_is_colocated:
+        type: bool
+        default: true
+        description: Value of C(IS_COLOCATED).
+      app_iris_tpu_client_rt_num_threads:
+        type: int
+        default: 8
+        description: Threads of the runtime that sends to the leaders.
+      app_iris_quic_rt_num_threads:
+        type: int
+        default: 8
+        description: Threads of the QUIC runtime.
+      app_iris_rpc_rt_num_threads:
+        type: int
+        default: 1
+        description: Threads of the RPC runtime.
+      app_iris_rust_log:
+        type: str
+        default: info
+        description: Log level, the value of C(RUST_LOG).

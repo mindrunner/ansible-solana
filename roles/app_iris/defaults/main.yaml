@@ -1,0 +1,26 @@
+---
+app_iris_download_url: ""
+app_iris_checksum: ""
+app_iris_binary_src: ""
+app_iris_user: "{{ solana_user | default('sol') }}"
+app_iris_group: "{{ app_iris_user }}"
+app_iris_identity_keypair_path: ""
+app_iris_rpc_url: "{{ solana_rpc_url | default('') }}"
+app_iris_ws_url: ""
+# Clients send their transactions to these two, so they have to reach them.
+app_iris_address: 0.0.0.0:7000
+app_iris_quic_bind_address: 0.0.0.0:7001
+app_iris_prometheus_addr: 127.0.0.1:10025
+app_iris_admin_bind_port: 1504
+app_iris_num_connections: 32
+app_iris_worker_channel_size: 512
+app_iris_max_reconnect_attempts: 5
+app_iris_leaders_fanout: 2
+app_iris_otpl_endpoint: ""
+# The policy from the sample configuration of iris.
+app_iris_shield_policy_key: 4QXuzwHutRGjMHRfpGgZpaC9LEYR2wqVmLJBbPbK1zQo
+app_iris_is_colocated: true
+app_iris_tpu_client_rt_num_threads: 8
+app_iris_quic_rt_num_threads: 8
+app_iris_rpc_rt_num_threads: 1
+app_iris_rust_log: info
