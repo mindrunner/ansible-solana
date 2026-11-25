@@ -1,0 +1,8 @@
+---
+- name: Install the watcher
+  ansible.builtin.import_tasks: present.yaml
+  when: ops_key_activity_watch_state == 'present'
+
+- name: Remove the watcher
+  ansible.builtin.import_tasks: absent.yaml
+  when: ops_key_activity_watch_state == 'absent'

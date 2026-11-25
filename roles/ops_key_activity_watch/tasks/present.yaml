@@ -1,0 +1,91 @@
+---
+# In check mode the unit of a first install is not there yet, and
+# systemd_service fails when it has to start a unit it cannot find.
+- name: Read the state of the unit
+  ansible.builtin.systemd_service:
+    name: key-activity-watch.timer
+  register: _ops_key_activity_watch_unit
+
+- name: Check the configuration
+  ansible.builtin.assert:
+    that:
+      - ops_key_activity_watch_textfile_dir | length > 0
+      - ops_key_activity_watch_networks | length > 0
+      - ops_key_activity_watch_networks.keys() | difference(ops_key_activity_watch_rpc_urls.keys()) | length == 0
+    fail_msg: >-
+      Set ops_key_activity_watch_textfile_dir, at least one network in ops_key_activity_watch_networks
+      and an RPC URL for every network in ops_key_activity_watch_rpc_urls.
+    quiet: true
+  no_log: true
+
+- name: Create the group of the watcher
+  ansible.builtin.group:
+    name: "{{ ops_key_activity_watch_group }}"
+    system: true
+
+- name: Create the account of the watcher
+  ansible.builtin.user:
+    name: "{{ ops_key_activity_watch_user }}"
+    group: "{{ ops_key_activity_watch_group }}"
+    groups: "{{ [ops_key_activity_watch_textfile_group] if ops_key_activity_watch_textfile_group | length > 0 else [] }}"
+    append: true
+    system: true
+    shell: /usr/sbin/nologin
+    home: "{{ ops_key_activity_watch_state_dir }}"
+    create_home: false
+
+- name: Create the configuration directory
+  ansible.builtin.file:
+    path: "{{ ops_key_activity_watch_config_dir }}"
+    state: directory
+    owner: root
+    group: "{{ ops_key_activity_watch_group }}"
+    mode: "0750"
+
+- name: Write the environment file with the RPC URLs
+  ansible.builtin.template:
+    src: env.j2
+    dest: "{{ ops_key_activity_watch_config_dir }}/env"
+    owner: root
+    group: "{{ ops_key_activity_watch_group }}"
+    mode: "0640"
+  no_log: true
+  notify: Restart the key activity watch timer
+
+- name: Write the configuration
+  ansible.builtin.template:
+    src: config.json.j2
+    dest: "{{ ops_key_activity_watch_config_dir }}/config.json"
+    owner: root
+    group: "{{ ops_key_activity_watch_group }}"
+    mode: "0640"
+  notify: Restart the key activity watch timer
+
+- name: Install the watcher script
+  ansible.builtin.copy:
+    src: key-activity-watch.py
+    dest: "{{ ops_key_activity_watch_script_path }}"
+    owner: root
+    group: root
+    mode: "0755"
+  notify: Restart the key activity watch timer
+
+- name: Install the systemd units
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - key-activity-watch.service
+    - key-activity-watch.timer
+  notify: Restart the key activity watch timer
+
+- name: Enable and start the timer
+  ansible.builtin.systemd_service:
+    name: key-activity-watch.timer
+    daemon_reload: true
+    enabled: true
+    state: started
+  when: not ansible_check_mode or _ops_key_activity_watch_unit.status.LoadState != 'not-found'

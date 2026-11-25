@@ -1,0 +1,9 @@
+{{ {
+  "state_file": ops_key_activity_watch_state_dir ~ "/state.json",
+  "textfile": ops_key_activity_watch_textfile_dir ~ "/key_activity_watch.prom",
+  "min_outflow_sol": ops_key_activity_watch_min_outflow_sol,
+  "min_token_amount": ops_key_activity_watch_min_token_amount,
+  "tracked_min_sol": ops_key_activity_watch_tracked_min_sol,
+  "tracked_min_token": ops_key_activity_watch_tracked_min_token,
+  "networks": ops_key_activity_watch_networks
+} | to_nice_json(indent=2) }}
