@@ -1,0 +1,9 @@
+# Managed by Ansible, do not edit.
+services:
+  {{ app_votor_viewer_instance }}:
+    image: {{ app_votor_viewer_image }}
+    restart: always
+    ports:
+      - "127.0.0.1:{{ app_votor_viewer_port }}:80"
+    volumes:
+      - ./html:/usr/share/nginx/html:ro
