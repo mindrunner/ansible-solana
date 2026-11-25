@@ -18,6 +18,7 @@ tags:
 dependencies:
   ansible.posix: ">=1.0.0"
   artis3n.tailscale: ">=1.2.1"
+  community.docker: ">=3.6.0"
   community.general: ">=1.0.0"
 repository: https://github.com/mindrunner/ansible-solana
 documentation: https://github.com/mindrunner/ansible-solana/tree/main/docs

@@ -1,0 +1,25 @@
+---
+- name: Create the project directory
+  ansible.builtin.file:
+    path: "{{ ops_cadvisor_dir }}"
+    state: directory
+    owner: "{{ ops_cadvisor_user }}"
+    group: "{{ ops_cadvisor_group }}"
+    mode: "0755"
+  register: _ops_cadvisor_dir
+
+- name: Write the Compose file
+  ansible.builtin.template:
+    src: docker-compose.yaml.j2
+    dest: "{{ ops_cadvisor_dir }}/docker-compose.yaml"
+    owner: "{{ ops_cadvisor_user }}"
+    group: "{{ ops_cadvisor_group }}"
+    mode: "0644"
+
+# In check mode the project directory of a first install is not created, and
+# Compose has nothing to read.
+- name: Start cAdvisor
+  community.docker.docker_compose_v2:
+    project_src: "{{ ops_cadvisor_dir }}"
+    state: present
+  when: not (ansible_check_mode and _ops_cadvisor_dir is changed)
