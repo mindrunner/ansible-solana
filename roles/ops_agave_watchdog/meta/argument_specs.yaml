@@ -1,0 +1,37 @@
+---
+argument_specs:
+  main:
+    short_description: Restarts a validator unit that runs but stays unhealthy
+    options:
+      ops_agave_watchdog_state:
+        type: str
+        default: present
+        choices:
+          - present
+          - absent
+        description: V(absent) stops the timer and removes the script, the units and the state directory.
+      ops_agave_watchdog_unit:
+        type: str
+        default: "{{ solana_unit }}"
+        description: Systemd unit the watchdog restarts. The default is the shared variable C(solana_unit).
+      ops_agave_watchdog_rpc_url:
+        type: str
+        default: http://127.0.0.1:8899
+        description:
+          - JSON-RPC URL of the node on this host, for C(getHealth).
+          - It has to be the node the watchdog restarts. With a remote endpoint the watchdog would never see a stuck local node.
+      ops_agave_watchdog_unhealthy_minutes:
+        type: int
+        default: 15
+        description: The watchdog restarts the unit after it has been unhealthy for this long without a break.
+      ops_agave_watchdog_startup_grace_minutes:
+        type: int
+        default: 120
+        description:
+          - Minutes after any start of the unit in which the watchdog does nothing.
+          - A node is unhealthy while it loads a snapshot and catches up. The value has to be longer than that takes on your hosts.
+          - It is also the shortest time between two restarts by the watchdog.
+      ops_agave_watchdog_interval_seconds:
+        type: int
+        default: 60
+        description: Seconds between two checks.

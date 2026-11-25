@@ -1,0 +1,23 @@
+---
+- name: Look for the watchdog timer
+  ansible.builtin.stat:
+    path: /etc/systemd/system/agave-watchdog.timer
+  register: _ops_agave_watchdog_timer
+
+- name: Stop and disable the watchdog timer
+  ansible.builtin.systemd_service:
+    name: agave-watchdog.timer
+    enabled: false
+    state: stopped
+  when: _ops_agave_watchdog_timer.stat.exists
+
+- name: Remove the watchdog files
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /etc/systemd/system/agave-watchdog.timer
+    - /etc/systemd/system/agave-watchdog.service
+    - /usr/local/bin/agave-watchdog.sh
+    - /var/lib/agave-watchdog
+  notify: Reload systemd after the watchdog removal

@@ -1,0 +1,11 @@
+# Managed by Ansible, do not edit.
+[Unit]
+Description=Timer of the watchdog for {{ ops_agave_watchdog_unit }}
+
+[Timer]
+OnBootSec=300
+OnUnitActiveSec={{ ops_agave_watchdog_interval_seconds }}
+RandomizedDelaySec=10
+
+[Install]
+WantedBy=timers.target

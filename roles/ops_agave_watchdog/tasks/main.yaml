@@ -1,0 +1,8 @@
+---
+- name: Install the watchdog
+  ansible.builtin.import_tasks: present.yaml
+  when: ops_agave_watchdog_state == 'present'
+
+- name: Remove the watchdog
+  ansible.builtin.import_tasks: absent.yaml
+  when: ops_agave_watchdog_state == 'absent'

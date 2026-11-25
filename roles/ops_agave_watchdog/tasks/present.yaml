@@ -1,0 +1,48 @@
+---
+# In check mode the unit of a first install is not there yet, and
+# systemd_service fails when it has to start a unit it cannot find.
+- name: Read the state of the unit
+  ansible.builtin.systemd_service:
+    name: agave-watchdog.timer
+  register: _ops_agave_watchdog_unit
+
+- name: Install curl and jq
+  ansible.builtin.package:
+    name:
+      - curl
+      - jq
+    state: present
+
+- name: Install the watchdog script
+  ansible.builtin.template:
+    src: agave-watchdog.sh.j2
+    dest: /usr/local/bin/agave-watchdog.sh
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install the watchdog service
+  ansible.builtin.template:
+    src: agave-watchdog.service.j2
+    dest: /etc/systemd/system/agave-watchdog.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart the watchdog timer
+
+- name: Install the watchdog timer
+  ansible.builtin.template:
+    src: agave-watchdog.timer.j2
+    dest: /etc/systemd/system/agave-watchdog.timer
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart the watchdog timer
+
+- name: Enable and start the watchdog timer
+  ansible.builtin.systemd_service:
+    name: agave-watchdog.timer
+    enabled: true
+    state: started
+    daemon_reload: true
+  when: not ansible_check_mode or _ops_agave_watchdog_unit.status.LoadState != 'not-found'
