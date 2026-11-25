@@ -1,0 +1,8 @@
+---
+ops_telegraf_influxdb_address: 127.0.0.1
+ops_telegraf_influxdb_port: 8086
+ops_telegraf_prometheus_address: 127.0.0.1
+ops_telegraf_prometheus_port: 9273
+ops_telegraf_interval: 10s
+ops_telegraf_flush_interval: 10s
+ops_telegraf_influxdb_outputs: []

@@ -1,0 +1,23 @@
+# Managed by Ansible, do not edit.
+[agent]
+  interval = "{{ ops_telegraf_interval }}"
+  flush_interval = "{{ ops_telegraf_flush_interval }}"
+  # Pin pre-v1.40 behavior; Telegraf warns when this is unset (default will flip in 1.40).
+  skip_processors_after_aggregators = false
+
+[[inputs.influxdb_listener]]
+  service_address = "{{ ops_telegraf_influxdb_address }}:{{ ops_telegraf_influxdb_port }}"
+
+[[outputs.prometheus_client]]
+  listen = "{{ ops_telegraf_prometheus_address }}:{{ ops_telegraf_prometheus_port }}"
+  metric_version = 2
+{% for output in ops_telegraf_influxdb_outputs %}
+
+[[outputs.influxdb]]
+  urls = ["{{ output.url }}"]
+  database = "{{ output.database }}"
+  username = "{{ output.username | default('') }}"
+  password = "${OPS_TELEGRAF_OUTPUT_{{ loop.index0 }}_PASSWORD}"
+  skip_database_creation = true
+  timeout = "5s"
+{% endfor %}
