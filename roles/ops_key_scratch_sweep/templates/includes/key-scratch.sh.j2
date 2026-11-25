@@ -1,0 +1,57 @@
+{# Shared key scratch handling. Every script that brings a keypair onto a host
+   includes this file. It is the single source: a role that needs it carries
+   templates/includes/key-scratch.sh.j2 as a relative symlink to this file,
+   because Ansible looks for an include only in the templates directory of the
+   role itself and in the playbook directory.
+
+   Contract: a script calls `key_scratch_init <prefix>` after it has defined
+   log(), writes key material only under "$tmpdir" and never copies it
+   anywhere else. Cleanup does not depend on file modes (shred fails on a
+   0400 file), on the happy path, or on the EXIT trap alone: a sweep at the
+   start removes what an earlier killed run left behind, signals are turned
+   into exits so the trap runs, and the key-scratch-sweep timer of this role
+   removes anything that still survives. #}
+# --- key scratch (shared include, templates/includes/key-scratch.sh.j2) ---
+key_scratch_wipe_dir() {
+    local d="$1"
+    [[ -n "$d" && -d "$d" ]] || return 0
+    chmod -R u+rwX -- "$d" 2>/dev/null || true
+    find "$d" -type f -exec shred -u -- {} + 2>/dev/null || true
+    rm -rf -- "$d" 2>/dev/null || true
+    if [[ -e "$d" ]]; then
+        logger -p auth.err -t key-scratch "FATAL: could not remove key scratch $d"
+        echo "FATAL: could not remove key scratch $d" >&2
+        return 1
+    fi
+    return 0
+}
+
+key_scratch_cleanup() {
+    key_scratch_wipe_dir "${tmpdir:-}" || true
+}
+
+key_scratch_init() {
+    local prefix="$1"
+    local stale
+    # Anything with this prefix older than 10 minutes cannot belong to a live
+    # run of this script; it was left by a run that died before its trap ran.
+    while IFS= read -r -d '' stale; do
+        logger -p auth.warning -t key-scratch "removing stale key scratch $stale left by an earlier run"
+        log "WARN: removing stale key scratch $stale left by an earlier run"
+        key_scratch_wipe_dir "$stale" || true
+    done < <(find /dev/shm -mindepth 1 -maxdepth 1 -type d -name "${prefix}.*" -user "$(id -un)" -mmin +10 -print0 2>/dev/null)
+
+    tmpdir=$(mktemp -d "/dev/shm/${prefix}.XXXXXX")
+    chmod 700 "$tmpdir"
+    trap key_scratch_cleanup EXIT
+    # bash does not run the EXIT trap when killed by a signal it has no
+    # handler for; turn the common ones into a normal exit.
+    trap 'exit 129' HUP
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
+}
+# --- end key scratch ---
+{# Keep the blank line below: the include loses one trailing newline, and without
+   it the consumer's next line (key_scratch_init ...) is appended to the comment
+   above and never runs. #}
+

@@ -1,0 +1,12 @@
+---
+ops_key_scratch_sweep_max_age_minutes: 15
+ops_key_scratch_sweep_interval_seconds: 300
+# The scratch directory prefixes of the roles in this collection.
+ops_key_scratch_sweep_dir_prefixes:
+  - treasury-pipeline
+  - solana-keys
+  - validator-gov
+  - bam-claim
+  - validator-info
+  - dz-keys
+ops_key_scratch_sweep_textfile_dir: ""

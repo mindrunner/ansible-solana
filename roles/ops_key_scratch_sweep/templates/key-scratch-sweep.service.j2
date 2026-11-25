@@ -1,0 +1,7 @@
+# Managed by Ansible, do not edit.
+[Unit]
+Description=Shred key material left on /dev/shm
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/key-scratch-sweep.sh
