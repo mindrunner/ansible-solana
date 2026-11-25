@@ -1,0 +1,45 @@
+---
+- name: Purge the unwanted packages
+  ansible.builtin.apt:
+    name: "{{ sys_packages_purge }}"
+    state: absent
+    purge: true
+  when: sys_packages_purge | length > 0
+  notify: Update the initramfs
+
+- name: Purge the blocked packages
+  ansible.builtin.apt:
+    name: "{{ sys_packages_blocked }}"
+    state: absent
+    purge: true
+  when: sys_packages_blocked | length > 0
+
+- name: Pin the blocked packages so that apt never installs them
+  ansible.builtin.copy:
+    dest: "/etc/apt/preferences.d/no-{{ item }}"
+    content: |
+      Package: {{ item }}
+      Pin: release *
+      Pin-Priority: -1
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ sys_packages_blocked }}"
+
+- name: Update the package lists
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: "{{ sys_packages_cache_valid_time }}"
+
+- name: Install the packages
+  ansible.builtin.apt:
+    name: "{{ sys_packages_install + sys_packages_install_extra }}"
+    state: present
+    install_recommends: "{{ sys_packages_install_recommends }}"
+  when: (sys_packages_install + sys_packages_install_extra) | length > 0
+
+- name: Upgrade all packages
+  ansible.builtin.apt:
+    upgrade: dist
+    update_cache: true
+  when: sys_packages_upgrade_enabled

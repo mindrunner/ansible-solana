@@ -1,0 +1,48 @@
+---
+argument_specs:
+  main:
+    short_description: Installs, purges and upgrades apt packages
+    options:
+      sys_packages_install:
+        type: list
+        elements: str
+        default: []
+        description: Packages to install.
+      sys_packages_install_extra:
+        type: list
+        elements: str
+        default: []
+        description:
+          - More packages to install. Ansible does not merge lists, so this second list lets a host or group add packages to a list that is set for all hosts.
+      sys_packages_install_recommends:
+        type: bool
+        default: true
+        description: Whether apt also installs the packages that the listed ones recommend.
+      sys_packages_purge:
+        type: list
+        elements: str
+        default: []
+        description: Packages to remove together with their configuration files.
+      sys_packages_initramfs_update_enabled:
+        type: bool
+        default: false
+        description:
+          - If V(true), the role rebuilds the initramfs of every installed kernel after it purged a package.
+          - Needed when a purged package had files in the initramfs, as a boot splash has. Uses C(update-initramfs).
+      sys_packages_blocked:
+        type: list
+        elements: str
+        default: []
+        description:
+          - Packages that must never be installed. The role purges each one and writes C(/etc/apt/preferences.d/no-<package>) with a pin priority of -1.
+          - apt then refuses to install the package, also as a dependency.
+      sys_packages_upgrade_enabled:
+        type: bool
+        default: false
+        description:
+          - If V(true), the role upgrades every installed package (C(apt-get dist-upgrade)).
+          - Meant for a run of its own, for example with C(-e sys_packages_upgrade_enabled=true).
+      sys_packages_cache_valid_time:
+        type: int
+        default: 3600
+        description: Seconds for which the apt package lists count as fresh. Older lists are updated before the install.
