@@ -1,0 +1,30 @@
+# Managed by Ansible, do not edit.
+
+[Unit]
+Description=Iris transaction sender (Astralane)
+Documentation=https://github.com/Astralane/iris-rs
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User={{ app_iris_user }}
+Group={{ app_iris_group }}
+
+EnvironmentFile=/etc/iris/iris.env
+Environment=RUST_LOG={{ app_iris_rust_log }}
+ExecStart=/usr/local/bin/iris
+
+Restart=always
+RestartSec=5
+
+SyslogIdentifier=iris
+LimitNOFILE=1000000
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=read-only
+
+[Install]
+WantedBy=multi-user.target

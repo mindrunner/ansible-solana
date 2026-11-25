@@ -1,0 +1,89 @@
+---
+# In check mode the unit of a first install is not there yet, and
+# systemd_service fails when it has to start a unit it cannot find.
+- name: Read the state of the unit
+  ansible.builtin.systemd_service:
+    name: iris.service
+  register: _app_iris_unit
+
+- name: Check that the binary has exactly one source
+  ansible.builtin.assert:
+    that: (app_iris_download_url | length > 0) != (app_iris_binary_src | length > 0)
+    fail_msg: >-
+      Set either app_iris_download_url together with app_iris_checksum, or app_iris_binary_src
+      to a binary on the controller. The iris project publishes no binaries.
+    quiet: true
+
+- name: Check that the download has a checksum
+  ansible.builtin.assert:
+    that: app_iris_download_url | length == 0 or app_iris_checksum is match('^sha256:[0-9a-f]{64}$')
+    fail_msg: Set app_iris_checksum to sha256:<64 hex digits> of the binary behind app_iris_download_url.
+    quiet: true
+
+- name: Check the endpoints and the keypair path
+  ansible.builtin.assert:
+    that:
+      - app_iris_rpc_url | length > 0
+      - app_iris_ws_url | length > 0
+      - app_iris_identity_keypair_path | length > 0
+    fail_msg: >-
+      Set solana_rpc_url or app_iris_rpc_url, app_iris_ws_url, and app_iris_identity_keypair_path
+      to the validator's identity keypair on the host.
+    quiet: true
+  no_log: true
+
+- name: Download the binary
+  ansible.builtin.get_url:
+    url: "{{ app_iris_download_url }}"
+    dest: /usr/local/bin/iris
+    checksum: "{{ app_iris_checksum }}"
+    owner: root
+    group: root
+    mode: "0755"
+  notify: Restart iris
+  when: app_iris_download_url | length > 0
+
+- name: Copy the binary from the controller
+  ansible.builtin.copy:
+    src: "{{ app_iris_binary_src }}"
+    dest: /usr/local/bin/iris
+    owner: root
+    group: root
+    mode: "0755"
+  notify: Restart iris
+  when: app_iris_binary_src | length > 0
+
+- name: Create the configuration directory
+  ansible.builtin.file:
+    path: /etc/iris
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Write the environment file
+  ansible.builtin.template:
+    src: iris.env.j2
+    dest: /etc/iris/iris.env
+    owner: root
+    group: "{{ app_iris_group }}"
+    mode: "0640"
+  no_log: true
+  notify: Restart iris
+
+- name: Install the unit
+  ansible.builtin.template:
+    src: iris.service.j2
+    dest: /etc/systemd/system/iris.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart iris
+
+- name: Enable and start iris
+  ansible.builtin.systemd_service:
+    name: iris.service
+    state: started
+    enabled: true
+    daemon_reload: true
+  when: not ansible_check_mode or _app_iris_unit.status.LoadState != 'not-found'
