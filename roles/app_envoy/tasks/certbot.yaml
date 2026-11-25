@@ -1,0 +1,112 @@
+---
+- name: Install certbot with the Cloudflare DNS plugin
+  ansible.builtin.apt:
+    name:
+      - certbot
+      - python3-certbot-dns-cloudflare
+      - acl
+    state: present
+    update_cache: true
+
+- name: Create the directory of the Cloudflare credentials
+  ansible.builtin.file:
+    path: "{{ app_envoy_cloudflare_credentials_path | dirname }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Write the Cloudflare credentials
+  ansible.builtin.copy:
+    content: |
+      dns_cloudflare_api_token = {{ app_envoy_cloudflare_api_token }}
+    dest: "{{ app_envoy_cloudflare_credentials_path }}"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+
+- name: Install the deploy hook of certbot
+  ansible.builtin.template:
+    src: certbot-deploy-hook.sh.j2
+    dest: "{{ app_envoy_certbot_renew_hook }}"
+    owner: root
+    group: root
+    mode: "0755"
+
+# A wildcard among the extra names already covers the domain, so the domain
+# itself is left out of the request.
+- name: Put the names of the certificate together
+  ansible.builtin.set_fact:
+    _app_envoy_cert_names: >-
+      {{ ([app_envoy_cert_domain]
+          if app_envoy_cert_domain | regex_replace('^[^.]+\.', '')
+             not in (app_envoy_cert_extra_domains | select('match', '^\*\.') | map('regex_replace', '^\*\.', '') | list)
+          else [])
+         + app_envoy_cert_extra_domains
+         + ([app_envoy_cert_unique_san] if app_envoy_cert_unique_san | length > 0 else []) }}
+
+- name: Look for the certificate
+  ansible.builtin.stat:
+    path: "/etc/letsencrypt/live/{{ app_envoy_cert_domain }}/fullchain.pem"
+  register: _app_envoy_cert
+
+- name: Read the names of the certificate
+  community.crypto.x509_certificate_info:
+    path: "/etc/letsencrypt/live/{{ app_envoy_cert_domain }}/fullchain.pem"
+  register: _app_envoy_cert_info
+  when: _app_envoy_cert.stat.exists
+
+# certbot runs the deploy hook itself when it has issued a certificate.
+- name: Request the certificate
+  ansible.builtin.command:
+    argv: >-
+      {{ ['certbot', 'certonly', '--dns-cloudflare',
+          '--dns-cloudflare-credentials', app_envoy_cloudflare_credentials_path,
+          '--dns-cloudflare-propagation-seconds', '60',
+          '--cert-name', app_envoy_cert_domain]
+         + (['-d'] | product(_app_envoy_cert_names) | flatten)
+         + ['--non-interactive', '--agree-tos',
+            '--email', app_envoy_letsencrypt_email,
+            '--deploy-hook', app_envoy_certbot_renew_hook]
+         + (['--expand'] if _app_envoy_cert.stat.exists else [])
+         + (['--staging'] if app_envoy_letsencrypt_staging else []) }}
+  register: _app_envoy_certbot
+  changed_when: true
+  when: >-
+    not _app_envoy_cert.stat.exists
+    or (_app_envoy_cert_info.subject_alt_name | default([], true) | map('regex_replace', '^DNS:', '') | map('lower') | sort)
+       != (_app_envoy_cert_names | map('lower') | sort)
+
+# The deploy hook sets the same ACLs after every renewal. These tasks cover a
+# certificate that was on the host before the hook was.
+- name: Let Envoy read the certificate and its key
+  ansible.posix.acl:
+    path: "{{ item.path }}"
+    entity: envoy
+    etype: user
+    permissions: "{{ item.permissions }}"
+    state: present
+  loop:
+    - path: "/etc/letsencrypt/live/{{ app_envoy_cert_domain }}/fullchain.pem"
+      permissions: r
+    - path: "/etc/letsencrypt/live/{{ app_envoy_cert_domain }}/privkey.pem"
+      permissions: r
+    - path: "/etc/letsencrypt/archive/{{ app_envoy_cert_domain }}"
+      permissions: rx
+    - path: "/etc/letsencrypt/live/{{ app_envoy_cert_domain }}"
+      permissions: rx
+    - path: /etc/letsencrypt/live
+      permissions: rx
+    - path: /etc/letsencrypt/archive
+      permissions: rx
+    - path: /etc/letsencrypt
+      permissions: rx
+  when: _app_envoy_cert.stat.exists or _app_envoy_certbot is changed
+
+- name: Renew the certificate every day
+  ansible.builtin.cron:
+    name: Renew Let's Encrypt certificates
+    job: "certbot renew --quiet --deploy-hook '{{ app_envoy_certbot_renew_hook }}'"
+    special_time: daily
+    user: root

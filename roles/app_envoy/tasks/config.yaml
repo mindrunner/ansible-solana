@@ -1,0 +1,24 @@
+---
+# Envoy opens the access log when it validates the configuration below, and
+# the validation runs as root. The file has to exist before that, or root
+# owns it and Envoy cannot write to it.
+- name: Create the access log
+  ansible.builtin.file:
+    path: "{{ app_envoy_access_log_path }}"
+    state: touch
+    owner: envoy
+    group: envoy
+    mode: "0644"
+    modification_time: preserve
+    access_time: preserve
+
+# A configuration Envoy rejects never replaces the one in use.
+- name: Write the Envoy configuration
+  ansible.builtin.template:
+    src: envoy.yaml.j2
+    dest: /etc/envoy/envoy.yaml
+    owner: envoy
+    group: envoy
+    mode: "0644"
+    validate: /usr/local/bin/envoy --mode validate -c %s
+  notify: Restart Envoy

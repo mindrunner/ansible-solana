@@ -1,0 +1,27 @@
+#!/bin/bash
+# Managed by Ansible, do not edit.
+# certbot runs this hook after it has issued or renewed the certificate.
+
+set -e
+
+CERT_DIR="/etc/letsencrypt/live/{{ app_envoy_cert_domain }}"
+ARCHIVE_DIR="/etc/letsencrypt/archive/{{ app_envoy_cert_domain }}"
+
+# live/ holds symlinks into archive/, and every renewal writes new files
+# there. The ACL has to sit on the file a link points to.
+FULLCHAIN=$(readlink -f "${CERT_DIR}/fullchain.pem")
+PRIVKEY=$(readlink -f "${CERT_DIR}/privkey.pem")
+
+setfacl -m u:envoy:r "${FULLCHAIN}"
+setfacl -m u:envoy:r "${PRIVKEY}"
+setfacl -m u:envoy:rx "${ARCHIVE_DIR}"
+setfacl -m u:envoy:rx "${CERT_DIR}"
+setfacl -m u:envoy:rx /etc/letsencrypt/live
+setfacl -m u:envoy:rx /etc/letsencrypt/archive
+setfacl -m u:envoy:rx /etc/letsencrypt
+
+# The restart makes Envoy load the new certificate. On the first issue
+# Envoy is not installed yet, so there is nothing to restart.
+if systemctl is-active --quiet envoy.service; then
+  systemctl restart envoy.service
+fi

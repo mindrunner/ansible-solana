@@ -1,0 +1,382 @@
+# Managed by Ansible, do not edit.
+{# Every macro ends with a newline, so a call is written as                 #}
+{# "macro() | trim('\n')" and leaves no blank line behind.                  #}
+{% macro http2_options(indent) %}
+{% if app_envoy_http2_max_concurrent_streams or app_envoy_http2_initial_stream_window_size or app_envoy_http2_initial_connection_window_size %}
+{{ indent }}http2_protocol_options:
+{% if app_envoy_http2_max_concurrent_streams %}
+{{ indent }}  max_concurrent_streams: {{ app_envoy_http2_max_concurrent_streams }}
+{% endif %}
+{% if app_envoy_http2_initial_stream_window_size %}
+{{ indent }}  initial_stream_window_size: {{ app_envoy_http2_initial_stream_window_size }}
+{% endif %}
+{% if app_envoy_http2_initial_connection_window_size %}
+{{ indent }}  initial_connection_window_size: {{ app_envoy_http2_initial_connection_window_size }}
+{% endif %}
+{% else %}
+{{ indent }}http2_protocol_options: {}
+{% endif %}
+{% endmacro %}
+{% macro ext_authz_off(indent) %}
+{{ indent }}typed_per_filter_config:
+{{ indent }}  envoy.filters.http.ext_authz:
+{{ indent }}    "@type": type.googleapis.com/envoy.extensions.filters.http.ext_authz.v3.ExtAuthzPerRoute
+{{ indent }}    disabled: true
+{% endmacro %}
+{% macro http_filters(authz) %}
+          http_filters:
+{% if authz %}
+{% set strip = app_envoy_ext_authz_strip_header_prefixes | length > 0 or app_envoy_ext_authz_strip_headers | length > 0 %}
+{% if strip or app_envoy_ext_authz_api_key_from_x_token_enabled %}
+          # Runs before the authorization check, so the authorization service
+          # never sees a stripped header a client has sent.
+          - name: envoy.filters.http.lua
+            typed_config:
+              "@type": type.googleapis.com/envoy.extensions.filters.http.lua.v3.Lua
+              default_source_code:
+                inline_string: |
+                  function envoy_on_request(handle)
+                    local h = handle:headers()
+{% if app_envoy_ext_authz_api_key_from_x_token_enabled %}
+                    if h:get("x-api-key") == nil and h:get("x-token") ~= nil then
+                      h:add("x-api-key", h:get("x-token"))
+                    end
+{% endif %}
+{% if strip %}
+                    local drop = {}
+                    for key, _ in pairs(h) do
+                      local k = string.lower(key)
+                      if {% for name in app_envoy_ext_authz_strip_keep_headers %}k ~= "{{ name | lower }}" and {% endfor %}(
+{% for prefix in app_envoy_ext_authz_strip_header_prefixes %}
+                           k:sub(1, {{ prefix | length }}) == "{{ prefix | lower }}"{{ ' or' if not loop.last or app_envoy_ext_authz_strip_headers | length > 0 else ') then' }}
+{% endfor %}
+{% for name in app_envoy_ext_authz_strip_headers %}
+                           k == "{{ name | lower }}"{{ ') then' if loop.last else ' or' }}
+{% endfor %}
+                        drop[#drop + 1] = key
+                      end
+                    end
+                    for _, key in ipairs(drop) do
+                      h:remove(key)
+                    end
+{% endif %}
+                  end
+{% endif %}
+          - name: envoy.filters.http.ext_authz
+            typed_config:
+              "@type": type.googleapis.com/envoy.extensions.filters.http.ext_authz.v3.ExtAuthz
+              transport_api_version: V3
+              failure_mode_allow: {{ 'true' if app_envoy_ext_authz_failure_mode_allow else 'false' }}
+              grpc_service:
+                envoy_grpc:
+                  cluster_name: "{{ app_envoy_ext_authz_cluster_name }}"
+                timeout: "{{ app_envoy_ext_authz_timeout }}"
+{% endif %}
+          - name: envoy.filters.http.router
+            typed_config:
+              "@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router
+{% endmacro %}
+{% macro route_config(listener, authz, headers_to_remove) %}
+          route_config:
+            name: local_route
+            virtual_hosts:
+            - name: {{ app_envoy_services[0].cluster }}
+              domains:
+              - "*"
+{% if authz and app_envoy_ext_authz_context_extensions | length > 0 %}
+              typed_per_filter_config:
+                envoy.filters.http.ext_authz:
+                  "@type": type.googleapis.com/envoy.extensions.filters.http.ext_authz.v3.ExtAuthzPerRoute
+                  check_settings:
+                    context_extensions:
+{% for key, value in app_envoy_ext_authz_context_extensions | dictsort %}
+                      {{ key | to_json }}: {{ value | to_json }}
+{% endfor %}
+{% endif %}
+{% if app_envoy_http3_enabled and listener.tls_enabled | default(false) %}
+              response_headers_to_add:
+              - header:
+                  key: alt-svc
+                  value: "h3=\":{{ listener.port }}\"; ma=86400"
+{% endif %}
+{% if headers_to_remove | length > 0 %}
+              request_headers_to_remove:
+{% for header in headers_to_remove %}
+              - "{{ header }}"
+{% endfor %}
+{% endif %}
+              routes:
+{# Exact health paths come first, then the prefixes from the longest to the  #}
+{# shortest, because Envoy takes the first route that matches.               #}
+{% for service in app_envoy_services %}
+{% if service.health_check_enabled | default(true) %}
+              - match:
+                  path: "{{ service.health_check_path | default('/health') }}"
+                route:
+                  cluster: {{ service.cluster }}
+                  timeout: 5s
+{% if authz %}
+{{ ext_authz_off('                ') | trim('\n') }}
+{% endif %}
+{% endif %}
+{% endfor %}
+{% for service in app_envoy_services | sort(attribute='path', reverse=True) %}
+{% set websocket = service.websocket | default({}) %}
+{% if websocket.enabled | default(false) %}
+              - match:
+                  prefix: "{{ service.path }}"
+                  headers:
+                  - name: "Upgrade"
+                    string_match:
+                      exact: "websocket"
+                route:
+                  cluster: {{ websocket.cluster }}
+                  timeout: 0s
+                  upgrade_configs:
+                  - upgrade_type: websocket
+{% if authz and not service.auth_required | default(true) %}
+{{ ext_authz_off('                ') | trim('\n') }}
+{% endif %}
+{% endif %}
+{% endfor %}
+{% for service in app_envoy_services | sort(attribute='path', reverse=True) %}
+              - match:
+                  prefix: "{{ service.path }}"
+                route:
+                  cluster: {{ service.cluster }}
+                  timeout: 0s
+{% if authz and not service.auth_required | default(true) %}
+{{ ext_authz_off('                ') | trim('\n') }}
+{% endif %}
+{% endfor %}
+{% endmacro %}
+{# One filter chain of a listener. auth is 'global' on a listener without    #}
+{# auth chains, where app_envoy_ext_authz_enabled decides.                   #}
+{% macro filter_chain(listener, chain_name, auth, server_names, quic) %}
+{% set authz = (auth == 'global' and app_envoy_ext_authz_enabled) or auth == 'ext_authz' %}
+    - filters:
+      - name: envoy.filters.network.http_connection_manager
+        typed_config:
+          "@type": type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
+          stat_prefix: ingress_{{ listener.name }}{{ '_' ~ chain_name if chain_name else '' }}{{ '_quic' if quic else '' }}
+          codec_type: {{ 'HTTP3' if quic else 'AUTO' }}
+          # The address of the connection counts as the client address and
+          # goes into X-Forwarded-For, so the services see who called them.
+          use_remote_address: true
+          xff_num_trusted_hops: {{ app_envoy_xff_num_trusted_hops }}
+          # The response carries the request ID, so a client can quote it.
+          generate_request_id: true
+          always_set_request_id_in_response: true
+{% if quic %}
+          http3_protocol_options: {}
+{% else %}
+{{ http2_options('          ') | trim('\n') }}
+{% endif %}
+          common_http_protocol_options:
+            idle_timeout: {{ listener.idle_timeout | default('3600s') }}
+{% if listener.stream_idle_timeout is defined %}
+          stream_idle_timeout: {{ listener.stream_idle_timeout }}
+{% endif %}
+          request_timeout: {{ listener.request_timeout | default('0s') }}
+          access_log:
+          - name: envoy.access_loggers.file
+            typed_config:
+              "@type": type.googleapis.com/envoy.extensions.access_loggers.file.v3.FileAccessLog
+              path: "{{ app_envoy_access_log_path }}"
+              log_format:
+                text_format_source:
+                  inline_string: {{ app_envoy_access_log_format | to_json }}
+{% if app_envoy_als_enabled %}
+          - name: envoy.access_loggers.http_grpc
+            typed_config:
+              "@type": type.googleapis.com/envoy.extensions.access_loggers.grpc.v3.HttpGrpcAccessLogConfig
+              common_config:
+                log_name: "{{ app_envoy_als_log_name }}"
+                transport_api_version: V3
+                grpc_service:
+                  envoy_grpc:
+                    cluster_name: "{{ app_envoy_als_cluster_name }}"
+{% endif %}
+{% if not quic and app_envoy_services | selectattr('websocket', 'defined') | map(attribute='websocket') | selectattr('enabled', 'defined') | selectattr('enabled') | list | length > 0 %}
+          upgrade_configs:
+          - upgrade_type: websocket
+{% endif %}
+{{ http_filters(authz) | trim('\n') }}
+{{ route_config(listener, authz, app_envoy_ext_authz_request_headers_to_remove if auth == 'ext_authz' else app_envoy_request_headers_to_remove) | trim('\n') }}
+{% if server_names %}
+      filter_chain_match:
+        server_names:
+{% for sni in server_names %}
+        - "{{ sni }}"
+{% endfor %}
+{% endif %}
+{% if quic %}
+      transport_socket:
+        name: envoy.transport_sockets.quic
+        typed_config:
+          "@type": type.googleapis.com/envoy.extensions.transport_sockets.quic.v3.QuicDownstreamTransport
+          downstream_tls_context:
+            common_tls_context:
+              tls_certificates:
+              - certificate_chain:
+                  filename: "{{ app_envoy_cert_path }}"
+                private_key:
+                  filename: "{{ app_envoy_key_path }}"
+{% elif listener.tls_enabled | default(false) %}
+      transport_socket:
+        name: envoy.transport_sockets.tls
+        typed_config:
+          "@type": type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.DownstreamTlsContext
+          common_tls_context:
+            alpn_protocols: ["h2", "http/1.1"]
+{% if app_envoy_tls_min_version or app_envoy_tls_max_version or app_envoy_tls_cipher_suites | length > 0 %}
+            tls_params:
+{% if app_envoy_tls_min_version %}
+              tls_minimum_protocol_version: {{ app_envoy_tls_min_version }}
+{% endif %}
+{% if app_envoy_tls_max_version %}
+              tls_maximum_protocol_version: {{ app_envoy_tls_max_version }}
+{% endif %}
+{% if app_envoy_tls_cipher_suites | length > 0 %}
+              cipher_suites:
+{% for cipher in app_envoy_tls_cipher_suites %}
+              - {{ cipher }}
+{% endfor %}
+{% endif %}
+{% endif %}
+            tls_certificates:
+            - certificate_chain:
+                filename: "{{ app_envoy_cert_path }}"
+              private_key:
+                filename: "{{ app_envoy_key_path }}"
+{% if app_envoy_tls_session_timeout %}
+          session_timeout: {{ app_envoy_tls_session_timeout }}
+{% endif %}
+{% endif %}
+{% endmacro %}
+{% macro service_cluster(name, host, port) %}
+  - name: {{ name }}
+    type: STATIC
+    connect_timeout: 5s
+    lb_policy: ROUND_ROBIN
+    typed_extension_protocol_options:
+      envoy.extensions.upstreams.http.v3.HttpProtocolOptions:
+        "@type": type.googleapis.com/envoy.extensions.upstreams.http.v3.HttpProtocolOptions
+        explicit_http_config:
+{{ http2_options('          ') | trim('\n') }}
+    circuit_breakers:
+      thresholds:
+      - priority: DEFAULT
+        max_connections: {{ app_envoy_circuit_breaker_max_connections }}
+        max_requests: {{ app_envoy_circuit_breaker_max_requests }}
+        max_pending_requests: {{ app_envoy_circuit_breaker_max_pending_requests }}
+        max_retries: 3
+    load_assignment:
+      cluster_name: {{ name }}
+      endpoints:
+      - lb_endpoints:
+        - endpoint:
+            address:
+              socket_address:
+                address: {{ host }}
+                port_value: {{ port }}
+{% endmacro %}
+{% macro grpc_cluster(name, host, port) %}
+  - name: {{ name }}
+    type: STATIC
+    connect_timeout: 1s
+    lb_policy: ROUND_ROBIN
+    http2_protocol_options: {}
+    load_assignment:
+      cluster_name: {{ name }}
+      endpoints:
+      - lb_endpoints:
+        - endpoint:
+            address:
+              socket_address:
+                address: {{ host }}
+                port_value: {{ port }}
+{% endmacro %}
+admin:
+  address:
+    socket_address:
+      address: 127.0.0.1
+      port_value: {{ app_envoy_admin_port }}
+
+static_resources:
+  listeners:
+{% for listener in app_envoy_listeners %}
+{# Auth chains apply to TLS listeners only, because Envoy picks the chain by #}
+{# the SNI of the TLS handshake.                                             #}
+{% set chains = app_envoy_auth_chains if listener.tls_enabled | default(false) else [] %}
+{% set sni = chains | selectattr('server_names', 'defined') | selectattr('server_names') | list | length > 0 %}
+  - name: {{ listener.name }}_listener
+    address:
+      socket_address:
+        address: {{ app_envoy_listen_address | to_json }}
+        port_value: {{ listener.port }}
+{% if sni %}
+    # The TLS inspector detects the SNI, which Envoy needs to pick a filter
+    # chain by server name.
+    listener_filters:
+    - name: envoy.filters.listener.tls_inspector
+      typed_config:
+        "@type": type.googleapis.com/envoy.extensions.filters.listener.tls_inspector.v3.TlsInspector
+{% endif %}
+    filter_chains:
+{% for chain in chains %}
+{{ filter_chain(listener, chain.name, chain.auth | default('none'), chain.server_names | default([]), false) | trim('\n') }}
+{% else %}
+{{ filter_chain(listener, '', 'global', [], false) | trim('\n') }}
+{% endfor %}
+{% if app_envoy_http3_enabled and listener.tls_enabled | default(false) %}
+  - name: {{ listener.name }}_quic_listener
+    address:
+      socket_address:
+        protocol: UDP
+        address: {{ app_envoy_listen_address | to_json }}
+        port_value: {{ listener.port }}
+    udp_listener_config:
+      quic_options: {}
+      downstream_socket_config:
+        prefer_gro: true
+    filter_chains:
+{% for chain in chains %}
+{{ filter_chain(listener, chain.name, chain.auth | default('none'), chain.server_names | default([]), true) | trim('\n') }}
+{% else %}
+{{ filter_chain(listener, '', 'global', [], true) | trim('\n') }}
+{% endfor %}
+{% endif %}
+{% endfor %}
+
+  clusters:
+{% for service in app_envoy_services %}
+{% set websocket = service.websocket | default({}) %}
+{{ service_cluster(service.cluster, service.backend_host | default('127.0.0.1'), service.backend_port) | trim('\n') }}
+{% if service.cluster_health_check | default('http') != 'none' %}
+    health_checks:
+    - timeout: 5s
+      interval: 30s
+      unhealthy_threshold: 2
+      healthy_threshold: 1
+{% if service.cluster_health_check | default('http') == 'grpc' %}
+      grpc_health_check: {}
+{% else %}
+      http_health_check:
+        path: "{{ service.health_check_path | default('/health') }}"
+        request_headers_to_add:
+        - header:
+            key: "Content-Type"
+            value: "application/json"
+{% endif %}
+{% endif %}
+{% if websocket.enabled | default(false) %}
+{{ service_cluster(websocket.cluster, service.backend_host | default('127.0.0.1'), websocket.backend_port) | trim('\n') }}
+{% endif %}
+{% endfor %}
+{% if app_envoy_ext_authz_enabled %}
+{{ grpc_cluster(app_envoy_ext_authz_cluster_name, app_envoy_ext_authz_host, app_envoy_ext_authz_port) | trim('\n') }}
+{% endif %}
+{% if app_envoy_als_enabled %}
+{{ grpc_cluster(app_envoy_als_cluster_name, app_envoy_als_host, app_envoy_als_port) | trim('\n') }}
+{% endif %}

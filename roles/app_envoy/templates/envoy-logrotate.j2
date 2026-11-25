@@ -1,0 +1,10 @@
+# Managed by Ansible, do not edit.
+{{ app_envoy_access_log_path }} {
+    daily
+    rotate 7
+    compress
+    delaycompress
+    missingok
+    notifempty
+    copytruncate
+}

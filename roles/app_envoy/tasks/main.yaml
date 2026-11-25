@@ -1,0 +1,16 @@
+---
+- name: Check the variables
+  ansible.builtin.include_tasks: validate.yaml
+
+- name: Install Envoy
+  ansible.builtin.include_tasks: install.yaml
+
+- name: Obtain the certificate with certbot
+  ansible.builtin.include_tasks: certbot.yaml
+  when: app_envoy_certbot_enabled
+
+- name: Configure Envoy
+  ansible.builtin.include_tasks: config.yaml
+
+- name: Run Envoy
+  ansible.builtin.include_tasks: service.yaml
