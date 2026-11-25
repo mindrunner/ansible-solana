@@ -1,0 +1,44 @@
+---
+argument_specs:
+  main:
+    short_description: Prepares a host for a Solana client
+    description:
+      - Creates the account the client runs under, with read access to the journal and the Solana tools on its PATH.
+      - Creates the ledger, accounts and snapshot directories and raises the limits for open files and locked memory.
+      - The role does not install a client.
+    options:
+      solana_common_user:
+        type: str
+        default: "{{ solana_user | default('sol') }}"
+        description: Account the client runs under. The default is the shared variable C(solana_user), or C(sol).
+      solana_common_ledger_dir:
+        type: path
+        default: /mnt/ledger
+        description: Ledger directory. The role creates it and gives it to the account.
+      solana_common_accounts_dirs:
+        type: list
+        elements: path
+        default: []
+        description: Accounts directories. The role creates them and gives them to the account.
+      solana_common_snapshots_dir:
+        type: str
+        default: ""
+        description: Snapshot directory. The role creates it and gives it to the account. Empty means the role does not manage one.
+      solana_common_snapshots_dir_mode:
+        type: str
+        default: "0755"
+        description: Mode of the snapshot directory.
+      solana_common_limits_domain:
+        type: str
+        default: "{{ solana_common_user }}"
+        description: Who the limits apply to, in the syntax of C(limits.conf). V(*) means every account on the host.
+      solana_common_nofile_limit:
+        type: int
+        default: 2000000
+        description: Limit of open files. It only applies when the sysctl C(fs.nr_open) is at least as high.
+      solana_common_memlock_limit:
+        type: str
+        default: unlimited
+        description:
+          - Limit of locked memory in KB, or V(unlimited).
+          - Tools such as C(agave-ledger-tool) use io_uring and fail under the default of 8 MB when they are run from a login session.
