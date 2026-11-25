@@ -1,0 +1,67 @@
+---
+- name: Check the checksums of the releases
+  ansible.builtin.assert:
+    that:
+      - not app_validator_ha_manager_enabled | bool or app_validator_ha_manager_checksum is match('^sha256:[0-9a-f]{64}$')
+      - not app_validator_ha_failover_enabled | bool or app_validator_ha_failover_checksum is match('^sha256:[0-9a-f]{64}$')
+    fail_msg: >-
+      Set app_validator_ha_manager_checksum and app_validator_ha_failover_checksum to sha256:<64 hex digits>
+      of the release files behind the two download URLs.
+    quiet: true
+
+- name: Check the source of the active identity
+  ansible.builtin.assert:
+    that:
+      - app_validator_ha_passive_identity_keypair_path | length > 0
+      - >-
+        app_validator_ha_active_identity_key_name | length > 0
+        if _app_validator_ha_fetch_keys else app_validator_ha_active_identity_keypair_path | length > 0
+    fail_msg: >-
+      Set app_validator_ha_passive_identity_keypair_path, and for the active identity either
+      app_validator_ha_active_identity_keypair_path, a file on the host, or app_validator_ha_active_identity_key_name,
+      the name the key fetch command gets.
+    quiet: true
+
+# With fetched keys neither tool finds the active keypair on the host, so
+# both configurations name the public key instead.
+- name: Check the public key of the active identity
+  ansible.builtin.assert:
+    that: app_validator_ha_active_identity_pubkey | length > 0
+    fail_msg: >-
+      Set solana_identity_pubkey or app_validator_ha_active_identity_pubkey. With a key fetch command the
+      active keypair is not on the host, and the HA manager and the failover tool need its public key.
+    quiet: true
+  when:
+    - _app_validator_ha_fetch_keys
+    - app_validator_ha_manager_enabled | bool or app_validator_ha_failover_enabled | bool
+
+- name: Check the separate authorized voter
+  ansible.builtin.assert:
+    that:
+      - app_validator_ha_authorized_voter_keypair_path | length == 0 or app_validator_ha_authorized_voter_key_name | length > 0
+      - app_validator_ha_authorized_voter_key_name != app_validator_ha_active_identity_key_name
+    fail_msg: >-
+      With a key fetch command the authorized voter is fetched by name. Set app_validator_ha_authorized_voter_key_name
+      to its name, which has to differ from app_validator_ha_active_identity_key_name.
+    quiet: true
+  when: _app_validator_ha_fetch_keys
+
+- name: Check the RPC endpoints of the HA manager
+  ansible.builtin.assert:
+    that: app_validator_ha_manager_cluster_rpc_urls | length > 0 or app_validator_ha_rpc_url | length > 0
+    fail_msg: >-
+      Set solana_rpc_url, app_validator_ha_rpc_url or app_validator_ha_manager_cluster_rpc_urls.
+      The HA manager reads the gossip state of the cluster from these endpoints.
+    quiet: true
+  no_log: true
+  when: app_validator_ha_manager_enabled | bool
+
+- name: Check that the peers have an address in the inventory
+  ansible.builtin.assert:
+    that: item in hostvars and hostvars[item]['ansible_host'] is defined
+    fail_msg: >-
+      {{ item }} is in app_validator_ha_members, so it has to be a host of the inventory with ansible_host
+      set to its IPv4 address. The HA manager needs the address of every peer.
+    quiet: true
+  loop: "{{ _app_validator_ha_manager_peers | reject('equalto', _app_validator_ha_unreachable_peer_name) | list }}"
+  when: app_validator_ha_manager_enabled | bool

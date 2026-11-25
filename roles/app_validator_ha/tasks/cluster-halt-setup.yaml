@@ -1,0 +1,93 @@
+---
+# In check mode the unit of a first install is not there yet, and
+# systemd_service fails when it has to start a unit it cannot find.
+- name: Read the state of the unit
+  ansible.builtin.systemd_service:
+    name: atd
+  register: _app_validator_ha_unit
+
+# at runs the scheduled halt. Ansible needs setfacl from acl to run a task
+# as the unprivileged account when it connects as another non-root user.
+- name: Install at and acl
+  ansible.builtin.apt:
+    name:
+      - at
+      - acl
+    state: present
+
+- name: Enable and start atd
+  ansible.builtin.systemd_service:
+    name: atd
+    enabled: true
+    state: started
+  when: not ansible_check_mode or _app_validator_ha_unit.status.LoadState != 'not-found'
+
+- name: Create the state directories of the cluster halt
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ app_validator_ha_user }}"
+    group: "{{ app_validator_ha_group }}"
+    mode: "0755"
+  loop:
+    - "{{ app_validator_ha_cluster_halt_stamp_path | dirname }}"
+    - "{{ app_validator_ha_cluster_halt_log_path | dirname }}"
+
+- name: Install the cluster halt script
+  ansible.builtin.template:
+    src: bin/cluster-halt.sh.j2
+    dest: "{{ _app_validator_ha_cluster_halt_script }}"
+    owner: "{{ app_validator_ha_user }}"
+    group: "{{ app_validator_ha_group }}"
+    mode: "0755"
+
+- name: Run the preflight of the cluster halt script
+  ansible.builtin.command:
+    argv:
+      - "{{ _app_validator_ha_cluster_halt_script }}"
+      - preflight
+    chdir: "{{ app_validator_ha_home }}"
+  become: true
+  become_user: "{{ app_validator_ha_user }}"
+  changed_when: false
+
+# The script calls sudo systemctl. Ansible gives the task a terminal, so
+# with a password prompt sudo would wait on it for ever.
+- name: Try sudo systemctl as the account without a password
+  ansible.builtin.command:
+    argv:
+      - sudo
+      - -n
+      - systemctl
+      - --version
+  become: true
+  become_user: "{{ app_validator_ha_user }}"
+  register: _app_validator_ha_sudo
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Check that the account can run sudo systemctl without a password
+  ansible.builtin.assert:
+    that: _app_validator_ha_sudo.rc == 0
+    fail_msg: >-
+      The account {{ app_validator_ha_user }} cannot run "sudo systemctl" without a password,
+      and the cluster halt script needs that. Add a sudoers rule for the account,
+      or set app_validator_ha_cluster_halt_enabled to false.
+    quiet: true
+
+# During a cluster restart the stamp stays: it keeps the HA manager down
+# until the cluster is back.
+- name: Clear the stamp of an earlier cluster halt
+  ansible.builtin.command:
+    argv:
+      - "{{ _app_validator_ha_cluster_halt_script }}"
+      - reset
+    chdir: "{{ app_validator_ha_home }}"
+  become: true
+  become_user: "{{ app_validator_ha_user }}"
+  register: _app_validator_ha_cluster_halt_reset
+  changed_when: "'removed stamp file' in _app_validator_ha_cluster_halt_reset.stdout"
+  when:
+    - not app_validator_ha_cluster_halt_schedule_enabled | bool
+    - not app_validator_ha_cluster_restart | bool

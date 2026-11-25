@@ -1,0 +1,19 @@
+# Managed by Ansible, do not edit.
+[Unit]
+Description=Solana Validator High Availability Manager
+After=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+Restart=always
+RestartSec=5
+User={{ app_validator_ha_user }}
+Group={{ app_validator_ha_group }}
+WorkingDirectory={{ app_validator_ha_home }}
+Environment="PATH=/bin:/usr/bin:/usr/local/bin:{{ app_validator_ha_solana_bin_dir }}"
+ExecStart={{ app_validator_ha_bin_dir }}/solana-validator-ha run --config {{ _app_validator_ha_manager_config }}
+
+[Install]
+WantedBy=multi-user.target
+

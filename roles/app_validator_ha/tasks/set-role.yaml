@@ -1,0 +1,16 @@
+---
+- name: Create the directory of the scripts
+  ansible.builtin.file:
+    path: "{{ app_validator_ha_bin_dir }}"
+    state: directory
+    owner: "{{ app_validator_ha_user }}"
+    group: "{{ app_validator_ha_group }}"
+    mode: "0755"
+
+- name: Install the identity switch script
+  ansible.builtin.template:
+    src: bin/ha-set-role.sh.j2
+    dest: "{{ _app_validator_ha_set_role_script }}"
+    owner: "{{ app_validator_ha_user }}"
+    group: "{{ app_validator_ha_group }}"
+    mode: "0755"

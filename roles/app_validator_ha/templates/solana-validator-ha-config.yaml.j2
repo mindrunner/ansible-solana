@@ -1,0 +1,52 @@
+# Managed by Ansible, do not edit.
+{% set cluster_rpc_urls = app_validator_ha_manager_cluster_rpc_urls if (app_validator_ha_manager_cluster_rpc_urls | length > 0) else [app_validator_ha_rpc_url] %}
+log:
+  level: {{ app_validator_ha_manager_log_level }}
+  format: {{ app_validator_ha_manager_log_format }}
+
+validator:
+  name: {{ inventory_hostname }}
+  rpc_url: {{ app_validator_ha_manager_rpc_url }}
+  identities:
+{% if _app_validator_ha_fetch_keys %}
+    active_pubkey: {{ app_validator_ha_active_identity_pubkey }}
+{% else %}
+    active: {{ app_validator_ha_active_identity_keypair_path }}
+{% endif %}
+    passive: {{ app_validator_ha_passive_identity_keypair_path }}
+
+prometheus:
+  port: {{ app_validator_ha_manager_prometheus_port }}
+  static_labels:
+    cluster: {{ app_validator_ha_cluster }}
+    validator: {{ inventory_hostname }}
+
+cluster:
+  name: {{ app_validator_ha_cluster }}
+  rpc_urls:
+{% for url in cluster_rpc_urls %}
+    - {{ url }}
+{% endfor %}
+
+failover:
+  dry_run: {{ app_validator_ha_manager_dry_run | bool | lower }}
+  poll_interval_duration: {{ app_validator_ha_manager_poll_interval }}
+  leaderless_samples_threshold: {{ app_validator_ha_manager_leaderless_threshold }}
+  peers:
+{% for peer in _app_validator_ha_manager_peers %}
+    {{ peer }}:
+      ip: {{ _app_validator_ha_unreachable_peer_ip if peer == _app_validator_ha_unreachable_peer_name else hostvars[peer]['ansible_host'] }}
+{% endfor %}
+  active:
+    command: {{ _app_validator_ha_set_role_script }}
+    args: ["active"]
+    hooks:
+      pre: []
+      post: []
+  passive:
+    command: {{ _app_validator_ha_set_role_script }}
+    args: ["passive"]
+    hooks:
+      pre: []
+      post: []
+

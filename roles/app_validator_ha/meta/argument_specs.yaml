@@ -1,0 +1,466 @@
+---
+argument_specs:
+  main:
+    short_description: Installs an HA manager and a failover tool for a Solana validator
+    description:
+      - Installs pinned releases of solana-validator-ha and solana-validator-failover with their configuration.
+      - Installs the script C(ha-set-role.sh), which both tools call to switch the validator between its active and its passive identity.
+      - Can install C(cluster-halt.sh), which switches the node to its passive identity at a set time.
+      - The scripts change the identity of a staked validator. Read the description of every variable you set.
+    options:
+      app_validator_ha_user:
+        type: str
+        default: "{{ solana_user | default('sol') }}"
+        description:
+          - Account the validator runs under. The scripts and the HA manager run as this account. It has to exist.
+          - The default is the shared variable C(solana_user), or C(sol).
+      app_validator_ha_group:
+        type: str
+        default: "{{ app_validator_ha_user }}"
+        description: Group of the account.
+      app_validator_ha_home:
+        type: path
+        default: "/home/{{ app_validator_ha_user }}"
+        description: Home directory of the account.
+      app_validator_ha_bin_dir:
+        type: path
+        default: "{{ app_validator_ha_home }}/.local/bin"
+        description:
+          - Directory that gets the two binaries and the scripts.
+          - The failover wrapper calls C(solana-validator-failover) by name, so the directory has to be in the C(PATH) of the account.
+      app_validator_ha_solana_bin_dir:
+        type: path
+        default: "{{ app_validator_ha_home }}/.local/share/solana/install/active_release/bin"
+        description: Directory that holds the validator binary, C(solana-keygen) and C(agave-ledger-tool).
+      app_validator_ha_client:
+        type: str
+        default: agave
+        choices:
+          - agave
+          - firedancer
+        description:
+          - Validator client on the host. It decides which commands switch the identity and manage the authorized voters.
+          - V(agave) calls C(agave-validator), V(firedancer) calls C(firedancer).
+      app_validator_ha_firedancer_version:
+        type: str
+        default: ""
+        description:
+          - Version of Firedancer on the host, such as C(v26.10.8). Only read with O(app_validator_ha_client=firedancer).
+          - From 26.10 on the script hands the tower file to C(firedancer set-identity) with C(--vote-history-file).
+          - Empty, or a version the script cannot read, counts as older than 26.10.
+      app_validator_ha_firedancer_config_path:
+        type: path
+        default: "{{ app_validator_ha_home }}/.config/firedancer/config.toml"
+        description: Configuration file of Firedancer. Only read with O(app_validator_ha_client=firedancer).
+      app_validator_ha_unit:
+        type: str
+        default: "{{ solana_unit | default('firedancer.service' if app_validator_ha_client == 'firedancer' else 'agave.service') }}"
+        description:
+          - Systemd unit of the validator. If the switch to the passive identity fails, the script restarts this unit, or stops it.
+          - The default is the shared variable C(solana_unit), or the unit name that fits O(app_validator_ha_client).
+      app_validator_ha_cluster:
+        type: str
+        default: "{{ solana_cluster | default('mainnet-beta') }}"
+        description: Cluster the node is on. Both tools get it. The default is the shared variable C(solana_cluster), or C(mainnet-beta).
+      app_validator_ha_rpc_url:
+        type: str
+        default: "{{ solana_rpc_url | default('') }}"
+        no_log: true
+        description:
+          - RPC endpoint of the cluster. The default is the shared variable C(solana_rpc_url).
+          - The HA manager uses it if O(app_validator_ha_manager_cluster_rpc_urls) is empty, and it is the default of
+            O(app_validator_ha_failover_cluster_rpc_url).
+      app_validator_ha_rpc_bind_address:
+        type: str
+        default: 127.0.0.1
+        description: Address the RPC port of the validator on this host listens on. The identity switch script asks it for health and identity.
+      app_validator_ha_rpc_port:
+        type: int
+        default: 8899
+        description: RPC port of the validator on this host.
+      app_validator_ha_ledger_dir:
+        type: path
+        default: /mnt/ledger
+        description: Ledger directory of the validator.
+      app_validator_ha_tower_dir:
+        type: path
+        default: /mnt/ledger
+        description: Directory that holds the tower file or the vote history file.
+      app_validator_ha_tower_file_name:
+        type: str
+        default: tower-1_9-%s.bin
+        description:
+          - Name of the tower file, with C(%s) in place of the public key of the active identity.
+          - On a cluster that runs Alpenglow the file is C(vote_history-%s.bin).
+      app_validator_ha_cluster_restart:
+        type: bool
+        default: false
+        description:
+          - Set this while the cluster is restarted and the validator waits for the supermajority.
+          - The switch to the active identity then does not ask the RPC port for health first, the role does not start the HA manager,
+            and the stamp of an executed cluster halt stays.
+      app_validator_ha_members:
+        type: list
+        elements: str
+        default: []
+        description:
+          - Inventory names of all nodes that share the active identity, this host included. Set the same list on every member.
+          - The other members become the peers of this node. The HA manager needs their IPv4 address and takes it from their C(ansible_host).
+          - The failover tool connects to a peer by its inventory name, so the names have to resolve between the hosts.
+          - With fewer than two members the role installs no HA manager configuration, unless
+            O(app_validator_ha_manager_unreachable_peer_enabled) is set.
+      app_validator_ha_key_fetch_command:
+        type: str
+        default: "{{ solana_key_fetch_command | default('') }}"
+        description:
+          - Command that fetches a keypair for the length of one switch. It gets C(KEY_NAME) and C(KEY_FILE) in its environment.
+          - The default is the shared variable C(solana_key_fetch_command). Empty means the keypairs are files on the host.
+          - If it is set, the active identity and a separate authorized voter are fetched by name and never stay on the host.
+      app_validator_ha_active_identity_key_name:
+        type: str
+        default: staked-identity
+        description: Name of the active identity that the fetch command gets as C(KEY_NAME).
+      app_validator_ha_active_identity_keypair_path:
+        type: path
+        default: "{{ app_validator_ha_home }}/.config/agave/staked-identity.json"
+        description: Keypair of the active identity on the host. Only read if O(app_validator_ha_key_fetch_command) is empty.
+      app_validator_ha_active_identity_pubkey:
+        type: str
+        default: "{{ solana_identity_pubkey | default('') }}"
+        description:
+          - Public key of the active identity. The default is the shared variable C(solana_identity_pubkey).
+          - Required with O(app_validator_ha_key_fetch_command), because both tools then get the public key instead of the keypair file.
+      app_validator_ha_passive_identity_keypair_path:
+        type: path
+        default: "{{ app_validator_ha_home }}/.config/agave/unstaked-identity.json"
+        description: Keypair of the passive identity on the host. Every node has its own.
+      app_validator_ha_authorized_voter_key_name:
+        type: str
+        default: ""
+        description:
+          - Name of a separate authorized voter key that the fetch command gets as C(KEY_NAME).
+          - Empty means the active identity is the authorized voter. Only read if O(app_validator_ha_key_fetch_command) is set.
+      app_validator_ha_authorized_voter_keypair_path:
+        type: path
+        default: ""
+        description:
+          - Keypair of a separate authorized voter on the host.
+          - Empty means the active identity is the authorized voter. Only read if O(app_validator_ha_key_fetch_command) is empty.
+      app_validator_ha_authorized_voter_add_identity:
+        type: bool
+        default: false
+        description:
+          - With a separate authorized voter, also add the active identity as an authorized voter on the switch to active.
+          - This is for the time in which you move the vote account from the separate voter back to the identity.
+      app_validator_ha_manage_authorized_voters:
+        type: bool
+        default: true
+        description:
+          - The script adds the authorized voter on the switch to active and removes all authorized voters on the switch to passive.
+          - Set it to V(false) for a node that produces blocks with the identity but does not vote.
+      app_validator_ha_manage_vote_history:
+        type: bool
+        default: true
+        description:
+          - The script looks for the tower file before the switch to active. With Firedancer from 26.10 on it hands the file to
+            C(set-identity). With Agave it adds C(--do-not-require-vote-history) if the file is missing and the binary knows the flag.
+          - V(false) switches the identity without looking at the file.
+      app_validator_ha_manager_enabled:
+        type: bool
+        default: true
+        description: Install solana-validator-ha, the HA manager that promotes a passive node when no member is active.
+      app_validator_ha_manager_service_enabled:
+        type: bool
+        default: true
+        description:
+          - Enable the unit of the HA manager, and restart it when its binary or its configuration changes.
+          - V(false) installs everything and leaves the unit disabled.
+      app_validator_ha_manager_service_state:
+        type: str
+        default: "{{ 'started' if app_validator_ha_manager_service_enabled | bool else 'stopped' }}"
+        choices:
+          - started
+          - stopped
+        description: State of the unit of the HA manager. The role leaves the unit alone after an executed cluster halt and during a cluster restart.
+      app_validator_ha_manager_unreachable_peer_enabled:
+        type: bool
+        default: false
+        description:
+          - Workaround for a node without another member. The role sets the HA manager up only for a node that has a peer.
+          - V(true) gives such a node one peer named C(dummy-offline) at 192.0.2.1, an address that never answers.
+          - The HA manager then sees no active peer and promotes the node on its own. Never set it on a node that has a real peer somewhere.
+      app_validator_ha_manager_version:
+        type: str
+        default: "0.1.27"
+        description: Release of solana-validator-ha, without the leading C(v).
+      app_validator_ha_manager_download_url:
+        type: str
+        default: >-
+          https://github.com/SOL-Strategies/solana-validator-ha/releases/download/v{{ app_validator_ha_manager_version
+          }}/solana-validator-ha-{{ app_validator_ha_manager_version }}-linux-amd64.gz
+        description: URL of the gzipped binary of O(app_validator_ha_manager_version). The default is the x86_64 build.
+      app_validator_ha_manager_checksum:
+        type: str
+        default: sha256:048ce1c90ac5b410caf6c185fd50c9dfb8046a5e766b674a9408daf8f5f16b34
+        description: Checksum of the file behind O(app_validator_ha_manager_download_url), as C(sha256:<hex>).
+      app_validator_ha_manager_config_dir:
+        type: path
+        default: "{{ app_validator_ha_home }}/.config/solana-validator-ha"
+        description: Directory of the configuration file of the HA manager.
+      app_validator_ha_manager_rpc_url:
+        type: str
+        default: "http://localhost:{{ app_validator_ha_rpc_port }}"
+        description: URL under which the HA manager reaches the RPC port of the validator on this host.
+      app_validator_ha_manager_cluster_rpc_urls:
+        type: list
+        elements: str
+        default: []
+        no_log: true
+        description:
+          - RPC endpoints from which the HA manager reads the gossip state of the cluster. Several endpoints cover the outage of one.
+          - Empty means O(app_validator_ha_rpc_url) alone.
+      app_validator_ha_manager_prometheus_port:
+        type: int
+        default: 9099
+        description: Port on which the HA manager serves its Prometheus metrics.
+      app_validator_ha_manager_poll_interval:
+        type: str
+        default: 5s
+        description: How often the HA manager reads the gossip state and decides.
+      app_validator_ha_manager_leaderless_threshold:
+        type: int
+        default: 3
+        description: Number of polls in a row without an active member after which the HA manager starts a failover.
+      app_validator_ha_manager_dry_run:
+        type: bool
+        default: false
+        description: The HA manager logs the switch commands and does not run them.
+      app_validator_ha_manager_log_level:
+        type: str
+        default: info
+        choices:
+          - debug
+          - info
+          - warn
+          - error
+          - fatal
+        description: Log level of the HA manager.
+      app_validator_ha_manager_log_format:
+        type: str
+        default: text
+        choices:
+          - text
+          - logfmt
+          - json
+        description: Log format of the HA manager.
+      app_validator_ha_failover_enabled:
+        type: bool
+        default: true
+        description: Install solana-validator-failover, the tool for a planned handover between two members, with its wrapper C(failover).
+      app_validator_ha_failover_version:
+        type: str
+        default: "0.1.28"
+        description:
+          - Release of solana-validator-failover, without the leading C(v).
+          - Stay on 0.1. The README of 0.2.0 says to remove C(validator.tower) from the configuration, and this role writes it.
+      app_validator_ha_failover_download_url:
+        type: str
+        default: >-
+          https://github.com/SOL-Strategies/solana-validator-failover/releases/download/v{{ app_validator_ha_failover_version
+          }}/solana-validator-failover-{{ app_validator_ha_failover_version }}-linux-amd64.gz
+        description: URL of the gzipped binary of O(app_validator_ha_failover_version). The default is the x86_64 build.
+      app_validator_ha_failover_checksum:
+        type: str
+        default: sha256:d262f910acf9b54642f745238c7d6dfd5012940ed2f9afa2b2f420b4c8d436d0
+        description: Checksum of the file behind O(app_validator_ha_failover_download_url), as C(sha256:<hex>).
+      app_validator_ha_failover_config_dir:
+        type: path
+        default: "{{ app_validator_ha_home }}/solana-validator-failover"
+        description: Directory of the configuration file of the failover tool. The default is where the tool looks for it.
+      app_validator_ha_failover_validator_bin:
+        type: str
+        default: ""
+        description: Value of C(validator.bin). Empty means the binary that fits O(app_validator_ha_client).
+      app_validator_ha_failover_validator_name:
+        type: str
+        default: ""
+        description: Value of C(validator.name), the name the tool shows for this node. Empty leaves it to the tool.
+      app_validator_ha_failover_cluster_rpc_url:
+        type: str
+        default: "{{ app_validator_ha_rpc_url }}"
+        no_log: true
+        description: Value of C(validator.cluster_rpc_url). Empty leaves it out.
+      app_validator_ha_failover_average_slot_duration:
+        type: str
+        default: ""
+        description: Value of C(validator.average_slot_duration), such as C(400ms). Empty leaves it to the tool.
+      app_validator_ha_failover_public_ip:
+        type: str
+        default: ""
+        description: Value of C(validator.public_ip). Empty leaves it out.
+      app_validator_ha_failover_identity_active:
+        type: str
+        default: ""
+        description:
+          - Value of C(validator.identities.active), if the failover tool should get another file than
+            O(app_validator_ha_active_identity_keypair_path).
+          - With a key fetch command the default configuration has no active keypair file.
+      app_validator_ha_failover_identity_active_pubkey:
+        type: str
+        default: ""
+        description:
+          - Value of C(validator.identities.active_pubkey). Empty means O(app_validator_ha_active_identity_pubkey) with a key
+            fetch command, and no entry without one.
+      app_validator_ha_failover_identity_passive:
+        type: str
+        default: "{{ app_validator_ha_passive_identity_keypair_path }}"
+        description: Value of C(validator.identities.passive). Empty leaves it out.
+      app_validator_ha_failover_identity_passive_pubkey:
+        type: str
+        default: ""
+        description: Value of C(validator.identities.passive_pubkey). Empty leaves it out.
+      app_validator_ha_failover_rpc_address:
+        type: str
+        default: "http://localhost:{{ app_validator_ha_rpc_port }}"
+        description: URL under which the failover tool reaches the RPC port of the validator on this host.
+      app_validator_ha_failover_tower_auto_empty_when_passive:
+        type: bool
+        default: false
+        description: Value of C(validator.tower.auto_empty_when_passive). A passive node then deletes its tower file before it waits for a handover.
+      app_validator_ha_failover_consensus_mode:
+        type: str
+        default: ""
+        choices:
+          - ""
+          - tower
+          - alpenglow
+        description:
+          - Value of C(validator.failover.consensus.mode). Empty leaves it to the tool, which then uses C(tower).
+          - Set V(alpenglow) on a cluster that runs Alpenglow, on all members alike.
+      app_validator_ha_failover_server_port:
+        type: int
+        default: 9898
+        description: UDP port on which a passive node waits for the handover. Every member uses the same port.
+      app_validator_ha_failover_server_heartbeat_interval:
+        type: str
+        default: ""
+        description: Value of C(validator.failover.server.heartbeat_interval). Empty leaves it out.
+      app_validator_ha_failover_server_stream_timeout:
+        type: str
+        default: ""
+        description: Value of C(validator.failover.server.stream_timeout). Empty leaves it out.
+      app_validator_ha_failover_tls:
+        type: dict
+        default: {}
+        description: Content of C(validator.failover.tls), written as you give it. Empty leaves it out.
+      app_validator_ha_failover_set_identity_active_cmd_template:
+        type: str
+        default: ""
+        description: Command the failover tool runs to make this node active. Empty means C(ha-set-role.sh active).
+      app_validator_ha_failover_set_identity_passive_cmd_template:
+        type: str
+        default: ""
+        description: Command the failover tool runs to make this node passive. Empty means C(ha-set-role.sh passive).
+      app_validator_ha_failover_peers_config:
+        type: dict
+        default: {}
+        description:
+          - Content of C(validator.failover.peers), written as you give it. Each key is the name of a peer, with C(address) as host and port.
+          - Empty means the other entries of O(app_validator_ha_members), each at its inventory name and O(app_validator_ha_failover_server_port).
+      app_validator_ha_failover_min_time_to_leader_slot:
+        type: str
+        default: 1m
+        description: The active node starts a handover only if its next leader slot is at least this far away.
+      app_validator_ha_failover_monitor:
+        type: dict
+        default: {}
+        description: Content of C(validator.failover.monitor), written as you give it. Empty leaves it to the two variables that follow.
+      app_validator_ha_failover_monitor_credit_samples_count:
+        type: str
+        default: ""
+        description: Value of C(validator.failover.monitor.credit_samples.count). Empty leaves it to the tool.
+      app_validator_ha_failover_monitor_credit_samples_interval:
+        type: str
+        default: ""
+        description: Value of C(validator.failover.monitor.credit_samples.interval). Empty leaves it to the tool.
+      app_validator_ha_failover_hooks:
+        type: dict
+        default: {}
+        description: Content of C(validator.failover.hooks), written as you give it. Empty leaves it out.
+      app_validator_ha_failover_rollback:
+        type: dict
+        default: {}
+        description: Content of C(validator.failover.rollback), written as you give it. Empty leaves it out.
+      app_validator_ha_failover_update_check_on_startup:
+        type: bool
+        description: Value of C(update.check_on_startup). Not set leaves it to the tool.
+      app_validator_ha_failover_run_config_path:
+        type: str
+        default: ""
+        description: The wrapper passes this as C(--config). Empty leaves the option out.
+      app_validator_ha_failover_run_log_level:
+        type: str
+        default: ""
+        description: The wrapper passes this as C(--log-level). Empty leaves the option out.
+      app_validator_ha_failover_run_no_update_check:
+        type: bool
+        default: false
+        description: The wrapper passes C(--no-update-check).
+      app_validator_ha_failover_run_not_a_drill:
+        type: bool
+        default: true
+        description: The wrapper passes C(--not-a-drill), so a run hands the identity over for real. V(false) makes every run a drill.
+      app_validator_ha_failover_run_no_wait_for_healthy:
+        type: bool
+        default: false
+        description: The wrapper passes C(--no-wait-for-healthy).
+      app_validator_ha_failover_run_no_min_time_to_leader_slot:
+        type: bool
+        default: false
+        description: The wrapper passes C(--no-min-time-to-leader-slot).
+      app_validator_ha_failover_run_skip_tower_sync:
+        type: bool
+        default: false
+        description: The wrapper passes C(--skip-tower-sync).
+      app_validator_ha_failover_run_yes:
+        type: bool
+        default: false
+        description: The wrapper passes C(--yes), which skips every confirmation.
+      app_validator_ha_failover_run_rollback_enabled:
+        type: bool
+        default: false
+        description: The wrapper passes C(--rollback-enabled).
+      app_validator_ha_failover_run_to_peer:
+        type: str
+        default: ""
+        description: The wrapper passes this as C(--to-peer). Empty leaves the option out.
+      app_validator_ha_failover_run_extra_args:
+        type: list
+        elements: str
+        default: []
+        description: Further arguments the wrapper passes to C(solana-validator-failover run).
+      app_validator_ha_cluster_halt_enabled:
+        type: bool
+        default: false
+        description:
+          - Install C(cluster-halt.sh) and the C(at) package, for a cluster that is stopped at an agreed time.
+          - The account needs C(sudo) without a password for C(systemctl).
+      app_validator_ha_cluster_halt_schedule_enabled:
+        type: bool
+        default: false
+        description:
+          - V(true) schedules the halt at O(app_validator_ha_cluster_halt_at). At that time the node stops and disables the HA manager,
+            switches to its passive identity and writes a stamp file.
+          - V(false) cancels a scheduled halt and removes the stamp, unless O(app_validator_ha_cluster_restart) is set.
+      app_validator_ha_cluster_halt_at:
+        type: str
+        default: ""
+        description: Time of the halt in UTC, written as C(YYYY-MM-DD HH:MM:SS). Required with O(app_validator_ha_cluster_halt_schedule_enabled).
+      app_validator_ha_cluster_halt_stamp_path:
+        type: path
+        default: /var/lib/solana/cluster-halt.executed
+        description: Stamp file of an executed halt. While it exists the role does not start the HA manager.
+      app_validator_ha_cluster_halt_log_path:
+        type: path
+        default: /var/log/solana/cluster-halt.log
+        description: Log file of C(cluster-halt.sh).

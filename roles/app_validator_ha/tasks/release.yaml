@@ -1,0 +1,33 @@
+---
+- name: "Create the release directory of {{ _app_validator_ha_release.name }}"
+  ansible.builtin.file:
+    path: "{{ _app_validator_ha_release.dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: "Download {{ _app_validator_ha_release.name }}"
+  ansible.builtin.get_url:
+    url: "{{ _app_validator_ha_release.url }}"
+    dest: "{{ _app_validator_ha_release.dir }}/{{ _app_validator_ha_release.name }}.gz"
+    checksum: "{{ _app_validator_ha_release.checksum }}"
+    owner: root
+    group: root
+    mode: "0644"
+
+# The release is one gzipped binary, which unarchive does not unpack.
+- name: "Unpack {{ _app_validator_ha_release.name }}"
+  ansible.builtin.command:
+    argv:
+      - gzip
+      - --decompress
+      - --keep
+      - "{{ _app_validator_ha_release.dir }}/{{ _app_validator_ha_release.name }}.gz"
+    creates: "{{ _app_validator_ha_release.dir }}/{{ _app_validator_ha_release.name }}"
+
+# In check mode a new release is not unpacked, so there is nothing to install yet.
+- name: "Look for the unpacked {{ _app_validator_ha_release.name }}"
+  ansible.builtin.stat:
+    path: "{{ _app_validator_ha_release.dir }}/{{ _app_validator_ha_release.name }}"
+  register: _app_validator_ha_release_binary

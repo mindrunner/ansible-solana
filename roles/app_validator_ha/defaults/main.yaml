@@ -1,0 +1,102 @@
+---
+app_validator_ha_user: "{{ solana_user | default('sol') }}"
+app_validator_ha_group: "{{ app_validator_ha_user }}"
+app_validator_ha_home: "/home/{{ app_validator_ha_user }}"
+app_validator_ha_bin_dir: "{{ app_validator_ha_home }}/.local/bin"
+app_validator_ha_solana_bin_dir: "{{ app_validator_ha_home }}/.local/share/solana/install/active_release/bin"
+
+app_validator_ha_client: agave
+app_validator_ha_firedancer_version: ""
+app_validator_ha_firedancer_config_path: "{{ app_validator_ha_home }}/.config/firedancer/config.toml"
+app_validator_ha_unit: "{{ solana_unit | default('firedancer.service' if app_validator_ha_client == 'firedancer' else 'agave.service') }}"
+app_validator_ha_cluster: "{{ solana_cluster | default('mainnet-beta') }}"
+app_validator_ha_rpc_url: "{{ solana_rpc_url | default('') }}"
+app_validator_ha_rpc_bind_address: 127.0.0.1
+app_validator_ha_rpc_port: 8899
+app_validator_ha_ledger_dir: /mnt/ledger
+app_validator_ha_tower_dir: /mnt/ledger
+app_validator_ha_tower_file_name: tower-1_9-%s.bin
+app_validator_ha_cluster_restart: false
+app_validator_ha_members: []
+
+app_validator_ha_key_fetch_command: "{{ solana_key_fetch_command | default('') }}"
+app_validator_ha_active_identity_key_name: staked-identity
+app_validator_ha_active_identity_keypair_path: "{{ app_validator_ha_home }}/.config/agave/staked-identity.json"
+app_validator_ha_active_identity_pubkey: "{{ solana_identity_pubkey | default('') }}"
+app_validator_ha_passive_identity_keypair_path: "{{ app_validator_ha_home }}/.config/agave/unstaked-identity.json"
+app_validator_ha_authorized_voter_key_name: ""
+app_validator_ha_authorized_voter_keypair_path: ""
+app_validator_ha_authorized_voter_add_identity: false
+app_validator_ha_manage_authorized_voters: true
+app_validator_ha_manage_vote_history: true
+
+app_validator_ha_manager_enabled: true
+app_validator_ha_manager_service_enabled: true
+app_validator_ha_manager_service_state: "{{ 'started' if app_validator_ha_manager_service_enabled | bool else 'stopped' }}"
+app_validator_ha_manager_unreachable_peer_enabled: false
+app_validator_ha_manager_version: "0.1.27"
+app_validator_ha_manager_download_url: >-
+  https://github.com/SOL-Strategies/solana-validator-ha/releases/download/v{{ app_validator_ha_manager_version
+  }}/solana-validator-ha-{{ app_validator_ha_manager_version }}-linux-amd64.gz
+app_validator_ha_manager_checksum: sha256:048ce1c90ac5b410caf6c185fd50c9dfb8046a5e766b674a9408daf8f5f16b34
+app_validator_ha_manager_config_dir: "{{ app_validator_ha_home }}/.config/solana-validator-ha"
+app_validator_ha_manager_rpc_url: "http://localhost:{{ app_validator_ha_rpc_port }}"
+app_validator_ha_manager_cluster_rpc_urls: []
+app_validator_ha_manager_prometheus_port: 9099
+app_validator_ha_manager_poll_interval: 5s
+app_validator_ha_manager_leaderless_threshold: 3
+app_validator_ha_manager_dry_run: false
+app_validator_ha_manager_log_level: info
+app_validator_ha_manager_log_format: text
+
+app_validator_ha_failover_enabled: true
+# The README of 0.2.0 says to remove validator.tower from the configuration, and this role writes it.
+app_validator_ha_failover_version: "0.1.28"
+app_validator_ha_failover_download_url: >-
+  https://github.com/SOL-Strategies/solana-validator-failover/releases/download/v{{ app_validator_ha_failover_version
+  }}/solana-validator-failover-{{ app_validator_ha_failover_version }}-linux-amd64.gz
+app_validator_ha_failover_checksum: sha256:d262f910acf9b54642f745238c7d6dfd5012940ed2f9afa2b2f420b4c8d436d0
+app_validator_ha_failover_config_dir: "{{ app_validator_ha_home }}/solana-validator-failover"
+app_validator_ha_failover_validator_bin: ""
+app_validator_ha_failover_validator_name: ""
+app_validator_ha_failover_cluster_rpc_url: "{{ app_validator_ha_rpc_url }}"
+app_validator_ha_failover_average_slot_duration: ""
+app_validator_ha_failover_public_ip: ""
+app_validator_ha_failover_identity_active: ""
+app_validator_ha_failover_identity_active_pubkey: ""
+app_validator_ha_failover_identity_passive: "{{ app_validator_ha_passive_identity_keypair_path }}"
+app_validator_ha_failover_identity_passive_pubkey: ""
+app_validator_ha_failover_rpc_address: "http://localhost:{{ app_validator_ha_rpc_port }}"
+app_validator_ha_failover_tower_auto_empty_when_passive: false
+app_validator_ha_failover_consensus_mode: ""
+app_validator_ha_failover_server_port: 9898
+app_validator_ha_failover_server_heartbeat_interval: ""
+app_validator_ha_failover_server_stream_timeout: ""
+app_validator_ha_failover_tls: {}
+app_validator_ha_failover_set_identity_active_cmd_template: ""
+app_validator_ha_failover_set_identity_passive_cmd_template: ""
+app_validator_ha_failover_peers_config: {}
+app_validator_ha_failover_min_time_to_leader_slot: 1m
+app_validator_ha_failover_monitor: {}
+app_validator_ha_failover_monitor_credit_samples_count: ""
+app_validator_ha_failover_monitor_credit_samples_interval: ""
+app_validator_ha_failover_hooks: {}
+app_validator_ha_failover_rollback: {}
+app_validator_ha_failover_update_check_on_startup: null
+app_validator_ha_failover_run_config_path: ""
+app_validator_ha_failover_run_log_level: ""
+app_validator_ha_failover_run_no_update_check: false
+app_validator_ha_failover_run_not_a_drill: true
+app_validator_ha_failover_run_no_wait_for_healthy: false
+app_validator_ha_failover_run_no_min_time_to_leader_slot: false
+app_validator_ha_failover_run_skip_tower_sync: false
+app_validator_ha_failover_run_yes: false
+app_validator_ha_failover_run_rollback_enabled: false
+app_validator_ha_failover_run_to_peer: ""
+app_validator_ha_failover_run_extra_args: []
+
+app_validator_ha_cluster_halt_enabled: false
+app_validator_ha_cluster_halt_schedule_enabled: false
+app_validator_ha_cluster_halt_at: ""
+app_validator_ha_cluster_halt_stamp_path: /var/lib/solana/cluster-halt.executed
+app_validator_ha_cluster_halt_log_path: /var/log/solana/cluster-halt.log
