@@ -45,3 +45,18 @@ ln -s ../../../ops_key_scratch_sweep/templates/includes/key-scratch.sh.j2 \
 {% include 'includes/key-scratch.sh.j2' %}
 key_scratch_init "my-script"
 ```
+
+A script that gets its key from a key service calls `key_scratch_fetch` next:
+
+```jinja
+KEY_FETCH_COMMAND={{ my_role_key_fetch_command | quote }}
+key_scratch_fetch staked-identity
+solana balance "$tmpdir/staked-identity.json"
+```
+
+The fetch command is yours. It runs in the scratch directory with `KEY_NAME` and `KEY_FILE` in its environment and has to write the keypair to `KEY_FILE`. If the command fails or leaves no file, the script exits with an error. For a key service that answers over HTTPS, a script this short is enough:
+
+```sh
+#!/bin/sh
+exec curl --fail --silent --max-time 5 --output "$KEY_FILE" "https://keys.example.com/keys/$KEY_NAME"
+```

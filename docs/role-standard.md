@@ -107,6 +107,7 @@ You set `solana_user` once and can still override it for one role. `docs/shared-
 - A systemd unit gets its secrets through `EnvironmentFile`, never through `Environment=`.
 - A secret never appears on a command line.
 - Key material is read inside a tmpfs scratch directory, and a trap deletes the directory on exit. Scripts get both from the shared include of `ops_key_scratch_sweep` and do not write their own.
+- A role that needs a keypair reads it from `<role>_keypair_path`, a file on the host. If `<role>_key_fetch_command` is set, the role's script fetches the key into the scratch directory instead, with `key_scratch_fetch` from the same include. The variable defaults to the shared `solana_key_fetch_command`, so you set the command once for all roles.
 
 ## External software
 
