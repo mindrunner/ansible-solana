@@ -1,0 +1,57 @@
+---
+argument_specs:
+  main:
+    short_description: Exports data of the Harmonic dashboard API as Prometheus textfile metrics
+    options:
+      app_harmonic_exporter_state:
+        type: str
+        default: present
+        choices:
+          - present
+          - absent
+        description: V(absent) stops the timer and removes the units, the script, the configuration and the metrics file.
+      app_harmonic_exporter_api_key:
+        type: str
+        default: ""
+        no_log: true
+        description: Read-only API key of the Harmonic dashboard. It starts with C(hv_live_). Needed with the state V(present).
+      app_harmonic_exporter_textfile_dir:
+        type: str
+        default: ""
+        description:
+          - Directory of a Prometheus textfile collector. The exporter writes C(harmonic.prom) there. Needed with the state V(present).
+          - The directory has to exist and the exporter's account has to be able to write to it.
+      app_harmonic_exporter_textfile_group:
+        type: str
+        default: ""
+        description:
+          - Group that may write to O(app_harmonic_exporter_textfile_dir). The exporter's account is added to it.
+          - Leave it empty if the account can write to the directory another way.
+      app_harmonic_exporter_api_url:
+        type: str
+        default: https://dashboard.harmonic.gg/api/v1
+        description: Base URL of the API.
+      app_harmonic_exporter_interval:
+        type: str
+        default: 15min
+        description: Time between two runs, as a systemd time span. One run makes about 20 API calls.
+      app_harmonic_exporter_payout_lookback_days:
+        type: int
+        default: 180
+        description: Days of payout history a run reads.
+      app_harmonic_exporter_user:
+        type: str
+        default: harmonic-exporter
+        description: System account the exporter runs as. The role creates it.
+      app_harmonic_exporter_group:
+        type: str
+        default: harmonic-exporter
+        description: Primary group of that account. The role creates it.
+      app_harmonic_exporter_config_dir:
+        type: path
+        default: /etc/harmonic-exporter
+        description: Directory of the environment file with the API key.
+      app_harmonic_exporter_script_path:
+        type: path
+        default: /usr/local/bin/harmonic-exporter
+        description: Path of the exporter script.

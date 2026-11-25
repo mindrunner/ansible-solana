@@ -1,0 +1,12 @@
+---
+app_harmonic_exporter_state: present
+app_harmonic_exporter_api_key: ""
+app_harmonic_exporter_textfile_dir: ""
+app_harmonic_exporter_api_url: https://dashboard.harmonic.gg/api/v1
+app_harmonic_exporter_textfile_group: ""
+app_harmonic_exporter_interval: 15min
+app_harmonic_exporter_payout_lookback_days: 180
+app_harmonic_exporter_user: harmonic-exporter
+app_harmonic_exporter_group: harmonic-exporter
+app_harmonic_exporter_config_dir: /etc/harmonic-exporter
+app_harmonic_exporter_script_path: /usr/local/bin/harmonic-exporter

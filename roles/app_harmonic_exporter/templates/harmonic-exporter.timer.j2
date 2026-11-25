@@ -1,0 +1,12 @@
+# Managed by Ansible, do not edit.
+[Unit]
+Description=Run the Harmonic API textfile exporter every {{ app_harmonic_exporter_interval }}
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec={{ app_harmonic_exporter_interval }}
+RandomizedDelaySec=30s
+Unit=harmonic-exporter.service
+
+[Install]
+WantedBy=timers.target

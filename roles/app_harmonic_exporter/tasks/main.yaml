@@ -1,0 +1,8 @@
+---
+- name: Install the exporter
+  ansible.builtin.import_tasks: present.yaml
+  when: app_harmonic_exporter_state == 'present'
+
+- name: Remove the exporter
+  ansible.builtin.import_tasks: absent.yaml
+  when: app_harmonic_exporter_state == 'absent'
