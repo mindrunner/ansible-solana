@@ -1,0 +1,13 @@
+---
+app_svmgov_state: present
+app_svmgov_download_url: ""
+app_svmgov_checksum: ""
+app_svmgov_binary_src: ""
+app_svmgov_user: "{{ solana_user | default('sol') }}"
+app_svmgov_group: "{{ app_svmgov_user }}"
+app_svmgov_network: "{{ 'testnet' if solana_cluster | default('mainnet-beta') == 'testnet' else 'mainnet' }}"
+app_svmgov_operator_api_url: https://ncn-governance.solana.com
+app_svmgov_rpc_url: "{{ solana_rpc_url | default('') }}"
+app_svmgov_keypair_path: ""
+app_svmgov_key_fetch_command: "{{ solana_key_fetch_command | default('') }}"
+app_svmgov_key_name: staked-identity

@@ -1,0 +1,74 @@
+---
+argument_specs:
+  main:
+    short_description: Installs svmgov with a wrapper that signs with the validator identity
+    description:
+      - Installs the svmgov binary that you provide, its configuration and the wrapper C(validator-gov).
+      - The wrapper runs svmgov and adds the identity keypair for the subcommands that sign.
+    options:
+      app_svmgov_state:
+        type: str
+        default: present
+        choices:
+          - present
+          - absent
+        description: V(absent) removes the wrapper, the binary and the configuration file.
+      app_svmgov_download_url:
+        type: str
+        default: ''
+        description: URL of the svmgov binary. Set this with O(app_svmgov_checksum), or set O(app_svmgov_binary_src).
+      app_svmgov_checksum:
+        type: str
+        default: ''
+        description: Checksum of the binary behind O(app_svmgov_download_url), as C(sha256:<hex>).
+      app_svmgov_binary_src:
+        type: path
+        default: ''
+        description: Path of an svmgov binary on the controller.
+      app_svmgov_user:
+        type: str
+        default: '{{ solana_user | default(''sol'') }}'
+        description:
+          - Account that runs the wrapper.
+          - It has to exist.
+          - The configuration goes into its home directory.
+          - The default is the shared variable C(solana_user), or C(sol).
+      app_svmgov_group:
+        type: str
+        default: '{{ app_svmgov_user }}'
+        description: Group of the account.
+      app_svmgov_network:
+        type: str
+        default: '{{ ''testnet'' if solana_cluster | default(''mainnet-beta'') == ''testnet'' else ''mainnet'' }}'
+        choices:
+          - mainnet
+          - testnet
+        description: Network svmgov works on. The default follows the shared variable C(solana_cluster).
+      app_svmgov_operator_api_url:
+        type: str
+        default: https://ncn-governance.solana.com
+        description: URL of the operator API. The default is the one built into svmgov.
+      app_svmgov_rpc_url:
+        type: str
+        default: '{{ solana_rpc_url | default('''') }}'
+        no_log: true
+        description:
+          - RPC endpoint svmgov uses.
+          - The default is the shared variable C(solana_rpc_url).
+          - Required with O(app_svmgov_state=present).
+      app_svmgov_keypair_path:
+        type: str
+        default: ''
+        description:
+          - Identity keypair on the host.
+          - Required unless O(app_svmgov_key_fetch_command) is set.
+      app_svmgov_key_fetch_command:
+        type: str
+        default: '{{ solana_key_fetch_command | default('''') }}'
+        description:
+          - Command that fetches the identity keypair for the length of one call. It gets C(KEY_NAME) and C(KEY_FILE) in its environment.
+          - The default is the shared variable C(solana_key_fetch_command). Empty means the keypair is read from O(app_svmgov_keypair_path).
+      app_svmgov_key_name:
+        type: str
+        default: staked-identity
+        description: Name of the identity key that the fetch command gets as C(KEY_NAME).

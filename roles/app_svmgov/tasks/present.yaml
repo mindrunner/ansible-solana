@@ -1,0 +1,73 @@
+---
+- name: Check that the binary has exactly one source
+  ansible.builtin.assert:
+    that: (app_svmgov_download_url | length > 0) != (app_svmgov_binary_src | length > 0)
+    fail_msg: >-
+      Set either app_svmgov_download_url together with app_svmgov_checksum, or app_svmgov_binary_src
+      to a binary on the controller. Not every svmgov release comes with a binary.
+    quiet: true
+
+- name: Check that the download has a checksum
+  ansible.builtin.assert:
+    that: app_svmgov_download_url | length == 0 or app_svmgov_checksum is match('^sha256:[0-9a-f]{64}$')
+    fail_msg: Set app_svmgov_checksum to sha256:<64 hex digits> of the binary behind app_svmgov_download_url.
+    quiet: true
+
+- name: Check that the identity keypair has a source
+  ansible.builtin.assert:
+    that: app_svmgov_keypair_path | length > 0 or app_svmgov_key_fetch_command | length > 0
+    fail_msg: >-
+      Set app_svmgov_keypair_path to the identity keypair on the host,
+      or set solana_key_fetch_command to the command that fetches it.
+    quiet: true
+
+- name: Check the RPC URL
+  ansible.builtin.assert:
+    that: app_svmgov_rpc_url | length > 0
+    fail_msg: Set solana_rpc_url or app_svmgov_rpc_url. Without it svmgov uses a public endpoint.
+    quiet: true
+  no_log: true
+
+- name: Download the binary
+  ansible.builtin.get_url:
+    url: "{{ app_svmgov_download_url }}"
+    dest: /usr/local/bin/svmgov
+    checksum: "{{ app_svmgov_checksum }}"
+    owner: root
+    group: root
+    mode: "0755"
+  when: app_svmgov_download_url | length > 0
+
+- name: Copy the binary from the controller
+  ansible.builtin.copy:
+    src: "{{ app_svmgov_binary_src }}"
+    dest: /usr/local/bin/svmgov
+    owner: root
+    group: root
+    mode: "0755"
+  when: app_svmgov_binary_src | length > 0
+
+- name: Create the configuration directory
+  ansible.builtin.file:
+    path: "{{ _app_svmgov_home }}/.svmgov"
+    state: directory
+    owner: "{{ app_svmgov_user }}"
+    group: "{{ app_svmgov_group }}"
+    mode: "0700"
+
+- name: Write the configuration
+  ansible.builtin.template:
+    src: config.toml.j2
+    dest: "{{ _app_svmgov_home }}/.svmgov/config.toml"
+    owner: "{{ app_svmgov_user }}"
+    group: "{{ app_svmgov_group }}"
+    mode: "0600"
+  no_log: true
+
+- name: Install the validator-gov wrapper
+  ansible.builtin.template:
+    src: validator-gov.j2
+    dest: /usr/local/bin/validator-gov
+    owner: root
+    group: root
+    mode: "0755"
