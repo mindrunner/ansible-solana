@@ -1,0 +1,397 @@
+---
+argument_specs:
+  main:
+    short_description: Installs Grafana Alloy and writes its configuration
+    description:
+      - Installs Grafana Alloy from Grafana's apt repository and writes C(/etc/alloy/config.alloy).
+      - Alloy collects the metrics of the host, scrapes the targets you list, reads the journal and can take OTLP.
+      - It sends metrics to Prometheus remote write endpoints, logs to Loki and traces to an OTLP endpoint.
+    options:
+      ops_alloy_version:
+        type: str
+        default: ""
+        description:
+          - Version of the C(alloy) package as apt names it, such as V(1.22.0-1).
+          - Empty installs the version the repository has and leaves an installed package alone.
+      ops_alloy_upgrade_enabled:
+        type: bool
+        default: false
+        description:
+          - If V(true), every run upgrades an installed C(alloy) package to the newest version in the repository.
+          - It has no effect while O(ops_alloy_version) pins a version.
+      ops_alloy_custom_args:
+        type: str
+        default: "--server.http.listen-addr=127.0.0.1:12345"
+        description:
+          - Flags for C(alloy run). The role writes them to C(/etc/default/alloy) as C(CUSTOM_ARGS).
+          - By default Alloy's HTTP server listens on the loopback address, as it does without the flag.
+      ops_alloy_gomemlimit:
+        type: str
+        default: ""
+        description: Value of C(GOMEMLIMIT) in C(/etc/default/alloy). Empty leaves it out.
+      ops_alloy_memory_high:
+        type: str
+        default: ""
+        description: C(MemoryHigh) of the service, written to a drop-in. Not set when empty.
+      ops_alloy_memory_max:
+        type: str
+        default: ""
+        description: C(MemoryMax) of the service, written to a drop-in. Not set when empty.
+      ops_alloy_config_group:
+        type: str
+        default: alloy
+        description:
+          - Group of C(/etc/alloy/config.alloy). The owner is root.
+          - The file holds the passwords of the targets and exporters. With the defaults only root and the service can read it.
+      ops_alloy_config_mode:
+        type: str
+        default: "0640"
+        description: Mode of C(/etc/alloy/config.alloy).
+      ops_alloy_prometheus_targets:
+        type: list
+        elements: dict
+        default: []
+        description: Prometheus remote write endpoints. Every series goes to all of them.
+        options:
+          name:
+            type: str
+            required: true
+            description: Name of the target. Alloy uses it in a component name, so only letters, digits and underscores are allowed.
+          url:
+            type: str
+            required: true
+            description: URL of the remote write endpoint.
+          username:
+            type: str
+            default: ""
+            description: User name for basic auth. Empty sends no credentials.
+          password:
+            type: str
+            default: ""
+            no_log: true
+            description: Password for basic auth.
+      ops_alloy_loki_targets:
+        type: list
+        elements: dict
+        default: []
+        description:
+          - Loki push endpoints. Every log line goes to all of them.
+          - With at least one target Alloy ships the journal and its own log, and the role adds the C(alloy) user to the group C(systemd-journal).
+        options:
+          name:
+            type: str
+            required: true
+            description: Name of the target. Alloy uses it in a component name, so only letters, digits and underscores are allowed.
+          url:
+            type: str
+            required: true
+            description: URL of the push endpoint, with the path C(/loki/api/v1/push).
+          username:
+            type: str
+            default: ""
+            description: User name for basic auth. Empty sends no credentials.
+          password:
+            type: str
+            default: ""
+            no_log: true
+            description: Password for basic auth.
+      ops_alloy_hostname:
+        type: str
+        default: "{{ inventory_hostname }}"
+        description: Value of the C(hostname) and C(instance) labels.
+      ops_alloy_external_labels:
+        type: dict
+        default: {}
+        description:
+          - Labels that remote write sets on every series, as name and value.
+          - They come after C(hostname) and before C(instance), in the order you list them.
+          - The log pipelines take the same labels unless you set their own variables.
+      ops_alloy_log_labels:
+        type: dict
+        default: "{{ {'hostname': ops_alloy_hostname} | combine(ops_alloy_external_labels) }}"
+        description:
+          - Labels on every log line from the journal and from Docker, after C(job).
+          - The default is C(hostname) and O(ops_alloy_external_labels).
+      ops_alloy_otel_log_labels:
+        type: dict
+        default: "{{ {'instance': ops_alloy_hostname} | combine(ops_alloy_external_labels) }}"
+        description:
+          - Labels on every log line the OTLP receiver takes.
+          - The default is C(instance) and O(ops_alloy_external_labels).
+      ops_alloy_self_metric_labels:
+        type: dict
+        default: {}
+        description:
+          - Labels set on Alloy's own metrics before they reach remote write, after C(instance) and C(job).
+          - Remote write sets O(ops_alloy_external_labels) on these series as on all others.
+      ops_alloy_self_log_labels:
+        type: dict
+        default: "{{ ops_alloy_external_labels }}"
+        description: Labels on Alloy's own log lines, after C(instance) and C(job).
+      ops_alloy_scrape_standard_labels:
+        type: dict
+        default: {}
+        description: Labels that a scrape target with C(relabel) set to V(standard) gets between C(hostname) and C(instance).
+      ops_alloy_drop_labels:
+        type: list
+        elements: str
+        default: []
+        description: Labels that are dropped from every series at remote write. Each entry is a regular expression on the label name.
+      ops_alloy_drop_metrics:
+        type: list
+        elements: str
+        default: []
+        description: Metrics that are dropped at remote write. Each entry is a regular expression on the metric name.
+      ops_alloy_scrape_interval:
+        type: str
+        default: 60s
+        description: Scrape interval of the host metrics and of every scrape target that sets none.
+      ops_alloy_scrape_timeout:
+        type: str
+        default: 10s
+        description: Scrape timeout of every scrape target that sets none.
+      ops_alloy_scrape_body_size_limit:
+        type: str
+        default: ""
+        description: Body size limit of every scrape target that sets none, such as V(10MiB). Empty leaves the setting out.
+      ops_alloy_scrape_targets:
+        type: list
+        elements: dict
+        default: []
+        description: Prometheus endpoints that Alloy scrapes.
+        options:
+          job_name:
+            type: str
+            default: custom
+            description: Job name of the series.
+          targets:
+            type: list
+            elements: str
+            required: true
+            description: Addresses to scrape, as C(host:port).
+          metrics_path:
+            type: str
+            default: /metrics
+            description: Path of the metrics.
+          scrape_interval:
+            type: str
+            description: Scrape interval. The default is O(ops_alloy_scrape_interval).
+          scrape_timeout:
+            type: str
+            description: Scrape timeout. The default is O(ops_alloy_scrape_timeout).
+          body_size_limit:
+            type: str
+            description: Body size limit. The default is O(ops_alloy_scrape_body_size_limit).
+          honor_labels:
+            type: bool
+            default: false
+            description: Sets C(honor_labels) on the scrape.
+          relabel:
+            type: str
+            default: ""
+            choices:
+              - ""
+              - standard
+              - replace_localhost
+            description:
+              - V(standard) sets C(hostname) and C(instance) to O(ops_alloy_hostname) and adds O(ops_alloy_scrape_standard_labels).
+              - V(replace_localhost) sets only C(instance).
+              - Empty sets neither. Remote write sets both labels on every series in any case.
+          relabel_rules:
+            type: list
+            elements: dict
+            description: Relabel rules of the target. They run after the rules of O(ops_alloy_scrape_targets[].relabel).
+            options:
+              source_labels:
+                type: list
+                elements: str
+                description: Labels the rule reads.
+              regex:
+                type: str
+                description: Regular expression the values of the source labels are matched against.
+              target_label:
+                type: str
+                description: Label the rule writes.
+              replacement:
+                type: str
+                description: Value the rule writes.
+              action:
+                type: str
+                description: Action of the rule, such as V(keep) or V(drop).
+          app_name:
+            type: str
+            description: Value of an C(app) label on every series of the target.
+      ops_alloy_redis_exporters:
+        type: list
+        elements: dict
+        default: []
+        description: Redis servers that Alloy exports metrics for. The series get the job C(redis) and the name as C(instance).
+        options:
+          name:
+            type: str
+            required: true
+            description: Name of the exporter. Alloy uses it in a component name, so only letters, digits and underscores are allowed.
+          addr:
+            type: str
+            default: localhost:6379
+            description: Address of the Redis server.
+          password:
+            type: str
+            default: ""
+            no_log: true
+            description: Password of the Redis server.
+      ops_alloy_postgres_exporters:
+        type: list
+        elements: dict
+        default: []
+        description: PostgreSQL servers that Alloy exports metrics for. The series get the job C(postgres) and the name as C(instance).
+        options:
+          name:
+            type: str
+            required: true
+            description: Name of the exporter. Alloy uses it in a component name, so only letters, digits and underscores are allowed.
+          dsn:
+            type: str
+            required: true
+            no_log: true
+            description: Connection string, such as C(postgresql://user:password@localhost:5432/postgres).
+      ops_alloy_unix_enable_collectors:
+        type: list
+        elements: str
+        default:
+          - processes
+          - systemd
+          - sysctl
+          - ethtool
+          - bonding
+        description: Collectors for host metrics that Alloy runs on top of the ones it runs by default.
+      ops_alloy_unix_disable_collectors:
+        type: list
+        elements: str
+        default:
+          - xfs
+        description: Collectors for host metrics that Alloy does not run.
+      ops_alloy_unix_systemd_unit_include:
+        type: str
+        default: '.+\.service$'
+        description: Regular expression of the units the systemd collector exports.
+      ops_alloy_unix_systemd_full_state_units_regex:
+        type: str
+        default: ""
+        description:
+          - With the systemd collector on, C(node_systemd_unit_state) is sent only for the state C(failed).
+          - Units whose name matches this regular expression send every state.
+      ops_alloy_textfile_dir:
+        type: path
+        default: /var/lib/alloy/textcollector
+        description:
+          - Directory of the textfile collector. Alloy exports the C(.prom) files in it.
+          - The role creates it for the user and group C(alloy) with mode C(2775), so members of the group C(alloy) may write there.
+          - Empty turns the collector off.
+      ops_alloy_self_metrics_keep:
+        type: list
+        elements: str
+        default:
+          - alloy_build_info
+          - alloy_component_controller_running_components
+          - alloy_component_dependencies_wait_seconds
+          - alloy_component_dependencies_wait_seconds_bucket
+          - alloy_component_evaluation_seconds
+          - alloy_component_evaluation_seconds_bucket
+          - alloy_component_evaluation_seconds_count
+          - alloy_component_evaluation_seconds_sum
+          - alloy_component_evaluation_slow_seconds
+          - alloy_config_hash
+          - alloy_resources_machine_rx_bytes_total
+          - alloy_resources_machine_tx_bytes_total
+          - alloy_resources_process_cpu_seconds_total
+          - alloy_resources_process_resident_memory_bytes
+          - cluster_node_gossip_health_score
+          - cluster_node_gossip_proto_version
+          - cluster_node_gossip_received_events_total
+          - cluster_node_info
+          - cluster_node_lamport_time
+          - cluster_node_peers
+          - cluster_node_update_observers
+          - cluster_transport_rx_bytes_total
+          - cluster_transport_rx_packet_queue_length
+          - cluster_transport_rx_packets_failed_total
+          - cluster_transport_rx_packets_total
+          - cluster_transport_stream_rx_bytes_total
+          - cluster_transport_stream_rx_packets_failed_total
+          - cluster_transport_stream_rx_packets_total
+          - cluster_transport_stream_tx_bytes_total
+          - cluster_transport_stream_tx_packets_failed_total
+          - cluster_transport_stream_tx_packets_total
+          - cluster_transport_streams
+          - cluster_transport_tx_bytes_total
+          - cluster_transport_tx_packet_queue_length
+          - cluster_transport_tx_packets_failed_total
+          - cluster_transport_tx_packets_total
+          - go_gc_duration_seconds_count
+          - go_goroutines
+          - go_memstats_heap_inuse_bytes
+          - otelcol_exporter_send_failed_spans_total
+          - otelcol_exporter_sent_spans_total
+          - otelcol_processor_batch_batch_send_size_bucket
+          - otelcol_processor_batch_metadata_cardinality
+          - otelcol_processor_batch_timeout_trigger_send_total
+          - otelcol_receiver_accepted_spans_total
+          - otelcol_receiver_refused_spans_total
+          - prometheus_remote_storage_bytes_total
+          - prometheus_remote_storage_highest_timestamp_in_seconds
+          - prometheus_remote_storage_metadata_bytes_total
+          - prometheus_remote_storage_queue_highest_sent_timestamp_seconds
+          - prometheus_remote_storage_samples_failed_total
+          - prometheus_remote_storage_samples_retried_total
+          - prometheus_remote_storage_samples_total
+          - prometheus_remote_storage_sent_batch_duration_seconds_bucket
+          - prometheus_remote_storage_sent_batch_duration_seconds_count
+          - prometheus_remote_storage_sent_batch_duration_seconds_sum
+          - prometheus_remote_storage_shards
+          - prometheus_remote_storage_shards_max
+          - prometheus_remote_storage_shards_min
+          - prometheus_remote_write_wal_samples_appended_total
+          - prometheus_remote_write_wal_storage_active_series
+          - rpc_server_duration_milliseconds_bucket
+          - scrape_duration_seconds
+          - up
+        description: Alloy's own metrics that are sent on, by name. The others are dropped. An empty list sends all of them.
+      ops_alloy_docker_logs_enabled:
+        type: bool
+        default: false
+        description:
+          - Read container logs from the Docker API and send them to O(ops_alloy_loki_targets).
+          - The role adds the C(alloy) user to the group C(docker), so Docker has to be installed.
+      ops_alloy_otel_enabled:
+        type: bool
+        default: false
+        description:
+          - Run an OTLP receiver for metrics, logs and traces.
+          - Metrics go to O(ops_alloy_prometheus_targets), logs to O(ops_alloy_loki_targets) and traces to O(ops_alloy_tempo_endpoint).
+          - Logs are dropped without a Loki target and traces without a Tempo endpoint.
+      ops_alloy_otel_address:
+        type: str
+        default: 127.0.0.1
+        description: Address the OTLP receiver binds to. The receiver has no authentication.
+      ops_alloy_otel_grpc_port:
+        type: int
+        default: 4317
+        description: Port of the OTLP receiver for gRPC.
+      ops_alloy_otel_http_port:
+        type: int
+        default: 4318
+        description: Port of the OTLP receiver for HTTP.
+      ops_alloy_tempo_endpoint:
+        type: str
+        default: ""
+        description: OTLP gRPC endpoint that gets the traces, as C(host:port), such as a Tempo server. Alloy logs in with basic auth.
+      ops_alloy_tempo_username:
+        type: str
+        default: ""
+        description: User name for O(ops_alloy_tempo_endpoint).
+      ops_alloy_tempo_password:
+        type: str
+        default: ""
+        no_log: true
+        description: Password for O(ops_alloy_tempo_endpoint).

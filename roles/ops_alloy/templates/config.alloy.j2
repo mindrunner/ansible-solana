@@ -1,0 +1,466 @@
+// Managed by Ansible, do not edit.
+{% macro prometheus_receivers() -%}
+{%- for target in ops_alloy_prometheus_targets -%}
+prometheus.remote_write.{{ target.name }}.receiver{% if not loop.last %}, {% endif %}
+{%- endfor -%}
+{%- endmacro %}
+{% macro loki_receivers() -%}
+{%- for target in ops_alloy_loki_targets -%}
+loki.write.{{ target.name }}.receiver{% if not loop.last %}, {% endif %}
+{%- endfor -%}
+{%- endmacro %}
+
+logging {
+  level  = "info"
+  format = "logfmt"
+{% if ops_alloy_loki_targets | length > 0 %}
+  write_to = [loki.process.logs_integrations_integrations_alloy_health.receiver]
+{% endif %}
+}
+
+{% if ops_alloy_otel_enabled %}
+otelcol.receiver.otlp "default" {
+  grpc {
+    endpoint = "{{ ops_alloy_otel_address }}:{{ ops_alloy_otel_grpc_port }}"
+  }
+  http {
+    endpoint = "{{ ops_alloy_otel_address }}:{{ ops_alloy_otel_http_port }}"
+  }
+  output {
+    metrics = [otelcol.processor.batch.default.input]
+    traces  = [otelcol.processor.batch.default.input]
+    logs    = [otelcol.processor.batch.default.input]
+  }
+}
+
+otelcol.processor.batch "default" {
+  output {
+    metrics = [otelcol.exporter.prometheus.default.input]
+    traces  = [{% if ops_alloy_tempo_endpoint | length > 0 %}otelcol.exporter.otlp.tempo.input{% endif %}]
+    logs    = [{% if ops_alloy_loki_targets | length > 0 %}otelcol.exporter.loki.default.input{% endif %}]
+  }
+}
+
+otelcol.exporter.prometheus "default" {
+  forward_to = [{{ prometheus_receivers() }}]
+}
+
+{% if ops_alloy_tempo_endpoint | length > 0 %}
+otelcol.exporter.otlp "tempo" {
+  client {
+    endpoint = "{{ ops_alloy_tempo_endpoint }}"
+    auth     = otelcol.auth.basic.tempo.handler
+  }
+}
+
+otelcol.auth.basic "tempo" {
+  username = "{{ ops_alloy_tempo_username }}"
+  password = "{{ ops_alloy_tempo_password }}"
+}
+{% endif %}
+
+{% if ops_alloy_loki_targets | length > 0 %}
+otelcol.exporter.loki "default" {
+  forward_to = [loki.relabel.otel.receiver]
+}
+
+loki.relabel "otel" {
+  forward_to = [{{ loki_receivers() }}]
+{% for label, value in ops_alloy_otel_log_labels.items() %}
+  rule {
+    target_label = "{{ label }}"
+    replacement  = "{{ value }}"
+  }
+{% endfor %}
+}
+{% endif %}
+{% endif %}
+
+prometheus.exporter.unix "system" {
+  enable_collectors = {{ ops_alloy_unix_enable_collectors | to_json }}
+  disable_collectors = {{ ops_alloy_unix_disable_collectors | to_json }}
+{% if 'systemd' in ops_alloy_unix_enable_collectors %}
+  systemd {
+    unit_include = {{ ops_alloy_unix_systemd_unit_include | to_json }}
+  }
+{% endif %}
+{% if ops_alloy_textfile_dir | length > 0 %}
+  textfile {
+    directory = "{{ ops_alloy_textfile_dir }}"
+  }
+{% endif %}
+}
+
+prometheus.scrape "system" {
+  targets = prometheus.exporter.unix.system.targets
+  forward_to = [{{ prometheus_receivers() }}]
+  job_name = "system"
+  scrape_interval = "{{ ops_alloy_scrape_interval }}"
+}
+
+prometheus.exporter.self "integrations_alloy_health" {
+}
+
+discovery.relabel "integrations_alloy_health" {
+  targets = prometheus.exporter.self.integrations_alloy_health.targets
+  rule {
+    replacement = constants.hostname
+    target_label  = "instance"
+  }
+  rule {
+    target_label = "job"
+    replacement  = "integrations/alloy"
+  }
+{% for label, value in ops_alloy_self_metric_labels.items() %}
+  rule {
+    target_label = "{{ label }}"
+    replacement  = "{{ value }}"
+  }
+{% endfor %}
+}
+
+prometheus.scrape "integrations_alloy_health" {
+  targets    = discovery.relabel.integrations_alloy_health.output
+  forward_to = [prometheus.relabel.integrations_alloy_health.receiver]
+  job_name   = "integrations/alloy"
+}
+
+prometheus.relabel "integrations_alloy_health" {
+  forward_to = [{{ prometheus_receivers() }}]
+{% if ops_alloy_self_metrics_keep | length > 0 %}
+  rule {
+    source_labels = ["__name__"]
+    regex         = "{{ ops_alloy_self_metrics_keep | join('|') }}"
+    action        = "keep"
+  }
+{% endif %}
+}
+
+{% if ops_alloy_loki_targets | length > 0 %}
+loki.process "logs_integrations_integrations_alloy_health" {
+  forward_to = [loki.relabel.logs_integrations_integrations_alloy_health.receiver]
+  stage.regex {
+    expression = "(level=(?P<log_level>[\\s]*debug|warn|info|error))"
+  }
+  stage.labels {
+    values = {
+      level = "log_level",
+    }
+  }
+}
+
+loki.relabel "logs_integrations_integrations_alloy_health" {
+  forward_to = [{{ loki_receivers() }}]
+  rule {
+    replacement = constants.hostname
+    target_label  = "instance"
+  }
+  rule {
+    target_label = "job"
+    replacement  = "integrations/alloy"
+  }
+{% for label, value in ops_alloy_self_log_labels.items() %}
+  rule {
+    target_label = "{{ label }}"
+    replacement  = "{{ value }}"
+  }
+{% endfor %}
+}
+{% endif %}
+
+{% for target in ops_alloy_scrape_targets %}
+{% set _job_id = (target.job_name | default('custom') | replace('-', '_') | replace('.', '_')) ~ '_' ~ loop.index %}
+{% set _relabel = target.relabel | default('') %}
+{% set _has_relabel = _relabel != '' or target.app_name is defined or target.relabel_rules is defined %}
+prometheus.scrape "{{ _job_id }}" {
+  targets = [
+{% for address in target.targets %}
+    {__address__ = "{{ address }}"},
+{% endfor %}
+  ]
+  metrics_path = "{{ target.metrics_path | default('/metrics') }}"
+{% if _has_relabel %}
+  forward_to = [prometheus.relabel.{{ _job_id }}.receiver]
+{% else %}
+  forward_to = [{{ prometheus_receivers() }}]
+{% endif %}
+  job_name = "{{ target.job_name | default('custom') }}"
+  scrape_interval = "{{ target.scrape_interval | default(ops_alloy_scrape_interval) }}"
+  scrape_timeout = "{{ target.scrape_timeout | default(ops_alloy_scrape_timeout) }}"
+{% set _body_size_limit = target.body_size_limit | default(ops_alloy_scrape_body_size_limit, true) %}
+{% if _body_size_limit != '' %}
+  body_size_limit = "{{ _body_size_limit }}"
+{% endif %}
+{% if target.honor_labels | default(false) %}
+  honor_labels = true
+{% endif %}
+}
+
+{% if _has_relabel %}
+prometheus.relabel "{{ _job_id }}" {
+  forward_to = [{{ prometheus_receivers() }}]
+{% if _relabel == 'standard' %}
+  {# The host labels come first, so the target's own rules below can read them. #}
+  rule {
+    source_labels = []
+    target_label = "hostname"
+    replacement = "{{ ops_alloy_hostname }}"
+  }
+{% for label, value in ops_alloy_scrape_standard_labels.items() %}
+  rule {
+    source_labels = []
+    target_label = "{{ label }}"
+    replacement = "{{ value }}"
+  }
+{% endfor %}
+  rule {
+    source_labels = []
+    target_label = "instance"
+    replacement = "{{ ops_alloy_hostname }}"
+  }
+{% elif _relabel == 'replace_localhost' %}
+  rule {
+    source_labels = []
+    target_label = "instance"
+    replacement = "{{ ops_alloy_hostname }}"
+  }
+{% endif %}
+{% for rule in target.relabel_rules | default([]) %}
+  rule {
+{% if rule.source_labels is defined %}
+    source_labels = {{ rule.source_labels | to_json }}
+{% endif %}
+{% if rule.regex is defined %}
+    regex = "{{ rule.regex }}"
+{% endif %}
+{% if rule.target_label is defined %}
+    target_label = "{{ rule.target_label }}"
+{% endif %}
+{% if rule.replacement is defined %}
+    replacement = "{{ rule.replacement }}"
+{% endif %}
+{% if rule.action is defined %}
+    action = "{{ rule.action }}"
+{% endif %}
+  }
+{% endfor %}
+{% if target.app_name is defined %}
+  rule {
+    source_labels = []
+    target_label = "app"
+    replacement = "{{ target.app_name }}"
+  }
+{% endif %}
+}
+{% endif %}
+{% endfor %}
+
+{% for exporter in ops_alloy_redis_exporters %}
+prometheus.exporter.redis "{{ exporter.name }}" {
+  redis_addr = "{{ exporter.addr | default('localhost:6379') }}"
+{% if exporter.password | default('') != '' %}
+  redis_password = "{{ exporter.password }}"
+{% endif %}
+}
+
+prometheus.scrape "redis_{{ exporter.name }}" {
+  targets    = prometheus.exporter.redis.{{ exporter.name }}.targets
+  forward_to = [prometheus.relabel.redis_{{ exporter.name }}.receiver]
+  job_name   = "redis"
+}
+
+prometheus.relabel "redis_{{ exporter.name }}" {
+  forward_to = [{{ prometheus_receivers() }}]
+  rule {
+    target_label = "instance"
+    replacement  = "{{ exporter.name }}"
+  }
+  {# Remote write overwrites instance with the host label. db_instance survives it and is copied back there. #}
+  rule {
+    target_label = "db_instance"
+    replacement  = "{{ exporter.name }}"
+  }
+}
+{% endfor %}
+
+{% for exporter in ops_alloy_postgres_exporters %}
+prometheus.exporter.postgres "{{ exporter.name }}" {
+  data_source_names = ["{{ exporter.dsn }}"]
+}
+
+prometheus.scrape "postgres_{{ exporter.name }}" {
+  targets    = prometheus.exporter.postgres.{{ exporter.name }}.targets
+  forward_to = [prometheus.relabel.postgres_{{ exporter.name }}.receiver]
+  job_name   = "postgres"
+}
+
+prometheus.relabel "postgres_{{ exporter.name }}" {
+  forward_to = [{{ prometheus_receivers() }}]
+  rule {
+    target_label = "instance"
+    replacement  = "{{ exporter.name }}"
+  }
+  {# Remote write overwrites instance with the host label. db_instance survives it and is copied back there. #}
+  rule {
+    target_label = "db_instance"
+    replacement  = "{{ exporter.name }}"
+  }
+}
+{% endfor %}
+
+{% for target in ops_alloy_prometheus_targets %}
+prometheus.remote_write "{{ target.name }}" {
+  endpoint {
+    url = "{{ target.url }}"
+{% if target.username | default('') != '' %}
+    basic_auth {
+      username = "{{ target.username }}"
+      password = "{{ target.password | default('') }}"
+    }
+{% endif %}
+{% for label in ops_alloy_drop_labels %}
+    write_relabel_config {
+      action = "labeldrop"
+      regex  = {{ label | to_json }}
+    }
+{% endfor %}
+{% for regex in ops_alloy_drop_metrics %}
+    write_relabel_config {
+      source_labels = ["__name__"]
+      regex         = {{ regex | trim | to_json }}
+      action        = "drop"
+    }
+{% endfor %}
+{% if 'systemd' in ops_alloy_unix_enable_collectors %}
+    // The systemd collector exports five states per unit. Only state="failed"
+    // is kept, plus every state of the units that are named to keep them.
+    write_relabel_config {
+      source_labels = ["__name__", "state"]
+      regex         = "node_systemd_unit_state;failed"
+      target_label  = "__tmp_keep_systemd"
+      replacement   = "true"
+    }
+{% if ops_alloy_unix_systemd_full_state_units_regex | length > 0 %}
+    write_relabel_config {
+      source_labels = ["__name__", "name"]
+      regex         = {{ ('node_systemd_unit_state;(' ~ ops_alloy_unix_systemd_full_state_units_regex ~ ')') | to_json }}
+      target_label  = "__tmp_keep_systemd"
+      replacement   = "true"
+    }
+{% endif %}
+    write_relabel_config {
+      source_labels = ["__name__", "__tmp_keep_systemd"]
+      regex         = "node_systemd_unit_state;"
+      action        = "drop"
+    }
+    write_relabel_config {
+      regex  = "__tmp_keep_systemd"
+      action = "labeldrop"
+    }
+{% endif %}
+    write_relabel_config {
+      source_labels = []
+      target_label = "hostname"
+      replacement = "{{ ops_alloy_hostname }}"
+    }
+{% for label, value in ops_alloy_external_labels.items() %}
+    write_relabel_config {
+      source_labels = []
+      target_label = "{{ label }}"
+      replacement = "{{ value }}"
+    }
+{% endfor %}
+    write_relabel_config {
+      source_labels = []
+      target_label = "instance"
+      replacement = "{{ ops_alloy_hostname }}"
+    }
+    // The redis and postgres exporters stamp db_instance. Copying it back to
+    // instance keeps several exporters on one host apart. Series without
+    // db_instance are not touched.
+    write_relabel_config {
+      source_labels = ["db_instance"]
+      regex         = "(.+)"
+      target_label  = "instance"
+    }
+  }
+}
+{% endfor %}
+
+{% if ops_alloy_loki_targets | length > 0 %}
+loki.relabel "journal" {
+  forward_to = []
+  rule {
+    source_labels = ["__journal__systemd_unit"]
+    target_label  = "unit"
+  }
+  {# Set only for containers that log through Docker's journald driver. The label is empty for everything else. #}
+  rule {
+    source_labels = ["__journal_container_name"]
+    target_label  = "container"
+  }
+}
+
+loki.source.journal "journal" {
+  max_age       = "12h"
+  relabel_rules = loki.relabel.journal.rules
+  labels  = {
+    job        = "systemd-journal",
+{% for label, value in ops_alloy_log_labels.items() %}
+    {{ '%-10s' | format(label) }} = "{{ value }}",
+{% endfor %}
+  }
+  forward_to = [{{ loki_receivers() }}]
+}
+
+{% if ops_alloy_docker_logs_enabled %}
+discovery.docker "containers" {
+  host             = "unix:///var/run/docker.sock"
+  refresh_interval = "15s"
+}
+
+discovery.relabel "docker_containers" {
+  targets = []
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/(.*)"
+    target_label  = "container"
+  }
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_project"]
+    target_label  = "compose_project"
+  }
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    target_label  = "compose_service"
+  }
+}
+
+loki.source.docker "containers" {
+  host          = "unix:///var/run/docker.sock"
+  targets       = discovery.docker.containers.targets
+  relabel_rules = discovery.relabel.docker_containers.rules
+  labels  = {
+    job        = "docker",
+{% for label, value in ops_alloy_log_labels.items() %}
+    {{ '%-10s' | format(label) }} = "{{ value }}",
+{% endfor %}
+  }
+  forward_to = [{{ loki_receivers() }}]
+}
+{% endif %}
+
+{% for target in ops_alloy_loki_targets %}
+loki.write "{{ target.name }}" {
+  endpoint {
+    url = "{{ target.url }}"
+{% if target.username | default('') != '' %}
+    basic_auth {
+      username = "{{ target.username }}"
+      password = "{{ target.password | default('') }}"
+    }
+{% endif %}
+  }
+}
+{% endfor %}
+{% endif %}

@@ -1,0 +1,28 @@
+---
+- name: Refresh the package lists
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 600
+  changed_when: false
+
+- name: Read the installed and the candidate version of Alloy
+  ansible.builtin.command:
+    cmd: apt-cache policy alloy
+  register: _ops_alloy_policy
+  changed_when: false
+  check_mode: false
+
+# The package does not restart the service when it is upgraded.
+- name: Install the candidate version of Alloy
+  ansible.builtin.apt:
+    name: "alloy={{ _ops_alloy_candidate }}"
+    state: present
+  notify: Restart Alloy
+  vars:
+    _ops_alloy_installed: >-
+      {{ _ops_alloy_policy.stdout | regex_search('Installed: (\S+)', '\1') | default(['(none)'], true) | first }}
+    _ops_alloy_candidate: >-
+      {{ _ops_alloy_policy.stdout | regex_search('Candidate: (\S+)', '\1') | default(['(none)'], true) | first }}
+  when:
+    - _ops_alloy_candidate != '(none)'
+    - _ops_alloy_candidate != _ops_alloy_installed

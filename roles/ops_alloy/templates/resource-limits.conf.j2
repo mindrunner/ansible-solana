@@ -1,0 +1,8 @@
+# Managed by Ansible, do not edit.
+[Service]
+{% if ops_alloy_memory_high | length > 0 %}
+MemoryHigh={{ ops_alloy_memory_high }}
+{% endif %}
+{% if ops_alloy_memory_max | length > 0 %}
+MemoryMax={{ ops_alloy_memory_max }}
+{% endif %}
