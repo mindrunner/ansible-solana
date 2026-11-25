@@ -1,0 +1,14 @@
+---
+- name: List the unit files on the host
+  ansible.builtin.find:
+    paths: /etc/systemd/system
+    patterns: shred-fwd-*.service
+  register: _sys_shred_fwd_found
+
+- name: Install the forwarder
+  ansible.builtin.include_tasks: present.yaml
+  when: sys_shred_fwd_state == 'present'
+
+- name: Remove the forwarder
+  ansible.builtin.include_tasks: absent.yaml
+  when: sys_shred_fwd_state == 'absent'

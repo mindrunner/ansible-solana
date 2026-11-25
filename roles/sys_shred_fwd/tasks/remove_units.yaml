@@ -1,0 +1,28 @@
+---
+- name: Stop and disable the instances
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    enabled: false
+    state: stopped
+  loop: "{{ _sys_shred_fwd_remove }}"
+
+- name: Remove the unit files
+  ansible.builtin.file:
+    path: "/etc/systemd/system/{{ item }}"
+    state: absent
+  loop: "{{ _sys_shred_fwd_remove }}"
+  notify: Reload systemd after a shred-fwd removal
+
+- name: Reload systemd before the failed state is cleared
+  ansible.builtin.meta: flush_handlers
+
+# A unit that had failed stays listed as failed after its file is gone.
+- name: Clear the failed state of the removed instances
+  ansible.builtin.command:
+    argv:
+      - systemctl
+      - reset-failed
+      - "{{ item }}"
+  loop: "{{ _sys_shred_fwd_remove }}"
+  changed_when: false
+  failed_when: false

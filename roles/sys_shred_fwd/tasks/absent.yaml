@@ -1,0 +1,14 @@
+---
+- name: Remove every instance
+  ansible.builtin.include_tasks: remove_units.yaml
+  vars:
+    _sys_shred_fwd_remove: "{{ _sys_shred_fwd_on_host }}"
+
+- name: Remove the binary and the releases
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - "{{ _sys_shred_fwd_binary }}"
+    - /opt/shred-fwd
+    - /var/cache/shred-fwd
