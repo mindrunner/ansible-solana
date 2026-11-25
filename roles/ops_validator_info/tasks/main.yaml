@@ -1,0 +1,15 @@
+---
+# In check mode the unit of a first install is not there yet, and
+# systemd_service fails when it has to start a unit it cannot find.
+- name: Read the state of the unit
+  ansible.builtin.systemd_service:
+    name: validator-info-publish.service
+  register: _ops_validator_info_unit
+
+- name: Publish the validator info
+  ansible.builtin.include_tasks: present.yaml
+  when: ops_validator_info_state == 'present'
+
+- name: Remove the validator info publisher
+  ansible.builtin.include_tasks: absent.yaml
+  when: ops_validator_info_state == 'absent'

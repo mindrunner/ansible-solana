@@ -1,0 +1,15 @@
+---
+ops_validator_info_state: present
+ops_validator_info_name: ""
+ops_validator_info_website: ""
+ops_validator_info_description: ""
+ops_validator_info_icon: ""
+ops_validator_info_user: "{{ solana_user | default('sol') }}"
+ops_validator_info_group: "{{ ops_validator_info_user }}"
+ops_validator_info_unit: "{{ solana_unit }}"
+ops_validator_info_rpc_url: "{{ solana_rpc_url }}"
+ops_validator_info_solana_bin_dir: "/home/{{ ops_validator_info_user }}/.local/share/solana/install/active_release/bin"
+ops_validator_info_keypair_path: ""
+ops_validator_info_key_fetch_command: "{{ solana_key_fetch_command | default('') }}"
+ops_validator_info_key_name: staked-identity
+ops_validator_info_config_dir: /etc/validator-info

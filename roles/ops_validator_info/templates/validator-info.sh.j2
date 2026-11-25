@@ -1,0 +1,45 @@
+#!/bin/bash
+# Managed by Ansible, do not edit.
+# Publishes the validator info on-chain with solana validator-info.
+set -euo pipefail
+
+SOLANA={{ (ops_validator_info_solana_bin_dir ~ '/solana') | quote }}
+CONFIG={{ (ops_validator_info_config_dir ~ '/cli.yml') | quote }}
+NAME={{ ops_validator_info_name | quote }}
+
+log() {
+    echo "$(date '+%Y-%m-%d %H:%M:%S') [validator-info] $*"
+}
+
+{% if ops_validator_info_key_fetch_command | length > 0 %}
+{% include 'includes/key-scratch.sh.j2' %}
+
+KEY_FETCH_COMMAND={{ ops_validator_info_key_fetch_command | quote }}
+key_scratch_init "validator-info"
+key_scratch_fetch {{ ops_validator_info_key_name | quote }}
+KEYPAIR="$tmpdir/"{{ ops_validator_info_key_name | quote }}.json
+{% else %}
+KEYPAIR={{ ops_validator_info_keypair_path | quote }}
+{% endif %}
+
+log "Publishing validator info for: $NAME"
+
+args=(
+    --config "$CONFIG"
+    validator-info
+    publish
+    "$NAME"
+    --keypair "$KEYPAIR"
+)
+{% if ops_validator_info_website | length > 0 %}
+args+=(-w {{ ops_validator_info_website | quote }})
+{% endif %}
+{% if ops_validator_info_description | length > 0 %}
+args+=(-d {{ ops_validator_info_description | quote }})
+{% endif %}
+{% if ops_validator_info_icon | length > 0 %}
+args+=(-i {{ ops_validator_info_icon | quote }})
+{% endif %}
+
+"$SOLANA" "${args[@]}"
+log "Done"

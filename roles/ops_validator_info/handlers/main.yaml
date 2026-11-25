@@ -1,0 +1,11 @@
+---
+- name: Publish the validator info
+  ansible.builtin.systemd_service:
+    name: validator-info-publish.service
+    state: started
+    daemon_reload: true
+  when: not ansible_check_mode or _ops_validator_info_unit.status.LoadState != 'not-found'
+
+- name: Reload systemd after removing the validator info unit
+  ansible.builtin.systemd_service:
+    daemon_reload: true
