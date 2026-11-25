@@ -1,0 +1,16 @@
+---
+argument_specs:
+  main:
+    short_description: Keeps the messages of chosen programs out of the rsyslog files
+    options:
+      sys_rsyslog_drop_programs:
+        type: list
+        elements: str
+        default: []
+        description:
+          - Program names whose messages rsyslog discards, as rsyslog sees them in C($programname).
+          - With an empty list the role does nothing. It does not remove a file that an earlier run wrote.
+      sys_rsyslog_drop_file:
+        type: path
+        default: /etc/rsyslog.d/30-drop-programs.conf
+        description: File the rules are written to. Its name has to sort before the file with the rules that write the log files.

@@ -1,0 +1,20 @@
+---
+# On a host without rsyslog the journal is the only log, and there is nothing
+# to filter. The configuration directory does not tell: ufw puts a file there
+# on a host that has no rsyslog.
+- name: Read the state of rsyslog
+  ansible.builtin.systemd_service:
+    name: rsyslog
+  register: _sys_rsyslog_unit
+
+- name: Write the rules that discard the messages
+  ansible.builtin.template:
+    src: drop-programs.conf.j2
+    dest: "{{ sys_rsyslog_drop_file }}"
+    owner: root
+    group: root
+    mode: "0644"
+  when:
+    - sys_rsyslog_drop_programs | length > 0
+    - _sys_rsyslog_unit.status.LoadState != 'not-found'
+  notify: Restart rsyslog

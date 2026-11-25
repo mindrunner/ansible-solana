@@ -1,0 +1,4 @@
+# Managed by Ansible, do not edit.
+{% for name in sys_rsyslog_drop_programs %}
+if $programname == '{{ name }}' then stop
+{% endfor %}
