@@ -1,0 +1,5 @@
+---
+sys_cpupower_governor: performance
+# Has to set the same governor as sys_cpupower_governor. latency-performance
+# sets performance.
+sys_cpupower_tuned_profile: latency-performance
