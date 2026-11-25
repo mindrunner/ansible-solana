@@ -10,7 +10,11 @@
    0400 file), on the happy path, or on the EXIT trap alone: a sweep at the
    start removes what an earlier killed run left behind, signals are turned
    into exits so the trap runs, and the key-scratch-sweep timer of this role
-   removes anything that still survives. #}
+   removes anything that still survives.
+
+   A script that gets its key from a key service sets KEY_FETCH_COMMAND and
+   calls `key_scratch_fetch <name>` after key_scratch_init. The key is then
+   in "$tmpdir/<name>.json". #}
 # --- key scratch (shared include, templates/includes/key-scratch.sh.j2) ---
 key_scratch_wipe_dir() {
     local d="$1"
@@ -49,6 +53,23 @@ key_scratch_init() {
     trap 'exit 129' HUP
     trap 'exit 130' INT
     trap 'exit 143' TERM
+}
+
+# Runs the fetch command for one key. The command runs in the scratch
+# directory with KEY_NAME and KEY_FILE in its environment and has to write
+# the keypair to KEY_FILE.
+key_scratch_fetch() {
+    local name="$1"
+    local file="$tmpdir/$name.json"
+    if ! (cd "$tmpdir" && KEY_NAME="$name" KEY_FILE="$file" sh -c "$KEY_FETCH_COMMAND"); then
+        log "FATAL: the key fetch command failed for $name"
+        exit 1
+    fi
+    if [[ ! -s "$file" ]]; then
+        log "FATAL: the key fetch command left no key in $file"
+        exit 1
+    fi
+    chmod 0400 "$file"
 }
 # --- end key scratch ---
 {# Keep the blank line below: the include loses one trailing newline, and without
