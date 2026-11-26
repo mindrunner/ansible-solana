@@ -36,9 +36,12 @@
          and (_sys_tailscale_status.stdout | from_json).BackendState not in ['NoState', 'NeedsLogin'] }}
   no_log: true
 
+# Not in check mode on a host without Tailscale: the included role would
+# install the package from a repository it has only pretended to add.
 - name: Install Tailscale and log the node in
   ansible.builtin.include_role:
     name: artis3n.tailscale.machine
+  when: not ansible_check_mode or _sys_tailscale_status.rc == 0
   vars:
     state: "{{ _sys_tailscale_state }}"
     tailscale_authkey: "{{ _sys_tailscale_authkey }}"
