@@ -1,9 +1,16 @@
 ---
+# Debian calls the unit chrony and the file /etc/chrony/chrony.conf, Arch Linux
+# chronyd and /etc/chrony.conf.
+- name: Choose the names of the distribution's package
+  ansible.builtin.set_fact:
+    _sys_chrony_service: "{{ 'chronyd' if ansible_facts['os_family'] == 'Archlinux' else 'chrony' }}"
+    _sys_chrony_config: "{{ '/etc/chrony.conf' if ansible_facts['os_family'] == 'Archlinux' else '/etc/chrony/chrony.conf' }}"
+
 # In check mode the unit of a first install is not there yet, and
 # systemd_service fails when it has to start a unit it cannot find.
 - name: Read the state of the unit
   ansible.builtin.systemd_service:
-    name: chrony
+    name: "{{ _sys_chrony_service }}"
   register: _sys_chrony_unit
 
 - name: Check that a time source is set
@@ -16,7 +23,7 @@
   ansible.builtin.service_facts:
 
 # The Ubuntu packages of chrony and systemd-timesyncd conflict, so the unit is
-# gone once chrony is installed.
+# gone once chrony is installed. On Arch Linux both stay installed.
 - name: Stop and disable systemd-timesyncd
   ansible.builtin.systemd_service:
     name: systemd-timesyncd
@@ -32,7 +39,7 @@
 - name: Deploy chrony configuration
   ansible.builtin.template:
     src: chrony.conf.j2
-    dest: /etc/chrony/chrony.conf
+    dest: "{{ _sys_chrony_config }}"
     owner: root
     group: root
     mode: "0644"
@@ -40,7 +47,7 @@
 
 - name: Enable and start chrony
   ansible.builtin.systemd_service:
-    name: chrony
+    name: "{{ _sys_chrony_service }}"
     state: started
     enabled: true
   when: not ansible_check_mode or _sys_chrony_unit.status.LoadState != 'not-found'
