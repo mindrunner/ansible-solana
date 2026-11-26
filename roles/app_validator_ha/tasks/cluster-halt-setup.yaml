@@ -9,7 +9,7 @@
 # at runs the scheduled halt. Ansible needs setfacl from acl to run a task
 # as the unprivileged account when it connects as another non-root user.
 - name: Install at and acl
-  ansible.builtin.apt:
+  ansible.builtin.package:
     name:
       - at
       - acl
