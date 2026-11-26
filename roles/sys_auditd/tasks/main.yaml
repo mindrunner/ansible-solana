@@ -21,8 +21,17 @@
   block:
     - name: Install auditd
       ansible.builtin.package:
-        name: auditd
+        name: "{{ 'audit' if ansible_facts['os_family'] == 'Archlinux' else 'auditd' }}"
         state: present
+
+    # The Debian package ships the directory, the Arch Linux package does not.
+    - name: Create the rules directory
+      ansible.builtin.file:
+        path: /etc/audit/rules.d
+        state: directory
+        owner: root
+        group: root
+        mode: "0750"
 
     - name: Find watched directories present on this host
       ansible.builtin.stat:
@@ -46,7 +55,9 @@
         mode: "0640"
       notify: Load audit rules
 
+    # Arch Linux has no audisp-syslog plugin.
     - name: Send audit events to syslog
+      when: ansible_facts['os_family'] == 'Debian'
       ansible.builtin.template:
         src: syslog.conf.j2
         dest: /etc/audit/plugins.d/syslog.conf
@@ -61,3 +72,13 @@
         state: started
         enabled: true
       when: not ansible_check_mode or _sys_auditd_unit.status.LoadState != 'not-found'
+
+    # On Arch Linux auditd does not load the rules itself. A unit of the
+    # package runs augenrules at boot, and the package enables no unit.
+    - name: Load the rules at boot
+      ansible.builtin.systemd_service:
+        name: audit-rules.service
+        enabled: true
+      when:
+        - ansible_facts['os_family'] == 'Archlinux'
+        - not ansible_check_mode or _sys_auditd_unit.status.LoadState != 'not-found'
