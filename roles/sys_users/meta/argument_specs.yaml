@@ -37,8 +37,10 @@ argument_specs:
               - With an empty list the role does not touch the file.
       sys_users_admin_group:
         type: str
-        default: sudo
-        description: Group that admin accounts are added to.
+        default: "{{ 'wheel' if ansible_facts['os_family'] == 'Archlinux' else 'sudo' }}"
+        description:
+          - Group that admin accounts are added to. The default is C(sudo), on Arch Linux C(wheel).
+          - On Arch Linux the role also lets this group use sudo with a password, which Ubuntu and Debian already do for C(sudo).
       sys_users_admin_nopasswd_enabled:
         type: bool
         default: false

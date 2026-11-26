@@ -38,6 +38,17 @@
     - item.ssh_keys | default([]) | length > 0
     - not ansible_check_mode or item.username in ansible_facts['getent_passwd']
 
+# The sudoers file of Arch Linux has the rule for wheel commented out.
+- name: Let the admin group use sudo
+  ansible.builtin.copy:
+    dest: /etc/sudoers.d/10-admin-group
+    content: "%{{ sys_users_admin_group }} ALL=(ALL:ALL) ALL\n"
+    owner: root
+    group: root
+    mode: "0440"
+    validate: visudo -cf %s
+  when: ansible_facts['os_family'] == 'Archlinux'
+
 - name: Let the admin group use sudo without a password
   ansible.builtin.copy:
     dest: "{{ sys_users_sudoers_file }}"

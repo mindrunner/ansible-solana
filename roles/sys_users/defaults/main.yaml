@@ -1,6 +1,7 @@
 ---
 sys_users_accounts: []
-sys_users_admin_group: sudo
+# Arch Linux has no group sudo. Its admin group is wheel.
+sys_users_admin_group: "{{ 'wheel' if ansible_facts['os_family'] == 'Archlinux' else 'sudo' }}"
 sys_users_admin_nopasswd_enabled: false
 sys_users_sudoers_file: /etc/sudoers.d/90-admin-nopasswd
 sys_users_root_password_hash: ""
