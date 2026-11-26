@@ -75,12 +75,19 @@
         quiet: true
 
     # The package's postinst runs /etc/kernel/postinst.d: initramfs and update-grub.
+    # The apt module installs a .deb with dpkg, which fails at once while
+    # another apt run holds the lock, such as unattended-upgrades started by
+    # its timer right after the unattended_upgrades role turned it on.
     - name: Install {{ _sys_kernel_release }}
       ansible.builtin.apt:
         deb: "{{ item.path }}"
       loop: "{{ _sys_kernel_debs.files | sort(attribute='path') }}"
       loop_control:
         label: "{{ item.path | basename }}"
+      register: _sys_kernel_install
+      until: _sys_kernel_install is succeeded or 'lock' not in (_sys_kernel_install.stderr | default(''))
+      retries: 60
+      delay: 10
 
     - name: Remove the download of {{ _sys_kernel_release }}
       ansible.builtin.file:
