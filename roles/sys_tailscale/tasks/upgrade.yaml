@@ -1,26 +1,8 @@
 ---
-- name: Refresh the apt cache
-  ansible.builtin.apt:
-    update_cache: true
-    cache_valid_time: 600
+- name: Upgrade the tailscale package with apt
+  ansible.builtin.include_tasks: upgrade_apt.yaml
+  when: ansible_facts['os_family'] == 'Debian'
 
-- name: Read the installed and the candidate version
-  ansible.builtin.command:
-    cmd: apt-cache policy tailscale
-  register: _sys_tailscale_policy
-  changed_when: false
-  check_mode: false
-
-# apt-cache prints nothing for a package it does not know, and "(none)" for
-# one that is not installed or has no candidate.
-- name: Upgrade to the candidate version
-  ansible.builtin.include_tasks: upgrade_apply.yaml
-  vars:
-    _sys_tailscale_installed: >-
-      {{ _sys_tailscale_policy.stdout | regex_search('Installed: (\S+)', '\1') | default(['(none)'], true) | first }}
-    _sys_tailscale_candidate: >-
-      {{ _sys_tailscale_policy.stdout | regex_search('Candidate: (\S+)', '\1') | default(['(none)'], true) | first }}
-  when:
-    - _sys_tailscale_installed != '(none)'
-    - _sys_tailscale_candidate != '(none)'
-    - _sys_tailscale_candidate != _sys_tailscale_installed
+- name: Upgrade the tailscale package with pacman
+  ansible.builtin.include_tasks: upgrade_pacman.yaml
+  when: ansible_facts['os_family'] == 'Archlinux'
