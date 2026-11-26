@@ -1,10 +1,10 @@
 # sys_chrony
 
-Replaces systemd-timesyncd with chrony. The role stops and disables systemd-timesyncd if the host has it, installs chrony and writes `/etc/chrony/chrony.conf` with the NTP servers you prefer and the pools you list. A change to that file restarts chrony.
+Replaces systemd-timesyncd with chrony. The role stops and disables systemd-timesyncd if the host has it, installs chrony and writes `/etc/chrony/chrony.conf` (on Arch Linux `/etc/chrony.conf`) with the NTP servers you prefer and the pools you list. A change to that file restarts chrony.
 
 ## Requirements
 
-Runs on Ubuntu 24.04 and 26.04 and on Debian 13.
+Runs on Ubuntu 24.04 and 26.04, on Debian 13 and on Arch Linux, where the unit is called `chronyd`.
 
 ## Variables
 
