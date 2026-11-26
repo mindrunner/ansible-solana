@@ -6,8 +6,20 @@
     path: "{{ app_doublezero_config_dir }}/.passport_created"
   register: _app_doublezero_access_pass_flag
 
+# The request signs a message with the identity keypair, which check mode can
+# neither stage nor simulate.
+- name: Report the access pass request a real run would make
+  ansible.builtin.debug:
+    msg: Would request the validator access pass for {{ app_doublezero_primary_validator_id }}.
+  when:
+    - ansible_check_mode
+    - not _app_doublezero_access_pass_flag.stat.exists
+  changed_when: true
+
 - name: Request the validator access pass
-  when: not _app_doublezero_access_pass_flag.stat.exists
+  when:
+    - not ansible_check_mode
+    - not _app_doublezero_access_pass_flag.stat.exists
   environment:
     PATH: "{{ app_doublezero_solana_bin_dir }}:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
   block:

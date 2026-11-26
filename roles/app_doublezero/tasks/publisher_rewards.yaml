@@ -12,8 +12,22 @@
 - name: Read the current publisher rewards registration
   ansible.builtin.include_tasks: publisher_rewards_show.yaml
 
+# The registration signs an on-chain transaction with the identity keypair,
+# which check mode can neither stage nor simulate.
+- name: Report the publisher rewards registration a real run would make
+  ansible.builtin.debug:
+    msg: >-
+      Would register the publisher rewards of {{ app_doublezero_primary_validator_id }}
+      for owner {{ app_doublezero_rewards_token_owner }}.
+  when:
+    - ansible_check_mode
+    - not _app_doublezero_rewards_configured | bool
+  changed_when: true
+
 - name: Register the publisher rewards
-  when: not _app_doublezero_rewards_configured | bool
+  when:
+    - not ansible_check_mode
+    - not _app_doublezero_rewards_configured | bool
   block:
     - name: Stage the identity keypair
       ansible.builtin.include_tasks: stage_identity.yaml
