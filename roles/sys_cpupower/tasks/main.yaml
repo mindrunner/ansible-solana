@@ -54,14 +54,14 @@
         - _sys_cpupower_governor_available
         - not ansible_check_mode or _sys_cpupower_unit_cpufrequtils.status.LoadState != 'not-found'
 
-# Debian 13 has no cpufrequtils package. There cpupower sets the governor,
-# from a oneshot unit at boot.
-- name: Set the governor with cpupower (Debian)
-  when: ansible_facts['distribution'] == 'Debian'
+# Debian 13 and Arch Linux have no cpufrequtils package. There cpupower sets
+# the governor, from a oneshot unit at boot.
+- name: Set the governor with cpupower (Debian, Arch Linux)
+  when: ansible_facts['distribution'] in ['Debian', 'Archlinux']
   block:
-    - name: Install linux-cpupower
-      ansible.builtin.apt:
-        name: linux-cpupower
+    - name: Install cpupower
+      ansible.builtin.package:
+        name: "{{ 'cpupower' if ansible_facts['distribution'] == 'Archlinux' else 'linux-cpupower' }}"
         state: present
 
     - name: Install the unit that sets the governor at boot
