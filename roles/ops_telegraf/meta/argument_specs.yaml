@@ -50,3 +50,19 @@ argument_specs:
             default: ""
             no_log: true
             description: Password. It goes into C(/etc/default/telegraf), which only root can read, and not into the configuration file.
+      ops_telegraf_version:
+        type: str
+        default: 1.40.4
+        description:
+          - Telegraf version of the release archive. Only used on Arch Linux, which has no Telegraf package.
+          - On Ubuntu and Debian the role installs the package from the InfluxData apt repository.
+      ops_telegraf_download_url:
+        type: str
+        default: "https://dl.influxdata.com/telegraf/releases/telegraf-{{ ops_telegraf_version }}_linux_amd64.tar.gz"
+        description: URL of the release archive. Only used on Arch Linux.
+      ops_telegraf_checksum:
+        type: str
+        default: sha256:f7f255210961a6dc1601b3ef987c6547116d88a8d64438a5a0b644b8357d577b
+        description:
+          - Checksum of the release archive, as C(get_url) takes it. Only used on Arch Linux.
+          - InfluxData lists the sha256 of each archive in the release notes on GitHub.

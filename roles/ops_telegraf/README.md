@@ -1,10 +1,12 @@
 # ops_telegraf
 
-Installs Telegraf from the InfluxData apt repository as a bridge between two metric formats. A Solana validator pushes its metrics in InfluxDB line protocol. Telegraf takes them on an InfluxDB listener and serves them on an endpoint that Prometheus can scrape. It can also forward a copy to InfluxDB servers.
+Installs Telegraf as a bridge between two metric formats. A Solana validator pushes its metrics in InfluxDB line protocol. Telegraf takes them on an InfluxDB listener and serves them on an endpoint that Prometheus can scrape. It can also forward a copy to InfluxDB servers.
 
 ## Requirements
 
-Runs on Ubuntu 24.04 and 26.04 and on Debian 13. The host has to reach `repos.influxdata.com`.
+Runs on Ubuntu 24.04 and 26.04 and on Debian 13, where the package comes from the InfluxData apt repository at `repos.influxdata.com`.
+
+Arch Linux has no Telegraf package. There the role downloads the release archive of `ops_telegraf_version` from `dl.influxdata.com`, checks it against `ops_telegraf_checksum`, installs the binary to `/usr/local/bin` and writes the unit of the archive. The archive is the one for x86_64.
 
 ## Variables
 

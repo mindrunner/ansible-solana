@@ -1,0 +1,65 @@
+---
+- name: Create the telegraf account
+  ansible.builtin.user:
+    name: telegraf
+    system: true
+    home: /etc/telegraf
+    create_home: false
+    shell: /usr/bin/nologin
+
+- name: Create the directories of Telegraf
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - /etc/telegraf
+    - /etc/telegraf/telegraf.d
+    - /opt/telegraf
+
+- name: Download the release archive
+  ansible.builtin.get_url:
+    url: "{{ ops_telegraf_download_url }}"
+    dest: "/opt/telegraf/telegraf-{{ ops_telegraf_version }}.tar.gz"
+    checksum: "{{ ops_telegraf_checksum }}"
+    owner: root
+    group: root
+    mode: "0644"
+  register: _ops_telegraf_archive
+
+# The directory /opt/telegraf is new in check mode, so there is nothing to unpack.
+- name: Unpack the release archive
+  ansible.builtin.unarchive:
+    src: "/opt/telegraf/telegraf-{{ ops_telegraf_version }}.tar.gz"
+    dest: /opt/telegraf
+    remote_src: true
+    creates: "/opt/telegraf/telegraf-{{ ops_telegraf_version }}/usr/bin/telegraf"
+  when: not (ansible_check_mode and _ops_telegraf_archive is changed)
+
+- name: Install the binary
+  ansible.builtin.copy:
+    src: "/opt/telegraf/telegraf-{{ ops_telegraf_version }}/usr/bin/telegraf"
+    dest: /usr/local/bin/telegraf
+    remote_src: true
+    owner: root
+    group: root
+    mode: "0755"
+  when: not (ansible_check_mode and _ops_telegraf_archive is changed)
+  notify: Restart Telegraf
+
+- name: Write the unit
+  ansible.builtin.template:
+    src: telegraf.service.j2
+    dest: /etc/systemd/system/telegraf.service
+    owner: root
+    group: root
+    mode: "0644"
+  register: _ops_telegraf_unit_file
+  notify: Restart Telegraf
+
+- name: Reload systemd for the new unit
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+  when: _ops_telegraf_unit_file is changed and not ansible_check_mode
