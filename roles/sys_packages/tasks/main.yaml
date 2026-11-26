@@ -26,10 +26,18 @@
     mode: "0644"
   loop: "{{ sys_packages_blocked }}"
 
+# A new machine can have an empty list directory with a fresh time stamp. The
+# apt module then takes the lists for current and finds no package.
+- name: Look for package lists
+  ansible.builtin.find:
+    paths: /var/lib/apt/lists
+    patterns: "*_Packages*"
+  register: _sys_packages_lists
+
 - name: Update the package lists
   ansible.builtin.apt:
     update_cache: true
-    cache_valid_time: "{{ sys_packages_cache_valid_time }}"
+    cache_valid_time: "{{ sys_packages_cache_valid_time if _sys_packages_lists.matched > 0 else 0 }}"
 
 - name: Install the packages
   ansible.builtin.apt:
