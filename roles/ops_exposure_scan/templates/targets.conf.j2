@@ -2,7 +2,7 @@
 # One target per line: name, addresses, DNS names, allowed ports.
 # Lists are comma separated, "-" means none. Allowed ports are in nmap
 # --exclude-ports syntax and are not scanned.
-{% for host in ops_exposure_scan_inventory_targets %}
+{% for host in ops_exposure_scan_inventory_targets | sort %}
 {%   set hv = hostvars[host] %}
 {%   set allow = [] %}
 {%   for item in hv.sys_ufw_ports | default([]) %}
