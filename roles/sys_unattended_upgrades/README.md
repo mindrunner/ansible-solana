@@ -6,7 +6,7 @@ Turned off (`sys_unattended_upgrades_state: absent`), the role stops and masks t
 
 ## Requirements
 
-Runs on Ubuntu 24.04 and 26.04 and on Debian 13. The role uses apt.
+Runs on Ubuntu 24.04 and 26.04 and on Debian 13. The role uses apt. On Arch Linux, which has no unattended-upgrades, it does nothing, so a play for mixed hosts can keep it.
 
 ## Variables
 
