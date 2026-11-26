@@ -6,7 +6,8 @@ daemonize no
 supervised systemd
 pidfile {{ _app_redis_local_pidfile }}
 loglevel notice
-logfile "{{ _app_redis_local_logfile }}"
+{# An empty logfile has to be written as "" (logs go to stdout and the journal). A path stays unquoted, as before. #}
+logfile {{ _app_redis_local_logfile if _app_redis_local_logfile | length > 0 else '""' }}
 databases {{ app_redis_local_databases }}
 timeout {{ app_redis_local_timeout }}
 tcp-keepalive {{ app_redis_local_tcp_keepalive }}
