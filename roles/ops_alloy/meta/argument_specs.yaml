@@ -3,7 +3,7 @@ argument_specs:
   main:
     short_description: Installs Grafana Alloy and writes its configuration
     description:
-      - Installs Grafana Alloy from Grafana's apt repository and writes C(/etc/alloy/config.alloy).
+      - Installs Grafana Alloy, from Grafana's apt repository or on Arch Linux from the distribution, and writes its configuration.
       - Alloy collects the metrics of the host, scrapes the targets you list, reads the journal and can take OTLP.
       - It sends metrics to Prometheus remote write endpoints, logs to Loki and traces to an OTLP endpoint.
     options:
@@ -13,11 +13,12 @@ argument_specs:
         description:
           - Version of the C(alloy) package as apt names it, such as V(1.22.0-1).
           - Empty installs the version the repository has and leaves an installed package alone.
+          - Arch Linux has no older versions, so the role fails there when this is set.
       ops_alloy_upgrade_enabled:
         type: bool
         default: false
         description:
-          - If V(true), every run upgrades an installed C(alloy) package to the newest version in the repository.
+          - If V(true), every run upgrades an installed Alloy package to the newest version in the repository.
           - It has no effect while O(ops_alloy_version) pins a version.
       ops_alloy_custom_args:
         type: str
@@ -41,12 +42,12 @@ argument_specs:
         type: str
         default: alloy
         description:
-          - Group of C(/etc/alloy/config.alloy). The owner is root.
+          - Group of C(config.alloy), in C(/etc/alloy) or on Arch Linux in C(/etc/grafana-alloy). The owner is root.
           - The file holds the passwords of the targets and exporters. With the defaults only root and the service can read it.
       ops_alloy_config_mode:
         type: str
         default: "0640"
-        description: Mode of C(/etc/alloy/config.alloy).
+        description: Mode of C(config.alloy).
       ops_alloy_prometheus_targets:
         type: list
         elements: dict
@@ -76,7 +77,7 @@ argument_specs:
         default: []
         description:
           - Loki push endpoints. Every log line goes to all of them.
-          - With at least one target Alloy ships the journal and its own log, and the role adds the C(alloy) user to the group C(systemd-journal).
+          - With at least one target Alloy ships the journal and its own log, and the role adds the Alloy account to the group C(systemd-journal).
         options:
           name:
             type: str
@@ -286,7 +287,7 @@ argument_specs:
         default: /var/lib/alloy/textcollector
         description:
           - Directory of the textfile collector. Alloy exports the C(.prom) files in it.
-          - The role creates it for the user and group C(alloy) with mode C(2775), so members of the group C(alloy) may write there.
+          - The role creates it for the Alloy account and the group C(alloy) with mode C(2775), so members of the group C(alloy) may write there.
           - Empty turns the collector off.
       ops_alloy_self_metrics_keep:
         type: list
@@ -362,7 +363,7 @@ argument_specs:
         default: false
         description:
           - Read container logs from the Docker API and send them to O(ops_alloy_loki_targets).
-          - The role adds the C(alloy) user to the group C(docker), so Docker has to be installed.
+          - The role adds the Alloy account to the group C(docker), so Docker has to be installed.
       ops_alloy_otel_enabled:
         type: bool
         default: false

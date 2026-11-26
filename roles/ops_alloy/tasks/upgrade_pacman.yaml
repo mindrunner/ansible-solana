@@ -1,0 +1,15 @@
+---
+# Only the version in the databases tells whether there is an upgrade, so the
+# refresh is not a change of its own.
+- name: Refresh the pacman databases
+  ansible.builtin.command:
+    cmd: pacman -Sy
+  changed_when: false
+  when: not ansible_check_mode
+
+# The package does not restart the service when it is upgraded.
+- name: Install the newest version of Alloy
+  community.general.pacman:
+    name: grafana-alloy
+    state: latest
+  notify: Restart Alloy

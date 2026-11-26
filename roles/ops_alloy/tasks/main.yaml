@@ -1,64 +1,80 @@
 ---
+# Grafana's apt package and the Arch Linux package name the unit, the account
+# and the paths differently.
+- name: Choose the names of the distribution's package
+  ansible.builtin.set_fact:
+    _ops_alloy_names: "{{ _ops_alloy_arch_names if ansible_facts['os_family'] == 'Archlinux' else _ops_alloy_apt_names }}"
+  vars:
+    _ops_alloy_apt_names:
+      package: alloy
+      service: alloy
+      user: alloy
+      group: alloy
+      env_file: /etc/default/alloy
+      config_dir: /etc/alloy
+    _ops_alloy_arch_names:
+      package: grafana-alloy
+      service: grafana-alloy
+      user: grafana-alloy
+      group: alloy
+      env_file: /etc/default/grafana-alloy
+      config_dir: /etc/grafana-alloy
+
+- name: Check that no version is pinned on Arch Linux
+  ansible.builtin.assert:
+    that:
+      - ops_alloy_version | length == 0
+    quiet: true
+    fail_msg: Arch Linux only has the newest Alloy in its repositories, so leave ops_alloy_version empty there.
+  when: ansible_facts['os_family'] == 'Archlinux'
+
 # In check mode the unit of a first install is not there yet, and
 # systemd_service fails when it has to start a unit it cannot find.
 - name: Read the state of the unit
   ansible.builtin.systemd_service:
-    name: alloy
+    name: "{{ _ops_alloy_names.service }}"
   register: _ops_alloy_unit
 
-- name: Create the keyring directory
-  ansible.builtin.file:
-    path: /etc/apt/keyrings
-    state: directory
-    owner: root
-    group: root
-    mode: "0755"
+- name: Install Alloy from the Grafana apt repository
+  ansible.builtin.include_tasks: install_apt.yaml
+  when: ansible_facts['os_family'] == 'Debian'
 
-- name: Download the signing key of the Grafana repository
-  ansible.builtin.get_url:
-    url: https://apt.grafana.com/gpg-full.key
-    dest: /etc/apt/keyrings/grafana.asc
-    owner: root
-    group: root
-    mode: "0644"
-    force: true
-
-- name: Add the Grafana repository
-  ansible.builtin.deb822_repository:
-    name: grafana
-    types:
-      - deb
-    uris: https://apt.grafana.com
-    suites: stable
-    components:
-      - main
-    signed_by: /etc/apt/keyrings/grafana.asc
+- name: Install Alloy with pacman
+  community.general.pacman:
+    name: grafana-alloy
     state: present
-  register: _ops_alloy_repo
-  notify: Update the package lists for the Grafana repository
+  register: _ops_alloy_pacman
+  when: ansible_facts['os_family'] == 'Archlinux'
 
-# The install below needs the lists of a repository that was just added.
-- name: Update the package lists now
-  ansible.builtin.meta: flush_handlers
+# Other roles write into the textfile directory as members of the group alloy.
+# The Arch Linux package has only the group grafana-alloy.
+- name: Create the group alloy
+  ansible.builtin.group:
+    name: alloy
+    system: true
+  when: ansible_facts['os_family'] == 'Archlinux'
 
-# In check mode a repository that is new on the host is not added, so its
-# packages cannot be found.
-- name: Install Alloy
-  ansible.builtin.apt:
-    name: "alloy{{ '=' ~ ops_alloy_version if ops_alloy_version | length > 0 else '' }}"
-    state: present
-  when: not (ansible_check_mode and _ops_alloy_repo is changed)
+- name: Add the Alloy account to the group alloy
+  ansible.builtin.user:
+    name: grafana-alloy
+    groups: alloy
+    append: true
+  notify: Restart Alloy
+  when:
+    - ansible_facts['os_family'] == 'Archlinux'
+    - not (ansible_check_mode and _ops_alloy_pacman is changed)
 
 - name: Upgrade Alloy to the newest version in the repository
-  ansible.builtin.include_tasks: upgrade.yaml
+  ansible.builtin.include_tasks:
+    file: "{{ 'upgrade_pacman.yaml' if ansible_facts['os_family'] == 'Archlinux' else 'upgrade.yaml' }}"
   when:
     - ops_alloy_upgrade_enabled
     - ops_alloy_version | length == 0
-    - not (ansible_check_mode and _ops_alloy_repo is changed)
+    - not (ansible_check_mode and (_ops_alloy_repo | default({})) is changed)
 
 - name: Let Alloy read the journal
   ansible.builtin.user:
-    name: alloy
+    name: "{{ _ops_alloy_names.user }}"
     groups: systemd-journal
     append: true
   notify: Restart Alloy
@@ -66,21 +82,21 @@
 
 - name: Let Alloy read container logs from the Docker API
   ansible.builtin.user:
-    name: alloy
+    name: "{{ _ops_alloy_names.user }}"
     groups: docker
     append: true
   notify: Restart Alloy
   when: ops_alloy_docker_logs_enabled
 
-# The package lets useradd make Alloy's home, with the mode the distribution
-# gives new homes. On Debian 13 that is 0700, and then the group cannot get
-# through to the textfile directory below it.
-- name: Let the group alloy into the state directory of Alloy
+# Grafana's package lets useradd make Alloy's home, with the mode the
+# distribution gives new homes. On Debian 13 that is 0700, and then the group
+# cannot get through to the textfile directory below it.
+- name: Let the group of Alloy into /var/lib/alloy
   ansible.builtin.file:
     path: /var/lib/alloy
     state: directory
-    owner: alloy
-    group: alloy
+    owner: "{{ _ops_alloy_names.user }}"
+    group: "{{ _ops_alloy_names.group }}"
     mode: "0750"
   when: ops_alloy_textfile_dir is match('^/var/lib/alloy/')
 
@@ -88,15 +104,15 @@
   ansible.builtin.file:
     path: "{{ ops_alloy_textfile_dir }}"
     state: directory
-    owner: alloy
-    group: alloy
+    owner: "{{ _ops_alloy_names.user }}"
+    group: "{{ _ops_alloy_names.group }}"
     mode: "2775"
   when: ops_alloy_textfile_dir | length > 0
 
 - name: Write the environment of the service
   ansible.builtin.template:
     src: alloy.env.j2
-    dest: /etc/default/alloy
+    dest: "{{ _ops_alloy_names.env_file }}"
     owner: root
     group: root
     mode: "0644"
@@ -104,7 +120,7 @@
 
 - name: Create the drop-in directory of the service
   ansible.builtin.file:
-    path: /etc/systemd/system/alloy.service.d
+    path: /etc/systemd/system/{{ _ops_alloy_names.service }}.service.d
     state: directory
     owner: root
     group: root
@@ -114,7 +130,7 @@
 - name: Write the memory limits of the service
   ansible.builtin.template:
     src: resource-limits.conf.j2
-    dest: /etc/systemd/system/alloy.service.d/resource-limits.conf
+    dest: /etc/systemd/system/{{ _ops_alloy_names.service }}.service.d/resource-limits.conf
     owner: root
     group: root
     mode: "0644"
@@ -123,7 +139,7 @@
 
 - name: Remove the memory limits of the service
   ansible.builtin.file:
-    path: /etc/systemd/system/alloy.service.d/resource-limits.conf
+    path: /etc/systemd/system/{{ _ops_alloy_names.service }}.service.d/resource-limits.conf
     state: absent
   notify: Restart Alloy
   when:
@@ -133,7 +149,7 @@
 - name: Write the Alloy configuration
   ansible.builtin.template:
     src: config.alloy.j2
-    dest: /etc/alloy/config.alloy
+    dest: "{{ _ops_alloy_names.config_dir }}/config.alloy"
     owner: root
     group: "{{ ops_alloy_config_group }}"
     mode: "{{ ops_alloy_config_mode }}"
@@ -142,7 +158,7 @@
 
 - name: Enable and start Alloy
   ansible.builtin.systemd_service:
-    name: alloy
+    name: "{{ _ops_alloy_names.service }}"
     state: started
     enabled: true
   when: not ansible_check_mode or _ops_alloy_unit.status.LoadState != 'not-found'

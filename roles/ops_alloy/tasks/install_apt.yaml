@@ -1,0 +1,43 @@
+---
+- name: Create the keyring directory
+  ansible.builtin.file:
+    path: /etc/apt/keyrings
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Download the signing key of the Grafana repository
+  ansible.builtin.get_url:
+    url: https://apt.grafana.com/gpg-full.key
+    dest: /etc/apt/keyrings/grafana.asc
+    owner: root
+    group: root
+    mode: "0644"
+    force: true
+
+- name: Add the Grafana repository
+  ansible.builtin.deb822_repository:
+    name: grafana
+    types:
+      - deb
+    uris: https://apt.grafana.com
+    suites: stable
+    components:
+      - main
+    signed_by: /etc/apt/keyrings/grafana.asc
+    state: present
+  register: _ops_alloy_repo
+  notify: Update the package lists for the Grafana repository
+
+# The install below needs the lists of a repository that was just added.
+- name: Update the package lists now
+  ansible.builtin.meta: flush_handlers
+
+# In check mode a repository that is new on the host is not added, so its
+# packages cannot be found.
+- name: Install Alloy
+  ansible.builtin.apt:
+    name: "alloy{{ '=' ~ ops_alloy_version if ops_alloy_version | length > 0 else '' }}"
+    state: present
+  when: not (ansible_check_mode and _ops_alloy_repo is changed)
