@@ -8,7 +8,7 @@ Everything else is off until you turn it on: HTTP/3, an authorization check over
 
 ## Requirements
 
-Runs on Ubuntu 24.04 and 26.04 and on Debian 13, on x86_64 with the default download.
+Runs on Ubuntu 24.04 and 26.04, on Debian 13 and on Arch Linux, on x86_64 with the default download. On Arch Linux the role enables the renewal timer `certbot-renew.timer`, which the package leaves off.
 
 Every service has to accept HTTP/2 without TLS, because that is how Envoy talks to it. You name a service by its IP address, not by a hostname.
 
