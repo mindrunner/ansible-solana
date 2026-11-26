@@ -1,0 +1,178 @@
+#!/usr/bin/python3
+"""Inspect and switch the GRUB boot kernel for the sys_kernel role.
+
+  sys-kernel [--source-name NAME] state  JSON: running kernel, GRUB entries,
+                                         saved/next entry, custom and distro
+                                         kernels, Secure Boot
+  sys-kernel [--source-name NAME] boot <release> [--permanent]
+                                         make <release> the boot default
+
+`boot` without --permanent arms a one-time trial boot (grub-reboot) unless
+<release> is already running, in which case it becomes the saved default
+(grub-set-default). A kernel that hangs or panics on the trial boot falls
+back to the saved default on the next power cycle. Needs GRUB_DEFAULT=saved,
+which sys_kernel sets in /etc/default/grub.d/.
+
+Custom kernels are the linux-image-* packages whose Debian source is NAME
+(default linux-custom, the default of the ops_kernel_build role). Every other
+kernel with a GRUB entry is a distro kernel.
+"""
+
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+GRUB_CFG = Path("/boot/grub/grub.cfg")
+GRUBENV = Path("/boot/grub/grubenv")
+DEFAULT_SOURCE_NAME = "linux-custom"
+SECURE_BOOT_GLOB = "SecureBoot-*"
+EFIVARS = Path("/sys/firmware/efi/efivars")
+ENTRY_RE = re.compile(r"^(submenu|menuentry)\s.*\$menuentry_id_option\s+'([^']+)'\s*\{$")
+LINUX_RE = re.compile(r"^linux\s+\S*/vmlinuz-(\S+)(\s|$)")
+
+
+def parse_grub_cfg(text):
+    """Return {release: GRUB default path} for every normal (non-recovery)
+    Linux entry, with '>' between submenu id and entry id. The release comes
+    from the entry's `linux /.../vmlinuz-<release>` line and must match the
+    entry id gnulinux-<release>-advanced-<boot device id>."""
+    stack = []
+    current = None
+    entries = {}
+    for raw in text.splitlines():
+        line = raw.strip()
+        match = ENTRY_RE.match(line)
+        if match:
+            kind, entry_id = match.groups()
+            stack.append((kind, entry_id))
+            if kind == "menuentry":
+                parents = [i for k, i in stack[:-1] if k == "submenu"]
+                current = {"id": entry_id, "path": ">".join(parents + [entry_id]), "depth": len(stack)}
+            continue
+        if current is not None:
+            linux = LINUX_RE.match(line)
+            if linux:
+                current["release"] = linux.group(1)
+        if line.endswith("{"):
+            stack.append(("block", None))
+        elif line == "}" and stack:
+            if current is not None and len(stack) == current["depth"]:
+                release = current.get("release")
+                if release and current["id"].startswith(f"gnulinux-{release}-advanced-"):
+                    entries[release] = current["path"]
+                current = None
+            stack.pop()
+    return entries
+
+
+def version_key(release):
+    return [int(p) if p.isdigit() else p for p in re.split(r"(\d+)", release)]
+
+
+def newest(releases):
+    return max(releases, key=version_key) if releases else None
+
+
+def run(*cmd):
+    return subprocess.run(cmd, check=True, capture_output=True, text=True).stdout
+
+
+def custom_releases(source_name):
+    out = run("dpkg-query", "-W", "-f", "${Package}\t${source:Package}\t${db:Status-Status}\n",
+              "linux-image-*")
+    releases = []
+    for line in out.splitlines():
+        parts = line.split("\t")
+        if len(parts) == 3 and parts[1] == source_name and parts[2] == "installed":
+            releases.append(parts[0][len("linux-image-"):])
+    return sorted(releases, key=version_key)
+
+
+def grubenv():
+    if not GRUBENV.exists():
+        return {}
+    env = {}
+    for line in run("grub-editenv", str(GRUBENV), "list").splitlines():
+        key, sep, value = line.partition("=")
+        if sep:
+            env[key] = value
+    return env
+
+
+def secure_boot():
+    """True/False from the SecureBoot EFI variable, None on BIOS boot."""
+    if not EFIVARS.exists():
+        return None
+    variables = list(EFIVARS.glob(SECURE_BOOT_GLOB))
+    if len(variables) != 1:
+        return None
+    return variables[0].read_bytes()[4:] != b"\0"
+
+
+def state(source_name):
+    entries = parse_grub_cfg(GRUB_CFG.read_text()) if GRUB_CFG.exists() else {}
+    custom = custom_releases(source_name)
+    env = grubenv()
+    return {
+        "running": os.uname().release,
+        "secure_boot": secure_boot(),
+        "grub_cfg": GRUB_CFG.exists(),
+        "entries": entries,
+        "saved_entry": env.get("saved_entry", ""),
+        "next_entry": env.get("next_entry", ""),
+        "custom": custom,
+        "distro": newest([r for r in entries if r not in custom]),
+    }
+
+
+def plan_boot(st, release, permanent):
+    """Return (message, [commands]) that make `release` the boot kernel."""
+    entries = st["entries"]
+    if release not in entries:
+        raise SystemExit(f"sys-kernel: no GRUB entry for {release} in {GRUB_CFG}")
+    target = entries[release]
+    saved, pending = st["saved_entry"], st["next_entry"]
+    if saved == target:
+        if pending and pending != target:
+            return f"default: {release} (cleared pending trial {pending})", [
+                ["grub-editenv", str(GRUBENV), "unset", "next_entry"]]
+        return f"unchanged: {release} is the default", []
+    if permanent or st["running"] == release:
+        return f"default: {release}", [["grub-set-default", target]]
+    commands = []
+    if saved not in entries.values():
+        # Without a valid saved entry GRUB falls back to the first menu
+        # entry, the newest kernel by version. Pin the running kernel (or the
+        # newest distro kernel) so a failed trial lands on a known kernel.
+        fallback = entries.get(st["running"]) or entries.get(st["distro"] or "")
+        if not fallback:
+            raise SystemExit("sys-kernel: no fallback GRUB entry for the trial boot")
+        commands.append(["grub-set-default", fallback])
+    elif pending == target:
+        return f"unchanged: trial boot of {release} already armed", []
+    commands.append(["grub-reboot", target])
+    return f"trial: next boot runs {release} once, saved default stays", commands
+
+
+def main(argv):
+    args = argv[1:]
+    source_name = DEFAULT_SOURCE_NAME
+    if args[:1] == ["--source-name"] and len(args) >= 2:
+        source_name, args = args[1], args[2:]
+    if args == ["state"]:
+        print(json.dumps(state(source_name), sort_keys=True))
+        return 0
+    if len(args) in (2, 3) and args[0] == "boot" and args[2:] in ([], ["--permanent"]):
+        message, commands = plan_boot(state(source_name), args[1], args[2:] == ["--permanent"])
+        for cmd in commands:
+            run(*cmd)
+        print(message)
+        return 0
+    print(__doc__, file=sys.stderr)
+    return 2
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

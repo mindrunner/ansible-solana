@@ -1,0 +1,10 @@
+---
+sys_kernel_releases: []
+sys_kernel_install_headers: false
+sys_kernel_download_url: ""
+sys_kernel_download_user: ""
+sys_kernel_download_password: ""
+sys_kernel_source_name: linux-custom
+sys_kernel_cache_dir: /var/cache/sys-kernel
+# Room for kernel, initrd and System.map.
+sys_kernel_boot_min_free_mb: 400

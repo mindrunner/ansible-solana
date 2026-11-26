@@ -1,0 +1,150 @@
+---
+- name: Resolve the wanted custom kernels
+  ansible.builtin.set_fact:
+    _sys_kernel_distro_mode: "{{ sys_kernel_default == 'distro' }}"
+    _sys_kernel_wanted: >-
+      {{ (([] if sys_kernel_default == 'distro' else [sys_kernel_default])
+          + sys_kernel_releases) | unique }}
+
+- name: Check the host and the requested releases
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['architecture'] == 'x86_64'
+      - ansible_facts['distribution'] in ['Ubuntu', 'Debian']
+      - _sys_kernel_wanted | reject('match', '^[0-9]+\.[0-9]+(\.[0-9]+)?-[a-z]+[0-9]+$') | list | length == 0
+    fail_msg: >-
+      sys_kernel needs an x86_64 Ubuntu or Debian host and releases of the
+      form <upstream version>-<tag><n> (got {{ _sys_kernel_wanted }}).
+    quiet: true
+
+- name: Deploy the sys-kernel helper
+  ansible.builtin.copy:
+    src: sys-kernel
+    dest: /usr/local/sbin/sys-kernel
+    owner: root
+    group: root
+    mode: "0755"
+
+# script runs the role's own copy, so the read also works in check mode on a
+# host where the helper is not deployed yet.
+- name: Read kernel and GRUB state
+  ansible.builtin.script: sys-kernel --source-name {{ sys_kernel_source_name | quote }} state
+  register: _sys_kernel_state_raw
+  changed_when: false
+  check_mode: false
+
+# script runs on a pty, so stderr (for example a sudo warning) lands in stdout
+# ahead of the helper's one-line JSON.
+- name: Parse kernel and GRUB state
+  ansible.builtin.set_fact:
+    _sys_kernel_state: "{{ _sys_kernel_state_raw.stdout_lines | last | from_json }}"
+
+- name: Check GRUB and Secure Boot
+  ansible.builtin.assert:
+    that:
+      - _sys_kernel_state.grub_cfg
+      - _sys_kernel_state.secure_boot is not true
+    fail_msg: >-
+      sys_kernel needs GRUB (/boot/grub/grub.cfg) and Secure Boot off; the
+      custom kernels are not signed for shim (grub_cfg={{ _sys_kernel_state.grub_cfg }},
+      secure_boot={{ _sys_kernel_state.secure_boot }}).
+    quiet: true
+
+# Purge first so /boot has room for new installs. The running kernel stays;
+# the first run after a reboot into another kernel removes it.
+- name: Find custom kernels to purge
+  ansible.builtin.set_fact:
+    _sys_kernel_purge: >-
+      {{ _sys_kernel_state.custom | difference(_sys_kernel_wanted) | difference([_sys_kernel_state.running]) }}
+    _sys_kernel_use_saved: >-
+      {{ not (_sys_kernel_distro_mode | bool) or (_sys_kernel_wanted | length > 0)
+         or (_sys_kernel_state.running in _sys_kernel_state.custom) }}
+
+- name: Purge custom kernels that are no longer wanted
+  ansible.builtin.apt:
+    name: >-
+      {{ (_sys_kernel_purge | map('regex_replace', '^', 'linux-image-') | list)
+         + (_sys_kernel_purge | map('regex_replace', '^', 'linux-headers-') | list) }}
+    state: absent
+    purge: true
+  when: _sys_kernel_purge | length > 0
+
+- name: Install missing custom kernels
+  ansible.builtin.include_tasks: install.yaml
+  loop: "{{ _sys_kernel_wanted | difference(_sys_kernel_state.custom) }}"
+  loop_control:
+    loop_var: _sys_kernel_release
+
+- name: Create /etc/default/grub.d
+  ansible.builtin.file:
+    path: /etc/default/grub.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+# GRUB_DEFAULT=saved while any custom kernel is installed or running. Without
+# one (distro mode, no custom kernel left) stock GRUB_DEFAULT=0 boots the
+# newest kernel, which is then a distribution kernel.
+- name: Let GRUB boot the saved entry
+  ansible.builtin.copy:
+    dest: /etc/default/grub.d/99-sys-kernel.cfg
+    content: |
+      # Managed by Ansible, do not edit.
+      GRUB_DEFAULT=saved
+    owner: root
+    group: root
+    mode: "0644"
+  register: _sys_kernel_grub_dropin
+  when: _sys_kernel_use_saved | bool
+
+- name: Remove the GRUB_DEFAULT drop-in when no custom kernel is left
+  ansible.builtin.file:
+    path: /etc/default/grub.d/99-sys-kernel.cfg
+    state: absent
+  register: _sys_kernel_grub_dropin_removed
+  when: not (_sys_kernel_use_saved | bool)
+
+# Not a handler: the boot kernel below needs the new grub.cfg in this run.
+- name: Regenerate the GRUB config
+  ansible.builtin.command:
+    cmd: update-grub
+  when: _sys_kernel_grub_dropin is changed or _sys_kernel_grub_dropin_removed is changed
+  changed_when: true
+
+# Needs the kernels and the GRUB entries installed above, so it only runs for real.
+- name: Set the boot kernel
+  when:
+    - _sys_kernel_use_saved | bool
+    - not ansible_check_mode
+  block:
+    - name: Read kernel and GRUB state after install
+      ansible.builtin.command:
+        cmd: /usr/local/sbin/sys-kernel --source-name {{ sys_kernel_source_name | quote }} state
+      register: _sys_kernel_state_raw
+      changed_when: false
+
+    - name: Parse kernel and GRUB state after install
+      ansible.builtin.set_fact:
+        _sys_kernel_state: "{{ _sys_kernel_state_raw.stdout | from_json }}"
+        _sys_kernel_target: >-
+          {{ (_sys_kernel_state_raw.stdout | from_json).distro if (_sys_kernel_distro_mode | bool) else sys_kernel_default }}
+
+    - name: Check there is a kernel to boot
+      ansible.builtin.assert:
+        that:
+          - _sys_kernel_target | default('', true) | length > 0
+          - _sys_kernel_target in _sys_kernel_state.entries
+        fail_msg: "No GRUB entry for the requested boot kernel '{{ _sys_kernel_target }}'."
+        quiet: true
+
+    # A custom kernel that is not running yet gets a one-time trial boot
+    # (grub-reboot); the run after a successful reboot into it makes it the
+    # saved default. A distribution kernel becomes the default directly.
+    - name: Make the requested kernel the boot kernel
+      ansible.builtin.command:
+        cmd: >-
+          /usr/local/sbin/sys-kernel --source-name {{ sys_kernel_source_name | quote }}
+          boot {{ _sys_kernel_target | quote }}{{ ' --permanent' if (_sys_kernel_distro_mode | bool) else '' }}
+      register: _sys_kernel_boot
+      changed_when: not _sys_kernel_boot.stdout.startswith('unchanged:')

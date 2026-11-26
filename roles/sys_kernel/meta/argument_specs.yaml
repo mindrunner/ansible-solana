@@ -1,0 +1,53 @@
+---
+argument_specs:
+  main:
+    short_description: Installs custom kernel packages and picks the GRUB boot kernel with a trial boot
+    options:
+      sys_kernel_default:
+        type: str
+        required: true
+        description:
+          - Kernel the host boots.
+          - A custom release such as C(6.18.65-custom1), built by the role ops_kernel_build.
+          - A release that is not running yet gets a one-time trial boot. The first run after the host boots it makes it the saved default.
+          - C(distro) boots the newest distribution kernel again and removes every custom kernel that is not in O(sys_kernel_releases).
+      sys_kernel_releases:
+        type: list
+        elements: str
+        default: []
+        description:
+          - More custom releases to keep installed next to O(sys_kernel_default), so a switch only changes the GRUB default.
+          - Custom kernels in neither variable are purged, except the running one.
+      sys_kernel_install_headers:
+        type: bool
+        default: false
+        description: Also install the linux-headers package of a new release, for out-of-tree modules.
+      sys_kernel_download_url:
+        type: str
+        default: ""
+        description:
+          - Base URL of the artifact store that holds C(linux-<release>-amd64.tar).
+          - Needed only when a release has to be installed.
+      sys_kernel_download_user:
+        type: str
+        default: ""
+        description: HTTP basic auth user for the artifact store. Empty sends no login.
+      sys_kernel_download_password:
+        type: str
+        default: ""
+        no_log: true
+        description: HTTP basic auth password for the artifact store.
+      sys_kernel_source_name:
+        type: str
+        default: linux-custom
+        description:
+          - Debian source package name of the custom kernels. The role counts a linux-image package as custom when its source has this name.
+          - Must be the same as C(ops_kernel_build_source_name) of the build.
+      sys_kernel_cache_dir:
+        type: path
+        default: /var/cache/sys-kernel
+        description: Directory for the download while a release is installed. The download is removed afterwards.
+      sys_kernel_boot_min_free_mb:
+        type: int
+        default: 400
+        description: Free space in MB that /boot needs before a release is installed.
