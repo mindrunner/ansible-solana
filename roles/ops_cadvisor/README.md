@@ -2,7 +2,7 @@
 
 Runs [cAdvisor](https://github.com/google/cadvisor) as a container, started with Docker Compose. cAdvisor exports CPU, memory, network and disk metrics of every container on the host for Prometheus. It listens on 127.0.0.1 only.
 
-The container runs privileged and mounts the host's root file system read-only. cAdvisor needs that to read the cgroups and the Docker state.
+The container mounts the host's root file system read-only, because cAdvisor reads the cgroups and the Docker state from it. The container is not privileged. To count OOM kills cAdvisor reads the kernel log, so the role gives it `/dev/kmsg` and the `SYSLOG` capability.
 
 ## Requirements
 
