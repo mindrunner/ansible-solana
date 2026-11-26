@@ -6,48 +6,14 @@
     name: telegraf
   register: _ops_telegraf_unit
 
-- name: Create the keyring directory
-  ansible.builtin.file:
-    path: /etc/apt/keyrings
-    state: directory
-    owner: root
-    group: root
-    mode: "0755"
+- name: Install Telegraf from the InfluxData apt repository
+  ansible.builtin.include_tasks: install_apt.yaml
+  when: ansible_facts['os_family'] == 'Debian'
 
-- name: Download the signing key of the InfluxData repository
-  ansible.builtin.get_url:
-    url: https://repos.influxdata.com/influxdata-archive.key
-    dest: /etc/apt/keyrings/influxdata-archive.asc
-    owner: root
-    group: root
-    mode: "0644"
-    force: true
-
-- name: Add the InfluxData repository
-  ansible.builtin.deb822_repository:
-    name: influxdata
-    types:
-      - deb
-    uris: https://repos.influxdata.com/debian
-    suites: stable
-    components:
-      - main
-    signed_by: /etc/apt/keyrings/influxdata-archive.asc
-    state: present
-  register: _ops_telegraf_repo
-  notify: Update the package lists for the InfluxData repository
-
-# The install below needs the lists of a repository that was just added.
-- name: Update the package lists now
-  ansible.builtin.meta: flush_handlers
-
-# In check mode a repository that is new on the host is not added, so its
-# packages cannot be found.
-- name: Install Telegraf
-  ansible.builtin.apt:
-    name: telegraf
-    state: present
-  when: not (ansible_check_mode and _ops_telegraf_repo is changed)
+# Arch Linux has no Telegraf package.
+- name: Install Telegraf from the release archive
+  ansible.builtin.include_tasks: install_release.yaml
+  when: ansible_facts['os_family'] == 'Archlinux'
 
 - name: Write the passwords of the InfluxDB outputs
   ansible.builtin.template:

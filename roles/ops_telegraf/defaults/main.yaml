@@ -6,3 +6,6 @@ ops_telegraf_prometheus_port: 9273
 ops_telegraf_interval: 10s
 ops_telegraf_flush_interval: 10s
 ops_telegraf_influxdb_outputs: []
+ops_telegraf_version: 1.40.4
+ops_telegraf_download_url: "https://dl.influxdata.com/telegraf/releases/telegraf-{{ ops_telegraf_version }}_linux_amd64.tar.gz"
+ops_telegraf_checksum: sha256:f7f255210961a6dc1601b3ef987c6547116d88a8d64438a5a0b644b8357d577b
