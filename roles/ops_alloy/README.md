@@ -1,10 +1,20 @@
 # ops_alloy
 
-Installs Grafana Alloy from Grafana's apt repository and writes `/etc/alloy/config.alloy`. Alloy collects the metrics of the host, scrapes the exporters you list and sends the series to your Prometheus remote write endpoints. With a Loki target it also ships the journal. It can ship container logs and take OTLP as well.
+Installs Grafana Alloy and writes its configuration. On Ubuntu and Debian the package comes from Grafana's apt repository, on Arch Linux from the distribution. Alloy collects the metrics of the host, scrapes the exporters you list and sends the series to your Prometheus remote write endpoints. With a Loki target it also ships the journal. It can ship container logs and take OTLP as well.
 
 ## Requirements
 
-Runs on Ubuntu 24.04 and 26.04 and on Debian 13. The role installs with apt, so it only works on the Debian family. The host has to reach `apt.grafana.com`.
+Runs on Ubuntu 24.04 and 26.04 and on Debian 13, where the host has to reach `apt.grafana.com`, and on Arch Linux.
+
+Grafana's package and the Arch Linux package `grafana-alloy` name things differently:
+
+| | Ubuntu, Debian | Arch Linux |
+|---|---|---|
+| Unit and account | `alloy` | `grafana-alloy` |
+| Configuration | `/etc/alloy/config.alloy` | `/etc/grafana-alloy/config.alloy` |
+| Environment | `/etc/default/alloy` | `/etc/default/grafana-alloy` |
+
+On Arch Linux the role also creates the group `alloy` and adds `grafana-alloy` to it, so roles that write into the textfile directory as members of `alloy` work the same on every distribution. Arch Linux only has the newest Alloy, so `ops_alloy_version` stays empty there.
 
 Container logs need Docker on the host, for example from `sys_docker`.
 
