@@ -10,6 +10,9 @@ sys_docker_distribution_packages:
     - docker.io
     - docker-cli
     - docker-compose
+  Archlinux:
+    - docker
+    - docker-compose
 sys_docker_packages: "{{ sys_docker_distribution_packages[ansible_facts['distribution']] }}"
 # Debian's docker.io recommends needrestart, which restarts services after
 # upgrades.
