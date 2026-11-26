@@ -3,11 +3,15 @@
 # tailscaled and drops that connection, which would mark the host
 # unreachable. So the package task runs in the background and the play
 # reconnects before it waits for the result.
+# On the first run of a host, sys_unattended_upgrades has just turned on the
+# apt timers, and unattended-upgrade holds the dpkg lock for minutes. So the
+# upgrade waits up to 15 minutes for the lock instead of apt's default minute.
 - name: Upgrade the tailscale package in the background
   ansible.builtin.apt:
     name: "tailscale={{ _sys_tailscale_candidate }}"
     state: present
-  async: 180
+    lock_timeout: 900
+  async: 1200
   poll: 0
   register: _sys_tailscale_upgrade_job
 
@@ -24,5 +28,5 @@
     jid: "{{ _sys_tailscale_upgrade_job.ansible_job_id }}"
   register: _sys_tailscale_upgrade_result
   until: _sys_tailscale_upgrade_result.finished
-  retries: 30
+  retries: 240
   delay: 5

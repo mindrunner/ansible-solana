@@ -85,7 +85,12 @@
       loop_control:
         label: "{{ item.path | basename }}"
       register: _sys_kernel_install
-      until: _sys_kernel_install is succeeded or 'lock' not in (_sys_kernel_install.stderr | default(''))
+      # Retried while another apt run holds the lock or is half way through an
+      # upgrade ("broken cache"); any other error fails at once.
+      until: >-
+        _sys_kernel_install is succeeded
+        or ((_sys_kernel_install.stderr | default('')) ~ ' ' ~ (_sys_kernel_install.msg | default('')))
+           is not search('lock|broken cache')
       retries: 60
       delay: 10
 
