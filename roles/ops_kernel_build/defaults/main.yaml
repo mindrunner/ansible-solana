@@ -1,0 +1,38 @@
+---
+ops_kernel_build_scripts_dir: "/home/{{ ops_kernel_build_user }}/.local/bin"
+# One build with the Ubuntu base config (all drivers as modules, BTF debug
+# info) needs tens of GB.
+ops_kernel_build_root: "/home/{{ ops_kernel_build_user }}/kernel-build"
+ops_kernel_build_min_free_gb: 60
+ops_kernel_build_source_url: https://cdn.kernel.org/pub/linux/kernel
+ops_kernel_build_source_name: linux-custom
+ops_kernel_build_storage_mode: local
+ops_kernel_build_local_storage_dir: /var/lib/kernel-artifacts
+ops_kernel_build_upload_url: ""
+ops_kernel_build_upload_user: ""
+ops_kernel_build_upload_password: ""
+ops_kernel_build_download_url: ""
+ops_kernel_build_download_user: ""
+ops_kernel_build_download_password: ""
+ops_kernel_build_packages:
+  - bc
+  - bison
+  - build-essential
+  - cpio
+  - curl
+  - debhelper
+  - dpkg-dev
+  - dwarves
+  - flex
+  - gnupg
+  - gpgv
+  - kmod
+  - libdw-dev
+  - libelf-dev
+  - libssl-dev
+  - lsb-release
+  - openssl
+  - python3
+  - rsync
+  - xz-utils
+  - zstd

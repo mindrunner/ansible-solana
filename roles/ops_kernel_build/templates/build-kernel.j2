@@ -1,0 +1,204 @@
+#!/bin/bash
+# Managed by Ansible, do not edit.
+#
+# Build an upstream kernel.org kernel as Debian packages and publish them to
+# the artifact store. Usage: build-kernel <release> [--force] [--jobs N]
+#
+# <release> is <upstream version>-<tag><n>, e.g. 6.18.64-custom1. The upstream
+# version picks the kernel.org tarball, "-<tag><n>" becomes the kernel's
+# LOCALVERSION, so the installed kernel reports `uname -r` = <release> and
+# its package is linux-image-<release>. Bump <n> to respin the same upstream
+# version (config change); both can then sit side by side on a host.
+#
+# The artifact is linux-<release>-amd64.tar: linux-image and linux-headers
+# .debs, the final .config, BUILDINFO and SHA256SUMS. The build is generic
+# x86-64 (no -march), so one artifact runs on every host.
+set -euo pipefail
+
+STORAGE_MODE="{{ ops_kernel_build_storage_mode }}"
+LOCAL_DEST="{{ ops_kernel_build_local_storage_dir }}"
+UPLOAD_URL="{{ ops_kernel_build_upload_url }}"
+DOWNLOAD_URL="{{ ops_kernel_build_download_url }}"
+SOURCE_URL="{{ ops_kernel_build_source_url }}"
+SOURCE_NAME="{{ ops_kernel_build_source_name }}"
+BUILD_ROOT="{{ ops_kernel_build_root }}"
+MIN_FREE_GB="{{ ops_kernel_build_min_free_gb }}"
+SCRIPT_DIR="{{ ops_kernel_build_scripts_dir }}"
+BASE_CONFIG="${SCRIPT_DIR}/kernel-config-base-x86_64"
+SIGNING_KEYS="${SCRIPT_DIR}/kernel-signing-keys.asc"
+# Store logins, written by the role; an empty file sends no login.
+UPLOAD_NETRC="${SCRIPT_DIR}/kernel-upload.netrc"
+DOWNLOAD_NETRC="${SCRIPT_DIR}/kernel-download.netrc"
+{% raw %}
+usage() {
+  echo "Usage: $0 <release> [--force] [--jobs N]" >&2
+  echo "  <release>: <upstream version>-<tag><n>, e.g. 6.18.64-custom1 or 7.3.5-custom1" >&2
+  echo "  --force:   rebuild and overwrite an existing artifact" >&2
+  echo "  --jobs N:  parallel make jobs (default: nproc)" >&2
+  exit 1
+}
+
+[[ $# -ge 1 ]] || usage
+RELEASE="$1"
+shift
+FORCE=false
+JOBS="$(nproc)"
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --force) FORCE=true; shift ;;
+    --jobs) JOBS="$2"; shift 2 ;;
+    *) echo "Error: unknown option '$1'" >&2; usage ;;
+  esac
+done
+
+if [[ ! "$RELEASE" =~ ^(([0-9]+)\.[0-9]+(\.[0-9]+)?)-([a-z]+)([0-9]+)$ ]]; then
+  echo "Error: release '$RELEASE' is not <upstream version>-<tag><n>, e.g. 6.18.64-custom1" >&2
+  exit 1
+fi
+VERSION="${BASH_REMATCH[1]}"
+MAJOR="${BASH_REMATCH[2]}"
+LOCALVERSION="-${BASH_REMATCH[4]}${BASH_REMATCH[5]}"
+PKG_REVISION="${BASH_REMATCH[5]}"
+ARTIFACT="linux-${RELEASE}-amd64.tar"
+
+artifact_exists() {
+  if [[ "$STORAGE_MODE" == "local" ]]; then
+    [[ -f "${LOCAL_DEST}/${ARTIFACT}" ]]
+  elif [[ "$STORAGE_MODE" == "remote" ]]; then
+    curl --fail --silent --head --netrc-file "$DOWNLOAD_NETRC" "${DOWNLOAD_URL}/${ARTIFACT}" >/dev/null
+  else
+    echo "Error: unknown storage mode: $STORAGE_MODE" >&2
+    exit 1
+  fi
+}
+
+if artifact_exists && [[ "$FORCE" != "true" ]]; then
+  echo "SKIP: artifact already exists: ${ARTIFACT} (use --force to rebuild)"
+  exit 0
+fi
+
+mkdir -p "$BUILD_ROOT"
+free_gb=$(( $(df --output=avail -k "$BUILD_ROOT" | tail -1) / 1024 / 1024 ))
+if (( free_gb < MIN_FREE_GB )); then
+  echo "Error: ${BUILD_ROOT} has ${free_gb} GB free, a kernel build needs ${MIN_FREE_GB} GB" >&2
+  exit 1
+fi
+
+WORK="${BUILD_ROOT}/${RELEASE}"
+rm -rf "$WORK"
+mkdir -p "$WORK"
+trap 'rm -rf "$WORK"' EXIT
+cd "$WORK"
+
+# Fetch and verify the upstream tarball. kernel.org signs the uncompressed
+# tar; gpgv only accepts keys from the keyring this role ships.
+TARBALL="linux-${VERSION}.tar.xz"
+SIGNATURE="linux-${VERSION}.tar.sign"
+echo "Downloading ${SOURCE_URL}/v${MAJOR}.x/${TARBALL}"
+curl --fail --silent --show-error --location -o "$TARBALL" "${SOURCE_URL}/v${MAJOR}.x/${TARBALL}"
+curl --fail --silent --show-error --location -o "$SIGNATURE" "${SOURCE_URL}/v${MAJOR}.x/${SIGNATURE}"
+
+GNUPGHOME_TMP="${WORK}/gnupg"
+mkdir -m 0700 "$GNUPGHOME_TMP"
+gpg --batch --quiet --homedir "$GNUPGHOME_TMP" --no-default-keyring \
+  --keyring "${GNUPGHOME_TMP}/trustedkeys.kbx" --import "$SIGNING_KEYS"
+signer=$(xz -dc "$TARBALL" | gpgv --homedir "$GNUPGHOME_TMP" --status-fd 1 "$SIGNATURE" - 2>/dev/null \
+  | awk '$2 == "VALIDSIG" { print $NF }') || true
+if [[ -z "$signer" ]]; then
+  echo "Error: ${TARBALL} does not carry a valid signature from a key in ${SIGNING_KEYS}" >&2
+  exit 1
+fi
+echo "Signature OK, primary key ${signer}"
+
+tar -xf "$TARBALL"
+rm -f "$TARBALL"
+SRC="${WORK}/linux-${VERSION}"
+cd "$SRC"
+
+# Config: the Ubuntu generic config as base, then the few changes a
+# non-Ubuntu build needs. olddefconfig fills every symbol the base does not
+# know with its upstream default and drops symbols this version lacks.
+cp "$BASE_CONFIG" .config
+scripts/config --file .config \
+  --set-str SYSTEM_TRUSTED_KEYS "" \
+  --set-str SYSTEM_REVOCATION_KEYS "" \
+  --set-str LOCALVERSION "" \
+  --disable LOCALVERSION_AUTO \
+  --disable RUST \
+  --disable MODULE_SIG_FORCE
+make olddefconfig
+
+check_config() {
+  local want="$1"
+  if ! grep -qxF -- "$want" .config; then
+    echo "Error: final .config lacks '${want}'" >&2
+    exit 1
+  fi
+}
+check_config 'CONFIG_SYSTEM_TRUSTED_KEYS=""'
+check_config 'CONFIG_SYSTEM_REVOCATION_KEYS=""'
+# Without rustc on the build host Kconfig hides RUST entirely, so .config has
+# no "# CONFIG_RUST is not set" line. Only an enabled RUST is an error.
+if grep -qx 'CONFIG_RUST=y' .config; then
+  echo "Error: final .config has CONFIG_RUST=y" >&2
+  exit 1
+fi
+check_config 'CONFIG_BLK_DEV_INITRD=y'
+check_config 'CONFIG_EFI_STUB=y'
+check_config 'CONFIG_MODULES=y'
+
+got_release=$(make -s kernelrelease LOCALVERSION="$LOCALVERSION")
+if [[ "$got_release" != "$RELEASE" ]]; then
+  echo "Error: kernel release is '${got_release}', expected '${RELEASE}'" >&2
+  exit 1
+fi
+
+# bindeb-pkg builds linux-image, linux-headers and linux-libc-dev. The
+# nokerneldbg profile skips the multi-GB debug-symbol package. Low CPU and IO
+# priority, so a build can run on a host that serves traffic.
+echo "Building ${RELEASE} with ${JOBS} jobs"
+KDEB_PKGVERSION="${VERSION}-${PKG_REVISION}" \
+KDEB_SOURCENAME="$SOURCE_NAME" \
+KDEB_CHANGELOG_DIST="custom" \
+DEBFULLNAME="Build Bot" \
+DEBEMAIL="build@example.invalid" \
+  nice -n 19 ionice -c 2 -n 7 make -j"$JOBS" bindeb-pkg \
+    LOCALVERSION="$LOCALVERSION" \
+    DPKG_FLAGS="-Ppkg.${SOURCE_NAME}.nokerneldbg"
+
+# Stage the artifact.
+STAGE="${WORK}/stage/linux-${RELEASE}-amd64"
+mkdir -p "$STAGE"
+image_deb=$(find "$WORK" -maxdepth 1 -name "linux-image-${RELEASE}_*_amd64.deb" | head -1)
+headers_deb=$(find "$WORK" -maxdepth 1 -name "linux-headers-${RELEASE}_*_amd64.deb" | head -1)
+if [[ -z "$image_deb" || -z "$headers_deb" ]]; then
+  echo "Error: bindeb-pkg did not produce linux-image/linux-headers packages for ${RELEASE}" >&2
+  ls -la "$WORK" >&2
+  exit 1
+fi
+cp "$image_deb" "$headers_deb" "$STAGE/"
+cp .config "${STAGE}/config-${RELEASE}"
+cat >"${STAGE}/BUILDINFO" <<EOF
+release: ${RELEASE}
+upstream_version: ${VERSION}
+source: ${SOURCE_URL}/v${MAJOR}.x/${TARBALL}
+source_signer: ${signer}
+base_config_sha256: $(sha256sum "$BASE_CONFIG" | awk '{print $1}')
+compiler: $(gcc --version | head -1)
+build_host: $(hostname)
+build_date: $(date -u +%Y-%m-%dT%H:%M:%SZ)
+EOF
+(cd "$STAGE" && sha256sum ./*.deb "config-${RELEASE}" BUILDINFO > SHA256SUMS)
+tar -cf "${WORK}/${ARTIFACT}" -C "${WORK}/stage" "linux-${RELEASE}-amd64"
+
+if [[ "$STORAGE_MODE" == "local" ]]; then
+  mkdir -p "$LOCAL_DEST"
+  mv "${WORK}/${ARTIFACT}" "${LOCAL_DEST}/${ARTIFACT}"
+  echo "Stored ${LOCAL_DEST}/${ARTIFACT}"
+else
+  echo "Uploading ${UPLOAD_URL}/${ARTIFACT}"
+  curl --fail --silent --show-error --netrc-file "$UPLOAD_NETRC" \
+    -T "${WORK}/${ARTIFACT}" "${UPLOAD_URL}/${ARTIFACT}"
+  echo "Uploaded ${ARTIFACT}"
+fi
+{% endraw %}

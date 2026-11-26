@@ -1,0 +1,82 @@
+---
+# A new machine can have an empty list directory with a fresh time stamp. The
+# apt module then takes the lists for current and finds no package.
+- name: Look for package lists
+  ansible.builtin.find:
+    paths: /var/lib/apt/lists
+    patterns: "*_Packages*"
+  register: _ops_kernel_build_lists
+
+- name: Install the kernel build dependencies
+  ansible.builtin.apt:
+    name: "{{ ops_kernel_build_packages }}"
+    state: present
+    update_cache: true
+    cache_valid_time: "{{ 3600 if _ops_kernel_build_lists.matched > 0 else 0 }}"
+
+- name: Create the build scripts directory
+  ansible.builtin.file:
+    path: "{{ ops_kernel_build_scripts_dir }}"
+    state: directory
+    owner: "{{ ops_kernel_build_user }}"
+    group: "{{ ops_kernel_build_user }}"
+    mode: "0755"
+
+- name: Deploy the base config and the kernel.org signing keys
+  ansible.builtin.copy:
+    src: "{{ item.src }}"
+    dest: "{{ ops_kernel_build_scripts_dir }}/{{ item.dest }}"
+    owner: "{{ ops_kernel_build_user }}"
+    group: "{{ ops_kernel_build_user }}"
+    mode: "0644"
+  loop:
+    - { src: config-base-x86_64, dest: kernel-config-base-x86_64 }
+    - { src: kernel-signing-keys.asc, dest: kernel-signing-keys.asc }
+
+# Logins live in files the build user alone can read, so they stay out of the
+# script and off the curl command line.
+- name: Deploy the artifact store logins
+  ansible.builtin.template:
+    src: netrc.j2
+    dest: "{{ ops_kernel_build_scripts_dir }}/kernel-{{ _ops_kernel_build_netrc.name }}.netrc"
+    owner: "{{ ops_kernel_build_user }}"
+    group: "{{ ops_kernel_build_user }}"
+    mode: "0600"
+  loop:
+    - name: upload
+      url: "{{ ops_kernel_build_upload_url }}"
+      user: "{{ ops_kernel_build_upload_user }}"
+      password: "{{ ops_kernel_build_upload_password }}"
+    - name: download
+      url: "{{ ops_kernel_build_download_url }}"
+      user: "{{ ops_kernel_build_download_user }}"
+      password: "{{ ops_kernel_build_download_password }}"
+  loop_control:
+    loop_var: _ops_kernel_build_netrc
+    label: "{{ _ops_kernel_build_netrc.name }}"
+  no_log: true
+
+- name: Deploy the build-kernel script
+  ansible.builtin.template:
+    src: build-kernel.j2
+    dest: "{{ ops_kernel_build_scripts_dir }}/build-kernel"
+    owner: "{{ ops_kernel_build_user }}"
+    group: "{{ ops_kernel_build_user }}"
+    mode: "0755"
+
+- name: Create the build scratch directory
+  ansible.builtin.file:
+    path: "{{ ops_kernel_build_root }}"
+    state: directory
+    owner: "{{ ops_kernel_build_user }}"
+    group: "{{ ops_kernel_build_user }}"
+    mode: "0755"
+
+- name: Create the local artifact directory
+  ansible.builtin.file:
+    path: "{{ ops_kernel_build_local_storage_dir }}"
+    state: directory
+    owner: "{{ ops_kernel_build_user }}"
+    group: "{{ ops_kernel_build_user }}"
+    mode: "0755"
+  when: ops_kernel_build_storage_mode == 'local'
