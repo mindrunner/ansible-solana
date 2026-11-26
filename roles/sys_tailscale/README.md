@@ -20,6 +20,8 @@ Runs on Ubuntu 24.04 and 26.04. Needs the `artis3n.tailscale` collection.
 
 The role passes these values to the wrapped role. You can still set that role's other variables, such as `tailscale_up_timeout`, under their own names.
 
+An inventory that already has `tailscale_authkey`, `tailscale_args` or `tailscale_tags` can keep them and set `sys_tailscale_authkey: "{{ tailscale_authkey }}"`.
+
 `ansible-doc -t role mindrunner.solana.sys_tailscale` lists the variables.
 
 ## Example

@@ -89,6 +89,7 @@ You set `solana_user` once and can still override it for one role. `docs/shared-
 - Restarts and reloads go through handlers.
 - Run the role twice: the second run reports no change.
 - Check mode has to work, also on a host where the role has never run. `systemd_service` fails on a unit it cannot find, so a task that starts, restarts or enables a unit gets `when: not ansible_check_mode or <the unit is on the host>`. A `command` that only reads gets `check_mode: false`. Skip in check mode what cannot be simulated on a new host, such as a download into a directory that is made in the same run, or a package from a repository that is added in the same run.
+- A role that includes another role first resolves its settings into private names with `set_fact` and passes only those. Inside the include, a passed name such as `tailscale_authkey` stands for the passed value. An inventory that sets `sys_tailscale_authkey: "{{ tailscale_authkey }}"` would otherwise read its own value and loop.
 - Roles carry no tags. The playbook tags the role.
 - Roles expect the play to run with `become: true`. A task that runs as another user sets `become: true` and `become_user` together.
 - There is no commented-out code, and no task that cleans up a state only one fleet ever had. A workaround names the bug it works around.

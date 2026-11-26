@@ -2,6 +2,7 @@
 """Check every role against the parts of docs/role-standard.md a script can test."""
 
 import pathlib
+import re
 import sys
 
 import yaml
@@ -45,6 +46,26 @@ def unguarded_units(role):
     return errors
 
 
+def unresolved_passes(role):
+    """Variables passed to an included role that read a public variable of this role.
+
+    Inside the include the passed names stand for the passed values. A setting
+    that an inventory builds from a variable of the same name would then read
+    itself and loop. So the role resolves its settings into private names first.
+    """
+    errors = []
+    public = re.compile(rf"(?<![A-Za-z0-9_]){role.name}_")
+    for path in sorted(role.glob("tasks/*.yaml")):
+        for task, _ in tasks_in(yaml.safe_load(path.read_text())):
+            if not any(isinstance(task.get(f"ansible.builtin.{kind}_role"), dict) for kind in ("include", "import")):
+                continue
+            for name, value in (task.get("vars") or {}).items():
+                if public.search(str(value)):
+                    errors.append(f"{path.relative_to(role)}: '{task.get('name')}' passes {name} from a public variable; "
+                                  "resolve it with set_fact into a private name first")
+    return errors
+
+
 def check(role):
     errors = []
     if not role.name.startswith(PREFIXES) and role.name not in UNPREFIXED:
@@ -84,6 +105,7 @@ def check(role):
         elif option.get("default") != defaults[name]:
             errors.append(f"{name} has different defaults in argument_specs and defaults/main.yaml")
     errors.extend(unguarded_units(role))
+    errors.extend(unresolved_passes(role))
     return errors
 
 

@@ -17,20 +17,36 @@
 # key change. On a node that is logged in, a tag change there logs the node
 # out (artis3n/ansible-collection-tailscale#49, tailscale/tailscale#13572).
 # So by default only a node that never logged in runs "tailscale up".
+#
+# The settings are resolved here, before the include. Inside the include the
+# names tailscale_authkey, tailscale_args and so on mean the values passed
+# below. An inventory that says sys_tailscale_authkey: "{{ tailscale_authkey }}"
+# would then read its own value and loop.
+- name: Resolve the settings for the included role
+  ansible.builtin.set_fact:
+    _sys_tailscale_state: "{{ 'latest' if sys_tailscale_upgrade_enabled else 'present' }}"
+    _sys_tailscale_authkey: "{{ sys_tailscale_authkey }}"
+    _sys_tailscale_args: "{{ sys_tailscale_args }}"
+    _sys_tailscale_tags: "{{ sys_tailscale_tags }}"
+    _sys_tailscale_oauth_ephemeral: "{{ sys_tailscale_oauth_ephemeral }}"
+    _sys_tailscale_oauth_preauthorized: "{{ sys_tailscale_oauth_preauthorized }}"
+    _sys_tailscale_up_skip: >-
+      {{ not sys_tailscale_up_on_change_enabled
+         and _sys_tailscale_status.rc == 0
+         and (_sys_tailscale_status.stdout | from_json).BackendState not in ['NoState', 'NeedsLogin'] }}
+  no_log: true
+
 - name: Install Tailscale and log the node in
   ansible.builtin.include_role:
     name: artis3n.tailscale.machine
   vars:
-    state: "{{ 'latest' if sys_tailscale_upgrade_enabled else 'present' }}"
-    tailscale_authkey: "{{ sys_tailscale_authkey }}"
-    tailscale_args: "{{ sys_tailscale_args }}"
-    tailscale_tags: "{{ sys_tailscale_tags }}"
-    tailscale_oauth_ephemeral: "{{ sys_tailscale_oauth_ephemeral }}"
-    tailscale_oauth_preauthorized: "{{ sys_tailscale_oauth_preauthorized }}"
-    tailscale_up_skip: >-
-      {{ not sys_tailscale_up_on_change_enabled
-         and _sys_tailscale_status.rc == 0
-         and (_sys_tailscale_status.stdout | from_json).BackendState not in ['NoState', 'NeedsLogin'] }}
+    state: "{{ _sys_tailscale_state }}"
+    tailscale_authkey: "{{ _sys_tailscale_authkey }}"
+    tailscale_args: "{{ _sys_tailscale_args }}"
+    tailscale_tags: "{{ _sys_tailscale_tags }}"
+    tailscale_oauth_ephemeral: "{{ _sys_tailscale_oauth_ephemeral }}"
+    tailscale_oauth_preauthorized: "{{ _sys_tailscale_oauth_preauthorized }}"
+    tailscale_up_skip: "{{ _sys_tailscale_up_skip }}"
 
 - name: Switch off SSH forwarding with a tailscaled drop-in
   when: not sys_tailscale_ssh_forwarding_enabled
