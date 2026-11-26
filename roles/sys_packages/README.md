@@ -1,12 +1,14 @@
 # sys_packages
 
-Manages apt packages: installs the ones you list, purges the ones you do not want, and blocks packages that must never come back. On request it upgrades everything that is installed.
+Manages packages with apt or pacman: installs the ones you list, purges the ones you do not want, and blocks packages that must never come back. On request it upgrades everything that is installed.
 
-A blocked package is purged and gets an apt pin with priority -1, so apt refuses to install it, also as a dependency of another package.
+On apt hosts a blocked package is purged and gets an apt pin with priority -1, so apt refuses to install it, also as a dependency of another package. pacman has no such pin: on Arch Linux the role removes a blocked package and adds it to `IgnorePkg` in `/etc/pacman.conf`, so upgrades skip it and pacman asks before it installs it.
 
 ## Requirements
 
-Runs on Ubuntu 24.04 and 26.04 and on Debian 13. The role uses apt.
+Runs on Ubuntu 24.04 and 26.04 and on Debian 13 with apt, and on Arch Linux with pacman. The package names differ between the two, so an inventory that has both needs a list per distro.
+
+On Arch Linux the role refreshes the package databases when they are older than `sys_packages_cache_valid_time` and then installs without upgrading the rest of the system. Run the upgrade regularly, because Arch does not support partial upgrades.
 
 ## Variables
 

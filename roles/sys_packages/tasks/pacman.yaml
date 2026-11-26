@@ -1,0 +1,49 @@
+---
+- name: Remove the unwanted packages
+  community.general.pacman:
+    name: "{{ sys_packages_purge }}"
+    state: absent
+    extra_args: --nosave
+  when: sys_packages_purge | length > 0
+  notify: Update the initramfs
+
+- name: Remove the blocked packages
+  community.general.pacman:
+    name: "{{ sys_packages_blocked }}"
+    state: absent
+    extra_args: --nosave
+  when: sys_packages_blocked | length > 0
+
+# pacman has no pin that forbids an install. IgnorePkg keeps the packages out
+# of upgrades, and pacman asks before it installs one.
+- name: Keep the blocked packages out of pacman upgrades
+  ansible.builtin.lineinfile:
+    path: /etc/pacman.conf
+    regexp: '^#?\s*IgnorePkg\s*='
+    insertafter: '^\[options\]'
+    line: "IgnorePkg = {{ sys_packages_blocked | join(' ') }}"
+  when: sys_packages_blocked | length > 0
+
+- name: Read the age of the package databases
+  ansible.builtin.stat:
+    path: /var/lib/pacman/sync/core.db
+  register: _sys_packages_core_db
+
+- name: Update the package databases
+  community.general.pacman:
+    update_cache: true
+  when: >-
+    not _sys_packages_core_db.stat.exists
+    or (ansible_facts['date_time']['epoch'] | int) - (_sys_packages_core_db.stat.mtime | int) > sys_packages_cache_valid_time
+
+- name: Install the packages
+  community.general.pacman:
+    name: "{{ sys_packages_install + sys_packages_install_extra }}"
+    state: present
+  when: (sys_packages_install + sys_packages_install_extra) | length > 0
+
+- name: Upgrade all packages
+  community.general.pacman:
+    update_cache: true
+    upgrade: true
+  when: sys_packages_upgrade_enabled

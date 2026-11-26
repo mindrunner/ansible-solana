@@ -1,6 +1,6 @@
 ---
 - name: Update the initramfs
   ansible.builtin.command:
-    cmd: update-initramfs -u -k all
+    cmd: "{{ 'mkinitcpio -P' if ansible_facts['os_family'] == 'Archlinux' else 'update-initramfs -u -k all' }}"
   changed_when: true
   when: sys_packages_initramfs_update_enabled
