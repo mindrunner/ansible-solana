@@ -1,0 +1,91 @@
+---
+- name: Read free space on /boot
+  ansible.builtin.command:
+    cmd: df --output=avail -m /boot
+  register: _sys_kernel_boot_free
+  changed_when: false
+  check_mode: false
+
+- name: Check free space on /boot and the artifact store for {{ _sys_kernel_release }}
+  ansible.builtin.assert:
+    that:
+      - (_sys_kernel_boot_free.stdout_lines[-1] | trim | int) >= sys_kernel_boot_min_free_mb
+      - sys_kernel_download_url | length > 0
+    fail_msg: >-
+      Cannot install {{ _sys_kernel_release }}: /boot has
+      {{ _sys_kernel_boot_free.stdout_lines[-1] | trim }} MB free (needs
+      {{ sys_kernel_boot_min_free_mb }}), or sys_kernel_download_url is not set.
+    quiet: true
+
+- name: Create the kernel download cache
+  ansible.builtin.file:
+    path: "{{ sys_kernel_cache_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Look for the kernel download cache
+  ansible.builtin.stat:
+    path: "{{ sys_kernel_cache_dir }}"
+  register: _sys_kernel_cache
+
+# In check mode get_url only sends a HEAD request, which still shows whether
+# the store has the release. It needs the cache directory to exist.
+- name: Download {{ _sys_kernel_release }}
+  ansible.builtin.get_url:
+    url: "{{ sys_kernel_download_url }}/linux-{{ _sys_kernel_release }}-amd64.tar"
+    url_username: "{{ sys_kernel_download_user | default(omit, true) }}"
+    url_password: "{{ sys_kernel_download_password | default(omit, true) }}"
+    dest: "{{ sys_kernel_cache_dir }}/linux-{{ _sys_kernel_release }}-amd64.tar"
+    owner: root
+    group: root
+    mode: "0644"
+  no_log: true
+  when: not ansible_check_mode or _sys_kernel_cache.stat.exists
+
+- name: Unpack, check and install {{ _sys_kernel_release }}
+  when: not ansible_check_mode
+  block:
+    - name: Unpack {{ _sys_kernel_release }}
+      ansible.builtin.unarchive:
+        src: "{{ sys_kernel_cache_dir }}/linux-{{ _sys_kernel_release }}-amd64.tar"
+        dest: "{{ sys_kernel_cache_dir }}"
+        remote_src: true
+
+    - name: Verify the checksums of {{ _sys_kernel_release }}
+      ansible.builtin.command:
+        cmd: sha256sum --check --strict SHA256SUMS
+        chdir: "{{ sys_kernel_cache_dir }}/linux-{{ _sys_kernel_release }}-amd64"
+      changed_when: false
+
+    - name: Find the packages of {{ _sys_kernel_release }}
+      ansible.builtin.find:
+        paths: "{{ sys_kernel_cache_dir }}/linux-{{ _sys_kernel_release }}-amd64"
+        patterns: >-
+          {{ ['linux-image-' ~ _sys_kernel_release ~ '_*_amd64.deb']
+             + (['linux-headers-' ~ _sys_kernel_release ~ '_*_amd64.deb'] if sys_kernel_install_headers else []) }}
+      register: _sys_kernel_debs
+
+    - name: Check the packages are present for {{ _sys_kernel_release }}
+      ansible.builtin.assert:
+        that:
+          - _sys_kernel_debs.files | length == (2 if sys_kernel_install_headers else 1)
+        fail_msg: "linux-{{ _sys_kernel_release }}-amd64.tar lacks the expected .deb files."
+        quiet: true
+
+    # The package's postinst runs /etc/kernel/postinst.d: initramfs and update-grub.
+    - name: Install {{ _sys_kernel_release }}
+      ansible.builtin.apt:
+        deb: "{{ item.path }}"
+      loop: "{{ _sys_kernel_debs.files | sort(attribute='path') }}"
+      loop_control:
+        label: "{{ item.path | basename }}"
+
+    - name: Remove the download of {{ _sys_kernel_release }}
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - "{{ sys_kernel_cache_dir }}/linux-{{ _sys_kernel_release }}-amd64"
+        - "{{ sys_kernel_cache_dir }}/linux-{{ _sys_kernel_release }}-amd64.tar"
