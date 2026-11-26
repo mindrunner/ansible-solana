@@ -8,7 +8,9 @@ Installs Tailscale and logs the node in to your tailnet. The role wraps the `mac
 
 ## Requirements
 
-Runs on Ubuntu 24.04 and 26.04. Needs the `artis3n.tailscale` collection.
+Runs on Ubuntu 24.04 and 26.04 and on Arch Linux. Needs the `artis3n.tailscale` collection.
+
+On Ubuntu the package comes from the Tailscale apt repository that the wrapped role adds. On Arch Linux the role installs the `tailscale` package from the distribution with pacman, and the wrapped role only logs the node in.
 
 ## Variables
 

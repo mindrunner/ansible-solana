@@ -39,11 +39,21 @@
 # Not in check mode. The included role parses the output of commands that
 # check mode skips, and on a new host it would install the package from a
 # repository it has only pretended to add.
+# The wrapped role refreshes the pacman databases on every run and reports a
+# change each time one of them moved. So on Arch Linux this role installs the
+# package itself and the wrapped role only logs the node in.
+- name: Install the tailscale package with pacman
+  community.general.pacman:
+    name: tailscale
+    state: present
+  when: ansible_facts['os_family'] == 'Archlinux'
+
 - name: Install Tailscale and log the node in
   ansible.builtin.include_role:
     name: artis3n.tailscale.machine
   when: not ansible_check_mode
   vars:
+    tailscale_manage_binaries_skip: "{{ ansible_facts['os_family'] == 'Archlinux' }}"
     state: "{{ _sys_tailscale_state }}"
     tailscale_authkey: "{{ _sys_tailscale_authkey }}"
     tailscale_args: "{{ _sys_tailscale_args }}"

@@ -9,4 +9,7 @@ galaxy_info:
       versions:
         - noble
         - resolute
+    - name: ArchLinux
+      versions:
+        - all
 dependencies: []

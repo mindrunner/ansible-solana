@@ -39,7 +39,7 @@ argument_specs:
         type: bool
         default: false
         description:
-          - If V(true), every run upgrades an installed tailscale package to the newest version in the apt sources.
+          - If V(true), every run upgrades an installed tailscale package to the newest version in the apt sources, on Arch Linux in the pacman databases.
           - If V(false), the role installs the package once and leaves its version alone.
       sys_tailscale_ssh_forwarding_enabled:
         type: bool

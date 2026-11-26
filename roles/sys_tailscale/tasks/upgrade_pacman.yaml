@@ -1,0 +1,29 @@
+---
+# Only the version in the databases tells whether there is an upgrade, so the
+# refresh is not a change of its own.
+- name: Refresh the pacman databases
+  ansible.builtin.command:
+    cmd: pacman -Sy
+  changed_when: false
+  when: not ansible_check_mode
+
+- name: Read the installed version
+  ansible.builtin.command:
+    cmd: pacman -Q tailscale
+  register: _sys_tailscale_pacman_installed
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Read the version in the databases
+  ansible.builtin.command:
+    cmd: pacman -Sp --print-format %v tailscale
+  register: _sys_tailscale_pacman_candidate
+  changed_when: false
+  check_mode: false
+
+- name: Upgrade to the version in the databases
+  ansible.builtin.include_tasks: upgrade_pacman_apply.yaml
+  when:
+    - _sys_tailscale_pacman_installed.rc == 0
+    - (_sys_tailscale_pacman_installed.stdout.split() | last) != (_sys_tailscale_pacman_candidate.stdout | trim)
