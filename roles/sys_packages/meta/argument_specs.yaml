@@ -1,7 +1,7 @@
 ---
 argument_specs:
   main:
-    short_description: Installs, purges and upgrades apt packages
+    short_description: Installs, purges and upgrades packages with apt or pacman
     options:
       sys_packages_install:
         type: list
@@ -17,7 +17,7 @@ argument_specs:
       sys_packages_install_recommends:
         type: bool
         default: true
-        description: Whether apt also installs the packages that the listed ones recommend.
+        description: Whether apt also installs the packages that the listed ones recommend. pacman has no recommends and ignores it.
       sys_packages_purge:
         type: list
         elements: str
@@ -28,7 +28,8 @@ argument_specs:
         default: false
         description:
           - If V(true), the role rebuilds the initramfs of every installed kernel after it purged a package.
-          - Needed when a purged package had files in the initramfs, as a boot splash has. Uses C(update-initramfs).
+          - Needed when a purged package had files in the initramfs, as a boot splash has.
+          - Uses C(update-initramfs), on Arch Linux C(mkinitcpio -P).
       sys_packages_blocked:
         type: list
         elements: str
@@ -36,13 +37,15 @@ argument_specs:
         description:
           - Packages that must never be installed. The role purges each one and writes C(/etc/apt/preferences.d/no-<package>) with a pin priority of -1.
           - apt then refuses to install the package, also as a dependency.
+          - On Arch Linux the role removes each one and lists it in C(IgnorePkg) in C(/etc/pacman.conf).
+          - Upgrades then skip it, and pacman asks before it installs it.
       sys_packages_upgrade_enabled:
         type: bool
         default: false
         description:
-          - If V(true), the role upgrades every installed package (C(apt-get dist-upgrade)).
+          - If V(true), the role upgrades every installed package (C(apt-get dist-upgrade), on Arch Linux C(pacman -Syu)).
           - Meant for a run of its own, for example with C(-e sys_packages_upgrade_enabled=true).
       sys_packages_cache_valid_time:
         type: int
         default: 3600
-        description: Seconds for which the apt package lists count as fresh. Older lists are updated before the install.
+        description: Seconds for which the apt package lists or the pacman databases count as fresh. Older ones are updated before the install.

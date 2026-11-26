@@ -1,7 +1,7 @@
 ---
 galaxy_info:
   author: lukas (mindrunner)
-  description: Installs, purges and upgrades apt packages
+  description: Installs, purges and upgrades packages with apt or pacman
   license: Apache-2.0
   min_ansible_version: "2.19"
   platforms:
@@ -12,4 +12,7 @@ galaxy_info:
     - name: Debian
       versions:
         - trixie
+    - name: ArchLinux
+      versions:
+        - all
 dependencies: []
