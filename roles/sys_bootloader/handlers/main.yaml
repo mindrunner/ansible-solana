@@ -1,7 +1,8 @@
 ---
+# update-grub is a Debian wrapper for grub-mkconfig. Arch Linux only has the latter.
 - name: Update the GRUB configuration
   ansible.builtin.command:
-    cmd: update-grub
+    cmd: "{{ 'grub-mkconfig -o /boot/grub/grub.cfg' if ansible_facts['os_family'] == 'Archlinux' else 'update-grub' }}"
   changed_when: true
 
 - name: Update systemd-boot
