@@ -13,6 +13,9 @@ argument_specs:
             - docker.io
             - docker-cli
             - docker-compose
+          Archlinux:
+            - docker
+            - docker-compose
         description: The packages per distribution, with the value of the fact C(distribution) as key.
       sys_docker_packages:
         type: list

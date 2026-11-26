@@ -1,10 +1,10 @@
 # sys_docker
 
-Installs Docker Engine from the distribution's packages, together with the compose plugin. On Ubuntu the compose plugin comes from Docker's own apt repository, so the role adds that repository and its signing key first. On Debian the distribution's `docker-compose` package provides `docker compose`, and the role adds no repository.
+Installs Docker Engine from the distribution's packages, together with the compose plugin. On Ubuntu the compose plugin comes from Docker's own apt repository, so the role adds that repository and its signing key first. On Debian the distribution's `docker-compose` package provides `docker compose`, and the role adds no repository. On Arch Linux the role installs `docker` and `docker-compose` with pacman and enables `docker.service`, which the Arch package leaves off.
 
 ## Requirements
 
-Runs on Ubuntu 24.04 and 26.04 and on Debian 13. The role also has a package list for Debian. Your play has to gather facts, because the role reads the distribution, its release and the architecture from them. On Ubuntu the host has to reach `download.docker.com`.
+Runs on Ubuntu 24.04 and 26.04, on Debian 13 and on Arch Linux. Your play has to gather facts, because the role reads the distribution, its release and the architecture from them. On Ubuntu the host has to reach `download.docker.com`.
 
 ## Variables
 

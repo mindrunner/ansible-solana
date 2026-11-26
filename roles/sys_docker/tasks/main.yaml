@@ -41,9 +41,28 @@
 
 # In check mode a repository that is new on the host is not added, so its
 # packages cannot be found.
-- name: Install Docker
+- name: Install Docker with apt
   ansible.builtin.apt:
     name: "{{ sys_docker_packages }}"
     state: present
     install_recommends: "{{ sys_docker_install_recommends }}"
-  when: not (ansible_check_mode and _sys_docker_repo is changed)
+  when:
+    - ansible_facts['os_family'] == 'Debian'
+    - not (ansible_check_mode and _sys_docker_repo is changed)
+
+- name: Install Docker with pacman
+  community.general.pacman:
+    name: "{{ sys_docker_packages }}"
+    state: present
+  register: _sys_docker_pacman
+  when: ansible_facts['os_family'] == 'Archlinux'
+
+# Arch Linux packages do not enable their units. The Debian package does.
+- name: Enable and start Docker
+  ansible.builtin.systemd_service:
+    name: docker.service
+    enabled: true
+    state: started
+  when:
+    - ansible_facts['os_family'] == 'Archlinux'
+    - not (ansible_check_mode and _sys_docker_pacman is changed)
