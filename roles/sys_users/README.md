@@ -6,7 +6,7 @@ The key handling is exclusive: an account's `authorized_keys` file ends up with 
 
 ## Requirements
 
-Runs on Ubuntu 24.04 and 26.04 and on Debian 13. Needs the `ansible.posix` collection. The groups you name have to exist.
+Runs on Ubuntu 24.04 and 26.04, on Debian 13 and on Arch Linux. Needs the `ansible.posix` collection. On Arch Linux admin accounts go into `wheel`, and the role writes `/etc/sudoers.d/10-admin-group` so that group can use sudo. The groups you name have to exist.
 
 ## Variables
 
