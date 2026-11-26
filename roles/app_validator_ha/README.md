@@ -8,7 +8,7 @@ Both tools switch the identity through `ha-set-role.sh`, a script of this role t
 
 ## Requirements
 
-Runs on Ubuntu 24.04 and 26.04 and on Debian 13, on x86_64 with the default downloads. The role only works on the Debian family, because it installs `at` and `acl` for the cluster halt helper with apt.
+Runs on Ubuntu 24.04 and 26.04, on Debian 13 and on Arch Linux, on x86_64 with the default downloads.
 
 - The account in `app_validator_ha_user` has to exist.
 - You install the validator yourself: its unit, its binary with `solana-keygen` in `app_validator_ha_solana_bin_dir`, the passive identity keypair, and for Firedancer its configuration file.
