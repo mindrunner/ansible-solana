@@ -4,9 +4,9 @@ port {{ app_redis_local_port }}
 protected-mode {{ app_redis_local_protected_mode }}
 daemonize no
 supervised systemd
-pidfile /run/redis/redis-server.pid
+pidfile {{ _app_redis_local_pidfile }}
 loglevel notice
-logfile /var/log/redis/redis-server.log
+logfile "{{ _app_redis_local_logfile }}"
 databases {{ app_redis_local_databases }}
 timeout {{ app_redis_local_timeout }}
 tcp-keepalive {{ app_redis_local_tcp_keepalive }}

@@ -1,7 +1,8 @@
 ---
-app_redis_local_package: redis-server
-app_redis_local_service: redis-server
-app_redis_local_config_path: /etc/redis/redis.conf
+# Arch Linux packages Valkey, the fork of Redis that its repositories carry instead.
+app_redis_local_package: "{{ 'valkey' if ansible_facts['os_family'] == 'Archlinux' else 'redis-server' }}"
+app_redis_local_service: "{{ 'valkey' if ansible_facts['os_family'] == 'Archlinux' else 'redis-server' }}"
+app_redis_local_config_path: "{{ '/etc/valkey/valkey.conf' if ansible_facts['os_family'] == 'Archlinux' else '/etc/redis/redis.conf' }}"
 app_redis_local_bind: 127.0.0.1
 app_redis_local_port: 6379
 app_redis_local_protected_mode: "yes"
