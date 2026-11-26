@@ -8,7 +8,7 @@ The role sets the network up once. In VLAN mode it changes nothing once an inter
 
 ## Requirements
 
-Runs on Ubuntu 24.04 and 26.04. The host has to be configured with netplan. The role takes the only `*.yaml` file in `/etc/netplan`, or the file you name in `sys_network_netplan_file`.
+Runs on Ubuntu 24.04 and 26.04 and on Arch Linux. The host has to be configured with netplan; on Arch Linux that means the `netplan` package with `systemd-networkd`. The role takes the only `*.yaml` file in `/etc/netplan`, or the file you name in `sys_network_netplan_file`.
 
 Needs the `community.general` collection.
 
