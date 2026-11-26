@@ -1,6 +1,6 @@
 # sys_bootloader
 
-Sets the kernel command line. On a host with GRUB the role writes your parameters to `/etc/default/grub` and runs `update-grub`. On a host with systemd-boot it adds them to the `options` line of the selected boot entry and runs `bootctl update`. The parameters take effect at the next boot.
+Sets the kernel command line. On a host with GRUB the role writes your parameters to `/etc/default/grub` and runs `update-grub`, on Arch Linux `grub-mkconfig -o /boot/grub/grub.cfg`. On a host with systemd-boot it adds them to the `options` line of the selected boot entry and runs `bootctl update`. The parameters take effect at the next boot.
 
 The two paths differ:
 
@@ -11,7 +11,7 @@ A host that has `/boot/grub` counts as a GRUB host, also when systemd-boot is in
 
 ## Requirements
 
-Runs on Ubuntu 24.04 and 26.04 and on Debian 13. The host boots with GRUB or systemd-boot; with any other bootloader the role fails.
+Runs on Ubuntu 24.04 and 26.04, on Debian 13 and on Arch Linux. The host boots with GRUB or systemd-boot; with any other bootloader the role fails.
 
 ## Variables
 
