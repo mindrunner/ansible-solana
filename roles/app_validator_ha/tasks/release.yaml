@@ -7,6 +7,13 @@
     group: root
     mode: "0755"
 
+# Check mode creates no directories, so a release that is not on the host yet
+# cannot be downloaded there.
+- name: "Look for the release directory of {{ _app_validator_ha_release.name }}"
+  ansible.builtin.stat:
+    path: "{{ _app_validator_ha_release.dir }}"
+  register: _app_validator_ha_release_dir
+
 - name: "Download {{ _app_validator_ha_release.name }}"
   ansible.builtin.get_url:
     url: "{{ _app_validator_ha_release.url }}"
@@ -15,6 +22,7 @@
     owner: root
     group: root
     mode: "0644"
+  when: not ansible_check_mode or _app_validator_ha_release_dir.stat.exists
 
 # The release is one gzipped binary, which unarchive does not unpack.
 - name: "Unpack {{ _app_validator_ha_release.name }}"
