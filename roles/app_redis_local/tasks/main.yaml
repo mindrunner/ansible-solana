@@ -1,4 +1,12 @@
 ---
+# The account and the paths in the configuration follow the package.
+- name: Choose the names of the distribution's package
+  ansible.builtin.set_fact:
+    _app_redis_local_user: "{{ 'valkey' if ansible_facts['os_family'] == 'Archlinux' else 'redis' }}"
+    _app_redis_local_pidfile: "{{ '/run/valkey/valkey.pid' if ansible_facts['os_family'] == 'Archlinux' else '/run/redis/redis-server.pid' }}"
+    # Empty logs to stdout, which is the journal on Arch Linux.
+    _app_redis_local_logfile: "{{ '' if ansible_facts['os_family'] == 'Archlinux' else '/var/log/redis/redis-server.log' }}"
+
 # In check mode the unit of a first install is not there yet, and
 # systemd_service fails when it has to start a unit it cannot find.
 - name: Read the state of the unit
@@ -15,8 +23,8 @@
   ansible.builtin.template:
     src: redis.conf.j2
     dest: "{{ app_redis_local_config_path }}"
-    owner: redis
-    group: redis
+    owner: "{{ _app_redis_local_user }}"
+    group: "{{ _app_redis_local_user }}"
     mode: "0640"
   notify: Restart the local Redis
 

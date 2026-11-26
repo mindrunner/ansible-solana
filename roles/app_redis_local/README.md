@@ -6,7 +6,7 @@ The role sets no password. Keep Redis on the loopback interface.
 
 ## Requirements
 
-Runs on Ubuntu 24.04 and 26.04 and on Debian 13. The paths of the pid file and the log file in the configuration are those of the Debian and Ubuntu package.
+Runs on Ubuntu 24.04 and 26.04, on Debian 13 and on Arch Linux. Arch Linux has no Redis package any more; there the role installs Valkey, the fork of Redis that the distribution carries, which speaks the same protocol. The pid file, the log file and the owner of the configuration follow the package. On Arch Linux Valkey logs to the journal.
 
 ## Variables
 

@@ -5,15 +5,15 @@ argument_specs:
     options:
       app_redis_local_package:
         type: str
-        default: redis-server
-        description: Name of the Redis package.
+        default: "{{ 'valkey' if ansible_facts['os_family'] == 'Archlinux' else 'redis-server' }}"
+        description: Name of the Redis package. On Arch Linux it is Valkey, the fork of Redis that the distribution carries.
       app_redis_local_service:
         type: str
-        default: redis-server
+        default: "{{ 'valkey' if ansible_facts['os_family'] == 'Archlinux' else 'redis-server' }}"
         description: Name of the Redis systemd unit.
       app_redis_local_config_path:
         type: path
-        default: /etc/redis/redis.conf
+        default: "{{ '/etc/valkey/valkey.conf' if ansible_facts['os_family'] == 'Archlinux' else '/etc/redis/redis.conf' }}"
         description: Path of the Redis configuration file. The role replaces the whole file.
       app_redis_local_bind:
         type: str
