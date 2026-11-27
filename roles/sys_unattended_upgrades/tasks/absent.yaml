@@ -13,15 +13,47 @@
     masked: true
   when: _sys_unattended_upgrades_unit.stat.exists
 
-- name: Stop and mask the apt timers
+# Stop first, mask after. A timer that is masked while it is still active
+# ends up "failed" with "Unit to trigger vanished".
+- name: Stop the apt timers
   ansible.builtin.systemd_service:
     name: "{{ item }}"
     enabled: false
     state: stopped
+  loop:
+    - apt-daily.timer
+    - apt-daily-upgrade.timer
+
+- name: Mask the apt timers
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
     masked: true
   loop:
     - apt-daily.timer
     - apt-daily-upgrade.timer
+
+# Hosts that were masked the old way keep the failed state until it is reset.
+- name: Read the state of the apt timers
+  ansible.builtin.command:
+    argv:
+      - systemctl
+      - is-failed
+      - apt-daily.timer
+      - apt-daily-upgrade.timer
+  register: _sys_unattended_upgrades_timer_state
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Reset the failed state of the apt timers
+  ansible.builtin.command:
+    argv:
+      - systemctl
+      - reset-failed
+      - apt-daily.timer
+      - apt-daily-upgrade.timer
+  when: "'failed' in _sys_unattended_upgrades_timer_state.stdout_lines"
+  changed_when: true
 
 - name: Remove the configuration of the daily apt run
   ansible.builtin.file:
