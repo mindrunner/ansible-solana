@@ -1,2 +1,2 @@
-ansible-lint==26.11.0
+ansible-lint==26.11.1
 pytest==9.2.0
