@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `ops_abracadabra`: v0.5.0. It reads the Alpenglow log format; logs in the older tuple format no longer yield block, notarize and finalize events.
 - `ops_exposure_scan`: the `trigger` entry point takes `ops_exposure_scan_trigger_proxy_command`, for inventories whose ProxyCommand is built from `inventory_hostname`.
 
 ## 0.1.0 (2026-11-28)

@@ -5,7 +5,7 @@ argument_specs:
     options:
       ops_abracadabra_version:
         type: str
-        default: v0.4.1
+        default: v0.5.0
         description: Release to install. Set O(ops_abracadabra_checksum) to match.
       ops_abracadabra_download_url:
         type: str
@@ -15,7 +15,7 @@ argument_specs:
         description: URL of the release archive. The project publishes x86_64 builds only.
       ops_abracadabra_checksum:
         type: str
-        default: sha256:2b84bbbd217a26b62b759f6fa61e3581adc76e1a11c7e7aa62872b84aaf23fd6
+        default: sha256:3a9537064701667e2d7d8a2f9991b1102b997f48031069a54cb33b12c52aba77
         description: Checksum of the archive, as C(sha256:<hex>). The default belongs to the default version.
       ops_abracadabra_install_dir:
         type: path
