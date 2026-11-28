@@ -64,3 +64,10 @@ argument_specs:
         type: str
         default: ""
         description: Inventory name of the host that scans the current host. Empty skips the task.
+      ops_exposure_scan_trigger_proxy_command:
+        type: str
+        default: ""
+        description:
+          - Command for an SSH ProxyCommand to the scanner. The role appends the inventory name of the scanner, its address and the port.
+          - Set it when the ProxyCommand of your inventory is built from C(inventory_hostname), which in a delegated task still names the current host.
+          - Empty uses the connection settings of the inventory.

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `ops_exposure_scan`: the `trigger` entry point takes `ops_exposure_scan_trigger_proxy_command`, for inventories whose ProxyCommand is built from `inventory_hostname`.
+
 ## 0.1.0 (2026-11-28)
 
 - First release: 59 roles, the role standard and CI.
