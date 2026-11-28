@@ -5,11 +5,11 @@ argument_specs:
     options:
       ops_cadvisor_version:
         type: str
-        default: v0.55.1
+        default: v0.61.1
         description: Tag of the cAdvisor image.
       ops_cadvisor_image:
         type: str
-        default: "gcr.io/cadvisor/cadvisor:{{ ops_cadvisor_version }}"
+        default: "ghcr.io/google/cadvisor:{{ ops_cadvisor_version }}"
         description: Image with its tag. Set it if you pull cAdvisor from another registry.
       ops_cadvisor_port:
         type: int
