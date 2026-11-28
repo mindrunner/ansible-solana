@@ -1,9 +1,9 @@
 ---
-ops_abracadabra_version: v0.4.1
+ops_abracadabra_version: v0.5.0
 ops_abracadabra_download_url: >-
   https://github.com/a3mc/abracadabra/releases/download/{{ ops_abracadabra_version
   }}/abracadabra-{{ ops_abracadabra_version }}-x86_64-unknown-linux-gnu.tar.gz
-ops_abracadabra_checksum: sha256:2b84bbbd217a26b62b759f6fa61e3581adc76e1a11c7e7aa62872b84aaf23fd6
+ops_abracadabra_checksum: sha256:3a9537064701667e2d7d8a2f9991b1102b997f48031069a54cb33b12c52aba77
 ops_abracadabra_install_dir: /opt/abracadabra
 ops_abracadabra_wrapper: /usr/local/bin/abracadabra
 ops_abracadabra_user: root
