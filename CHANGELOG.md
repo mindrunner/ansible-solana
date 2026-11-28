@@ -1,7 +1,7 @@
 # Changelog
 
-## Unreleased
+## 0.1.0 (2026-11-28)
 
-- Collection skeleton, role standard and CI.
+- First release: 59 roles, the role standard and CI.
 - `sys_tailscale`: a setting built from an inventory variable with the wrapped role's name, such as `sys_tailscale_authkey: "{{ tailscale_authkey }}"`, no longer ends in "Recursive loop detected in template".
 - `sys_unattended_upgrades`: with `state: absent` the role stops the apt timers before it masks them, so they no longer end up "failed" with "Unit to trigger vanished". Timers that are already failed get their state reset.
