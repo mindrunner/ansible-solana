@@ -16,3 +16,7 @@ ops_exposure_scan_source_port: 61987
 ops_exposure_scan_on_calendar: "*-*-* 03:00:00"
 ops_exposure_scan_randomized_delay: 1h
 ops_exposure_scan_scanner: ""
+# Command for a ProxyCommand to the scanner in the trigger entry point. The
+# role appends the scanner's inventory name, its address and the port.
+# Empty uses the connection settings of the inventory.
+ops_exposure_scan_trigger_proxy_command: ""

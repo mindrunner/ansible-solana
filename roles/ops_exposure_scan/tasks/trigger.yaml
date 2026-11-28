@@ -1,4 +1,15 @@
 ---
+# In a delegated task, inventory_hostname is still the current host while the
+# other variables come from the scanner. An inventory whose ProxyCommand is
+# built from inventory_hostname then connects to the wrong host. So the name
+# and address of the scanner are fixed here, on the current host, and a
+# ProxyCommand is built from them.
+- name: Look up the outside scanner of this host
+  ansible.builtin.set_fact:
+    _ops_exposure_scan_trigger_scanner: "{{ ops_exposure_scan_scanner }}"
+    _ops_exposure_scan_trigger_address: "{{ hostvars[ops_exposure_scan_scanner].ansible_host | default(ops_exposure_scan_scanner) }}"
+  when: ops_exposure_scan_scanner | length > 0
+
 # delegate_to is templated before when, so it needs a value on hosts without
 # a scanner too. The task is skipped there.
 - name: Ask the outside scanner to scan this host
@@ -7,5 +18,13 @@
     state: started
     no_block: true
   delegate_to: "{{ ops_exposure_scan_scanner | default(inventory_hostname, true) }}"
+  vars:
+    _trigger: "{{ hostvars[inventory_hostname] }}"
+    ansible_host: "{{ _trigger._ops_exposure_scan_trigger_address | default(omit) }}"
+    ansible_ssh_common_args: >-
+      {{ ('-o ProxyCommand="' ~ _trigger.ops_exposure_scan_trigger_proxy_command ~ ' '
+          ~ _trigger._ops_exposure_scan_trigger_scanner ~ ' ' ~ _trigger._ops_exposure_scan_trigger_address ~ ' %p"')
+         if _trigger.ops_exposure_scan_trigger_proxy_command | length > 0 and _trigger._ops_exposure_scan_trigger_scanner is defined
+         else ansible_ssh_common_args | default('') }}
   failed_when: false
   when: ops_exposure_scan_scanner | length > 0

@@ -24,6 +24,7 @@ On a target, read by the scanner from the target's variables:
 - `ops_exposure_scan_addresses`: the addresses to scan. The default is `ansible_host`. Add the IPv6 address here.
 - `ops_exposure_scan_dns`: names that are resolved at scan time, for hosts with changing addresses.
 - `ops_exposure_scan_scanner`: the scanner of this host, for the `trigger` entry point.
+- `ops_exposure_scan_trigger_proxy_command`: a command for an SSH ProxyCommand to the scanner, for the `trigger` entry point. The role appends the scanner's inventory name, its address and the port. Set it if the ProxyCommand of your inventory is built from `inventory_hostname`: in a delegated task that is still the current host, so the connection would go to the wrong host.
 
 The metrics are `exposure_scan_open_port`, `exposure_scan_success`, `exposure_scan_last_run_timestamp_seconds` and `exposure_scan_duration_seconds`. Alert on any `exposure_scan_open_port`, on `exposure_scan_success == 0` and on a last run that is too old.
 
