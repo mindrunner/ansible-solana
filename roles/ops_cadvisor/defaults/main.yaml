@@ -1,6 +1,6 @@
 ---
-ops_cadvisor_version: v0.55.1
-ops_cadvisor_image: "gcr.io/cadvisor/cadvisor:{{ ops_cadvisor_version }}"
+ops_cadvisor_version: v0.61.1
+ops_cadvisor_image: "ghcr.io/google/cadvisor:{{ ops_cadvisor_version }}"
 ops_cadvisor_port: 18080
 ops_cadvisor_args: []
 ops_cadvisor_memory_limit: ""
