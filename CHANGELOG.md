@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.1 (2026-11-28)
 
 - `ops_cadvisor`: v0.61.1, pulled from `ghcr.io/google/cadvisor` (gcr.io has no newer tags). Needs Docker 25 or newer. `container_start_time_seconds` now carries the time the container last started; the creation time moved to `container_creation_time_seconds`.
 - `ops_abracadabra`: v0.5.0. It reads the Alpenglow log format; logs in the older tuple format no longer yield block, notarize and finalize events.
