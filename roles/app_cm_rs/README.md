@@ -12,7 +12,7 @@ cm finds its peers through a static list or on a tailnet. For the tailnet the ho
 
 ## Variables
 
-- `app_cm_rs_snapshot_dir`: the snapshot directory of the node. You have to set it.
+- `app_cm_rs_snapshot_dir`: the snapshot directory of the node. It defaults to the shared variable `solana_snapshots_dir`; set one of them.
 - `app_cm_rs_static_peers` or `app_cm_rs_tailscale_enabled` with `app_cm_rs_tailscale_tag`: how cm finds its peers. Without either it has none.
 - `app_cm_rs_listen_addr`: peers poll and download from this address, `0.0.0.0:13080` by default. Open the port for them in your firewall.
 - `app_cm_rs_max_bootstrap_lag_slots`: lets the wrapper fail when the newest local snapshot is too far behind the cluster. It needs `solana_rpc_url`.

@@ -16,10 +16,11 @@ argument_specs:
         description: Systemd unit the watchdog restarts. The default is the shared variable C(solana_unit).
       ops_agave_watchdog_rpc_url:
         type: str
-        default: http://127.0.0.1:8899
+        default: "http://{{ solana_rpc_bind_address | default('127.0.0.1') }}:{{ solana_rpc_port | default(8899) }}"
         description:
           - JSON-RPC URL of the node on this host, for C(getHealth).
           - It has to be the node the watchdog restarts. With a remote endpoint the watchdog would never see a stuck local node.
+          - The default is built from the shared variables C(solana_rpc_bind_address) and C(solana_rpc_port).
       ops_agave_watchdog_unhealthy_minutes:
         type: int
         default: 15
