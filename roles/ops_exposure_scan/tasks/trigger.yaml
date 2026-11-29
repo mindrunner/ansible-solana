@@ -3,11 +3,15 @@
 # other variables come from the scanner. An inventory whose ProxyCommand is
 # built from inventory_hostname then connects to the wrong host. So the name
 # and address of the scanner are fixed here, on the current host, and a
-# ProxyCommand is built from them.
+# ProxyCommand is built from them. The proxy command is copied too: a role
+# default never shows up in hostvars, so _trigger below would not see it.
+# Without a proxy command the scanner keeps its own ansible_ssh_common_args;
+# naming ansible_ssh_common_args in its own value would recurse.
 - name: Look up the outside scanner of this host
   ansible.builtin.set_fact:
     _ops_exposure_scan_trigger_scanner: "{{ ops_exposure_scan_scanner }}"
     _ops_exposure_scan_trigger_address: "{{ hostvars[ops_exposure_scan_scanner].ansible_host | default(ops_exposure_scan_scanner) }}"
+    _ops_exposure_scan_trigger_proxy_command: "{{ ops_exposure_scan_trigger_proxy_command }}"
   when: ops_exposure_scan_scanner | length > 0
 
 # delegate_to is templated before when, so it needs a value on hosts without
@@ -22,9 +26,9 @@
     _trigger: "{{ hostvars[inventory_hostname] }}"
     ansible_host: "{{ _trigger._ops_exposure_scan_trigger_address | default(omit) }}"
     ansible_ssh_common_args: >-
-      {{ ('-o ProxyCommand="' ~ _trigger.ops_exposure_scan_trigger_proxy_command ~ ' '
+      {{ ('-o ProxyCommand="' ~ _trigger._ops_exposure_scan_trigger_proxy_command ~ ' '
           ~ _trigger._ops_exposure_scan_trigger_scanner ~ ' ' ~ _trigger._ops_exposure_scan_trigger_address ~ ' %p"')
-         if _trigger.ops_exposure_scan_trigger_proxy_command | length > 0 and _trigger._ops_exposure_scan_trigger_scanner is defined
-         else ansible_ssh_common_args | default('') }}
+         if _trigger._ops_exposure_scan_trigger_proxy_command | default('') | length > 0
+         else hostvars[ops_exposure_scan_scanner].ansible_ssh_common_args | default('') }}
   failed_when: false
   when: ops_exposure_scan_scanner | length > 0
