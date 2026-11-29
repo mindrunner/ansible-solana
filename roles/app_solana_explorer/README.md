@@ -8,7 +8,7 @@ The explorer passes the RPC URL on to every browser that opens it. Use an endpoi
 
 ## Requirements
 
-Runs on Ubuntu 24.04 and 26.04 and on Debian 13. The host needs Docker with the compose plugin, for example from `mindrunner.solana.sys_docker`. Needs the `community.docker` collection.
+Runs on Ubuntu 24.04 and 26.04 and on Debian 13. The host needs Docker with the compose plugin, for example from `mindrunner.linux.sys_docker`. Needs the `community.docker` collection.
 
 ## Variables
 
@@ -27,7 +27,7 @@ Runs on Ubuntu 24.04 and 26.04 and on Debian 13. The host needs Docker with the 
   vars:
     solana_rpc_url: https://rpc.example.com
   roles:
-    - role: mindrunner.solana.sys_docker
+    - role: mindrunner.linux.sys_docker
     - role: mindrunner.solana.app_solana_explorer
       vars:
         app_solana_explorer_image: registry.example.com/solana-explorer:1.0.0

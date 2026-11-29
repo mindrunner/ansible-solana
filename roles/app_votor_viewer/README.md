@@ -8,7 +8,7 @@ An nginx container serves the page on 127.0.0.1. Put a reverse proxy in front of
 
 ## Requirements
 
-Runs on Ubuntu 24.04 and 26.04 and on Debian 13. The host needs Docker with the compose plugin, for example from `mindrunner.solana.sys_docker`. Needs the `community.docker` collection.
+Runs on Ubuntu 24.04 and 26.04 and on Debian 13. The host needs Docker with the compose plugin, for example from `mindrunner.linux.sys_docker`. Needs the `community.docker` collection.
 
 ## Variables
 
@@ -26,6 +26,6 @@ Nothing has to be set.
   hosts: all
   become: true
   roles:
-    - role: mindrunner.solana.sys_docker
+    - role: mindrunner.linux.sys_docker
     - role: mindrunner.solana.app_votor_viewer
 ```

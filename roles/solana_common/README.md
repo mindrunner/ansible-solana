@@ -6,9 +6,9 @@ The role does not install a client. Run it before the role or the steps that do.
 
 ## Requirements
 
-Runs on Ubuntu 24.04 and 26.04 and on Debian 13. Mount your data disks first, for example with `sys_disk_init`, so that the directories land on them.
+Runs on Ubuntu 24.04 and 26.04 and on Debian 13. Mount your data disks first, for example with `mindrunner.linux.sys_disk_init`, so that the directories land on them.
 
-The kernel caps the number of open files of a process at `fs.nr_open`. On Ubuntu 24.04 that is 1048576, below the limit this role sets, and a limit above the cap is not applied at all. Raise `fs.nr_open` to at least the limit, for example with `sys_sysctl`. Ubuntu 26.04 needs nothing.
+The kernel caps the number of open files of a process at `fs.nr_open`. On Ubuntu 24.04 that is 1048576, below the limit this role sets, and a limit above the cap is not applied at all. Raise `fs.nr_open` to at least the limit, for example with `mindrunner.linux.sys_sysctl`. Ubuntu 26.04 needs nothing.
 
 ## Variables
 

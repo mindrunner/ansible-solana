@@ -1,8 +1,0 @@
----
-- name: Manage the packages with apt
-  ansible.builtin.include_tasks: apt.yaml
-  when: ansible_facts['os_family'] == 'Debian'
-
-- name: Manage the packages with pacman
-  ansible.builtin.include_tasks: pacman.yaml
-  when: ansible_facts['os_family'] == 'Archlinux'

@@ -6,7 +6,7 @@ A run that cannot reach the endpoint, or does not find the vote account in the v
 
 ## Requirements
 
-Runs on Ubuntu 24.04 and 26.04 and on Debian 13. The host needs the `solana` command line tool and the account. The textfile directory has to exist, and something has to collect it, for example `ops_alloy`.
+Runs on Ubuntu 24.04 and 26.04 and on Debian 13. The host needs the `solana` command line tool and the account. The textfile directory has to exist, and something has to collect it, for example `mindrunner.linux.ops_alloy`.
 
 Every run lists all validators twice and all stake accounts of the vote account. With the default of one run a minute that is a steady load on the RPC endpoint.
 

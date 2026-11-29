@@ -11,7 +11,7 @@ Runs on Ubuntu 24.04 and 26.04 and on Debian 13. The role installs with apt, so 
 - The account in `app_doublezero_user` has to exist. The role does not create it.
 - The access pass step signs with the `solana` command line tool, which has to be in `app_doublezero_solana_bin_dir`.
 - The two on-chain steps copy the identity keypair to `/dev/shm` for the signing and wipe it in the same play, so `/dev/shm` has to be a tmpfs. Run `ops_key_scratch_sweep` on the host too. It shreds a key that a killed play left behind, and it knows the scratch prefix of this role, `dz-keys`.
-- With `app_doublezero_firewall_enabled` the role needs ufw on the host, for example from `sys_ufw`, and the `community.general` collection.
+- With `app_doublezero_firewall_enabled` the role needs ufw on the host, for example from `mindrunner.linux.sys_ufw`, and the `community.general` collection.
 
 The firewall rules are off by default. If you leave them off, open this yourself:
 
