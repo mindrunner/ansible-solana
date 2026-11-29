@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `ops_exposure_scan`: the `trigger` entry point works with `ops_exposure_scan_trigger_proxy_command` left at its default. It failed with "has no attribute 'ops_exposure_scan_trigger_proxy_command'", and after that with "Recursive loop detected in template".
+
 ## 0.1.1 (2026-11-28)
 
 - `ops_cadvisor`: v0.61.1, pulled from `ghcr.io/google/cadvisor` (gcr.io has no newer tags). Needs Docker 25 or newer. `container_start_time_seconds` now carries the time the container last started; the creation time moved to `container_creation_time_seconds`.
