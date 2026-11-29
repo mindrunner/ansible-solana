@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.4 (2026-11-29)
 
 - Arch Linux is a tested platform of `sys_ufw`, `sys_ufw_docker`, `ops_cadvisor`, `sys_hostname`, `sys_sysctl`, `sys_fail2ban`, `ops_solana_exporter` and `ops_sol_balance`. They ran unchanged on four Arch hosts of mindrunner/infra.
 
