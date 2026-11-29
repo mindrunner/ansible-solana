@@ -1,0 +1,65 @@
+---
+# The account the node runs under. It gets mod-install, which installs a
+# build from the artifact store.
+build_sol_user: "{{ solana_user | default('sol') }}"
+build_sol_bin_dir: "/home/{{ build_sol_user }}/.local/bin"
+
+# The account that builds. It gets the build scripts.
+build_sol_build_user: ubuntu
+build_sol_build_bin_dir: "/home/{{ build_sol_build_user }}/.local/bin"
+
+build_sol_storage_mode: remote
+build_sol_local_storage_dir: /var/lib/solana/artifacts
+build_sol_download_url: ""
+build_sol_download_user: ""
+build_sol_download_password: ""
+build_sol_upload_url: ""
+build_sol_upload_user: ""
+build_sol_upload_password: ""
+
+build_sol_github_pat_enabled: false
+build_sol_github_pat: ""
+
+build_sol_packages_enabled: true
+build_sol_packages:
+  - git
+  - curl
+  - libssl-dev
+  - libudev-dev
+  - pkg-config
+  - zlib1g-dev
+  - llvm
+  - clang
+  - cmake
+  - make
+  - libprotobuf-dev
+  - protobuf-compiler
+  - libclang-dev
+  - libgrpc-dev
+  - libgrpc++-dev
+  - protobuf-compiler-grpc
+
+build_sol_rustup_version: "1.29.3"
+build_sol_rustup_download_url: >-
+  https://static.rust-lang.org/rustup/archive/{{ build_sol_rustup_version }}/x86_64-unknown-linux-gnu/rustup-init
+build_sol_rustup_checksum: sha256:b1c8cb14e30889e7e2999e6b69e62d9e9b9ffc0f4df8180564d306d9680e6c55
+
+build_sol_rustflags: "-C target-cpu=native"
+build_sol_firedancer_cc: clang
+
+build_sol_agave_flavors:
+  - name: vanilla
+    repo: https://github.com/anza-xyz/agave.git
+    tag_suffix: ""
+    artifact: agave
+build_sol_firedancer_flavors:
+  - name: firedancer
+    repo: https://github.com/firedancer-io/firedancer.git
+
+build_sol_patch_files: []
+
+# The project publishes no binary. The commit is the one the upstream tag
+# cli@v<version> points to.
+build_sol_spl_stake_pool_repo: https://github.com/solana-program/stake-pool
+build_sol_spl_stake_pool_version: "3.0.0"
+build_sol_spl_stake_pool_rev: 35a63a19d775a9b403551d6e1c31a27b22ad0fc5

@@ -1,0 +1,71 @@
+---
+- name: Create the node account
+  ansible.builtin.user:
+    name: "{{ build_sol_user }}"
+    state: present
+    create_home: true
+    shell: /bin/bash
+
+- name: Create the script directory of the build account
+  ansible.builtin.file:
+    path: "{{ build_sol_build_bin_dir }}"
+    state: directory
+    owner: "{{ build_sol_build_user }}"
+    group: "{{ build_sol_build_user }}"
+    mode: "0755"
+
+- name: Create the script directory of the node account
+  ansible.builtin.file:
+    path: "{{ build_sol_bin_dir }}"
+    state: directory
+    owner: "{{ build_sol_user }}"
+    group: "{{ build_sol_user }}"
+    mode: "0755"
+
+- name: Install the packages a build needs
+  ansible.builtin.apt:
+    name: "{{ build_sol_packages }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+  when:
+    - build_sol_packages_enabled | bool
+    - ansible_facts['os_family'] == 'Debian'
+
+# The build scripts pick the toolchain a repository pins with rustup, and
+# mod-install asks rustc for the CPU of the host.
+- name: Check for rustup
+  ansible.builtin.stat:
+    path: "/home/{{ item }}/.cargo/env"
+  loop: "{{ [build_sol_build_user, build_sol_user] | unique }}"
+  register: _build_sol_rustup
+
+- name: Download rustup-init
+  ansible.builtin.get_url:
+    url: "{{ build_sol_rustup_download_url }}"
+    checksum: "{{ build_sol_rustup_checksum }}"
+    dest: "/home/{{ item.item }}/rustup-init"
+    owner: "{{ item.item }}"
+    group: "{{ item.item }}"
+    mode: "0755"
+  loop: "{{ _build_sol_rustup.results | rejectattr('stat.exists') | list }}"
+  loop_control:
+    label: "{{ item.item }}"
+
+- name: Install rustup
+  ansible.builtin.command:
+    cmd: "/home/{{ item.item }}/rustup-init -y"
+    creates: "/home/{{ item.item }}/.cargo/env"
+  become: true
+  become_user: "{{ item.item }}"
+  loop: "{{ _build_sol_rustup.results | rejectattr('stat.exists') | list }}"
+  loop_control:
+    label: "{{ item.item }}"
+
+- name: Remove rustup-init
+  ansible.builtin.file:
+    path: "/home/{{ item.item }}/rustup-init"
+    state: absent
+  loop: "{{ _build_sol_rustup.results | rejectattr('stat.exists') | list }}"
+  loop_control:
+    label: "{{ item.item }}"

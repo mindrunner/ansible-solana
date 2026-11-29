@@ -1,0 +1,94 @@
+#!/bin/bash
+# Managed by Ansible, do not edit.
+
+# Check if a version argument is provided
+if [ -z "$1" ]; then
+  echo "Usage: $0 <version> [--force]"
+  exit 1
+fi
+
+source "$HOME/.cargo/env"
+VERSION="$1"
+
+CPU_ARCH=$(rustc --print target-cpus 2>/dev/null | grep native | sed -n 's/.*(currently \([^)]*\)).*/\1/p')
+
+BASE_URL="{{ build_sol_download_url }}"
+TARGET_DIR="$HOME/.local/share/solana/install/releases/${VERSION}"
+DOWNLOAD_NETRC="/home/{{ build_sol_user }}/.config/build_sol/download.netrc"
+FORCE=false
+
+# Check for --force flag
+if [ "$2" == "--force" ]; then
+  FORCE=true
+fi
+
+# Skip download and installation if target directory exists, unless --force is specified
+if [ -d "${TARGET_DIR}" ] && [ "$FORCE" == false ]; then
+  echo "Version ${VERSION} is already installed. Use --force to reinstall."
+  exit 0
+fi
+
+# Check if the version contains CPU arch, if not, add it
+if [[ "$VERSION" != *"-${CPU_ARCH}"* ]]; then
+  echo "Warning: Version ${VERSION} does not specify CPU arch."
+  echo "Looking for CPU-specific version: ${VERSION}-${CPU_ARCH}"
+  VERSION_WITH_CPU="${VERSION}-${CPU_ARCH}"
+else
+  VERSION_WITH_CPU="$VERSION"
+fi
+
+# Verify CPU arch compatibility
+if [[ "$VERSION_WITH_CPU" != *"-${CPU_ARCH}"* ]] && [[ "$VERSION_WITH_CPU" != *"-${CPU_ARCH}-"* ]]; then
+  echo "Error: Version ${VERSION_WITH_CPU} does not match current CPU arch (${CPU_ARCH})"
+  echo "Available CPU archs for this version should be checked on the server"
+  exit 1
+fi
+
+# Create target directory
+mkdir -p "${TARGET_DIR}"
+
+# Download the tarball with CPU arch
+echo "Downloading ${VERSION_WITH_CPU}.tgz for ${CPU_ARCH} CPU..."
+aria2c \
+  --netrc-path="${DOWNLOAD_NETRC}" \
+  -x16 -s16 \
+  --max-connection-per-server=16 \
+  --min-split-size=1M \
+  --max-tries=0 \
+  --retry-wait=2 \
+  --connect-timeout=10 \
+  --timeout=10 \
+  --stream-piece-selector=geom \
+  --continue=true \
+  --allow-overwrite=true \
+  -o "${VERSION_WITH_CPU}.tgz" \
+  "${BASE_URL}/${VERSION_WITH_CPU}.tgz"
+
+if [ $? -ne 0 ]; then
+  echo "Error: Download failed"
+  rm -f "${VERSION_WITH_CPU}.tgz"
+  exit 1
+fi
+
+if [ ! -f "${VERSION_WITH_CPU}.tgz" ]; then
+  echo "Error: Downloaded file not found"
+  exit 1
+fi
+
+# Extract the tarball to the target directory
+echo "Extracting ${VERSION_WITH_CPU}.tgz..."
+tar -xzf "${VERSION_WITH_CPU}.tgz" -C "${TARGET_DIR}"
+
+if [ $? -ne 0 ]; then
+  echo "Error: Extraction failed"
+  rm -f "${VERSION_WITH_CPU}.tgz"
+  exit 1
+fi
+
+# Clean up the downloaded tarball
+rm "${VERSION_WITH_CPU}.tgz"
+
+# Enable the installed version (create a symlink to make this version the default)
+ln -sfn "${TARGET_DIR}/solana-release" "$HOME/.local/share/solana/install/active_release"
+
+echo "Solana version ${VERSION_WITH_CPU} installed successfully for ${CPU_ARCH} CPU."

@@ -1,0 +1,161 @@
+---
+argument_specs:
+  main:
+    short_description: Scripts that build Agave and Firedancer and install the builds
+    description:
+      - Installs build scripts for Agave, Firedancer and the spl-stake-pool CLI for a build account.
+      - Installs mod-install for the account the node runs under.
+      - A build goes into an artifact store, a directory on the host or a WebDAV server.
+      - mod-install downloads a build from the store and makes it the active release.
+      - Installs the packages a build needs and rustup for both accounts.
+    options:
+      build_sol_user:
+        type: str
+        default: "{{ solana_user | default('sol') }}"
+        description: Account the node runs under. It gets mod-install. The default is the shared variable C(solana_user), or C(sol).
+      build_sol_bin_dir:
+        type: path
+        default: "/home/{{ build_sol_user }}/.local/bin"
+        description: Directory of mod-install.
+      build_sol_build_user:
+        type: str
+        default: ubuntu
+        description: Account that runs the builds. It gets the build scripts.
+      build_sol_build_bin_dir:
+        type: path
+        default: "/home/{{ build_sol_build_user }}/.local/bin"
+        description: Directory of the build scripts and the patch files.
+      build_sol_storage_mode:
+        type: str
+        default: remote
+        choices:
+          - local
+          - remote
+        description:
+          - Where a build goes. V(local) puts it into O(build_sol_local_storage_dir), V(remote) uploads it to O(build_sol_upload_url).
+          - mod-install and the Agave base of a Firedancer build always come from O(build_sol_download_url).
+      build_sol_local_storage_dir:
+        type: path
+        default: /var/lib/solana/artifacts
+        description: Artifact directory for V(local).
+      build_sol_download_url:
+        type: str
+        default: ""
+        description: Base URL of the artifact store that builds are downloaded from, such as C(https://artifacts.example.com/sol). mod-install needs it.
+      build_sol_download_user:
+        type: str
+        default: ""
+        description: User for the download URL. Empty means no authentication.
+      build_sol_download_password:
+        type: str
+        default: ""
+        description: Password for the download URL. The role writes it into a netrc file with mode C(0600).
+      build_sol_upload_url:
+        type: str
+        default: ""
+        description: Base URL that a build is uploaded to with HTTP PUT, for V(remote).
+      build_sol_upload_user:
+        type: str
+        default: ""
+        description: User for the upload URL. Empty means no authentication.
+      build_sol_upload_password:
+        type: str
+        default: ""
+        description: Password for the upload URL. The role writes it into a netrc file with mode C(0600).
+      build_sol_github_pat_enabled:
+        type: bool
+        default: false
+        description: Stores O(build_sol_github_pat) for git, for builds from private repositories.
+      build_sol_github_pat:
+        type: str
+        default: ""
+        description: GitHub token for private repositories.
+      build_sol_packages_enabled:
+        type: bool
+        default: true
+        description: Installs O(build_sol_packages). Only on Debian and Ubuntu.
+      build_sol_packages:
+        type: list
+        elements: str
+        default:
+          - git
+          - curl
+          - libssl-dev
+          - libudev-dev
+          - pkg-config
+          - zlib1g-dev
+          - llvm
+          - clang
+          - cmake
+          - make
+          - libprotobuf-dev
+          - protobuf-compiler
+          - libclang-dev
+          - libgrpc-dev
+          - libgrpc++-dev
+          - protobuf-compiler-grpc
+        description: Packages a build needs.
+      build_sol_rustup_version:
+        type: str
+        default: "1.29.3"
+        description: Version of rustup-init the role downloads for an account without rustup.
+      build_sol_rustup_download_url:
+        type: str
+        default: https://static.rust-lang.org/rustup/archive/{{ build_sol_rustup_version }}/x86_64-unknown-linux-gnu/rustup-init
+        description: Download URL of rustup-init.
+      build_sol_rustup_checksum:
+        type: str
+        default: sha256:b1c8cb14e30889e7e2999e6b69e62d9e9b9ffc0f4df8180564d306d9680e6c55
+        description: Checksum of rustup-init. Change it together with O(build_sol_rustup_version).
+      build_sol_rustflags:
+        type: str
+        default: "-C target-cpu=native"
+        description: RUSTFLAGS of an Agave build.
+      build_sol_firedancer_cc:
+        type: str
+        default: clang
+        choices:
+          - clang
+          - gcc
+        description: C compiler of a Firedancer build. C(build-firedancer --cc) overrides it for one build.
+      build_sol_agave_flavors:
+        type: list
+        elements: dict
+        default:
+          - name: vanilla
+            repo: https://github.com/anza-xyz/agave.git
+            tag_suffix: ""
+            artifact: agave
+        description:
+          - Agave flavors C(build-agave) knows, besides C(custom).
+          - Each item has C(name), the clone URL C(repo), C(tag_suffix) and C(artifact).
+          - The git tag is C(v<version><tag_suffix>), the build is C(v<version>-<artifact>-<cpu>).
+          - C(fork_rev) true allows C(--fork-rev N), which adds C(.N) to the tag and the artifact name.
+          - C(version_patch) true applies C(v<version>-<name>.patch) from the script directory first.
+          - C(packages) lists cargo packages that are built as well and go into C(bin/).
+      build_sol_firedancer_flavors:
+        type: list
+        elements: dict
+        default:
+          - name: firedancer
+            repo: https://github.com/firedancer-io/firedancer.git
+        description:
+          - Firedancer flavors C(build-firedancer) knows, besides C(custom).
+          - Each item has C(name) and the clone URL C(repo). Every flavor builds the C(firedancer) binary.
+      build_sol_patch_files:
+        type: list
+        elements: path
+        default: []
+        description: Patch files on the controller. The role copies them into the script directory, where C(--patch NAME) finds them.
+      build_sol_spl_stake_pool_repo:
+        type: str
+        default: https://github.com/solana-program/stake-pool
+        description: Clone URL of the spl-stake-pool CLI.
+      build_sol_spl_stake_pool_version:
+        type: str
+        default: "3.0.0"
+        description: Version in the name of the spl-stake-pool artifact.
+      build_sol_spl_stake_pool_rev:
+        type: str
+        default: 35a63a19d775a9b403551d6e1c31a27b22ad0fc5
+        description: Commit of the spl-stake-pool CLI to build. It has to be a full commit id.

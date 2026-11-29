@@ -1,0 +1,109 @@
+#!/bin/bash
+# Managed by Ansible, do not edit.
+
+set -euo pipefail
+
+[[ -f "${HOME}/.cargo/env" ]] && source "${HOME}/.cargo/env"
+
+usage() {
+  cat >&2 <<'EOF'
+Usage: build-spl-stake-pool [options]
+
+Builds the spl-stake-pool CLI from a pinned commit of solana-program/stake-pool
+and puts the binary and its sha256 into the artifact store. The project
+publishes no binary. The treasury pipeline needs the tool for its
+stake_pool_deposit step.
+
+Options:
+  --version VERSION  Version in the artifact name (default: {{ build_sol_spl_stake_pool_version }})
+  --rev COMMIT       Commit to build (default: {{ build_sol_spl_stake_pool_rev }})
+  --repo URL         Clone from URL (default: {{ build_sol_spl_stake_pool_repo }})
+  --force            Allow overwriting an existing artifact
+
+The build targets plain x86-64, so one artifact runs on every host.
+EOF
+}
+
+VERSION="{{ build_sol_spl_stake_pool_version }}"
+REV="{{ build_sol_spl_stake_pool_rev }}"
+REPO="{{ build_sol_spl_stake_pool_repo }}"
+FORCE=false
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --version) VERSION=$2; shift 2 ;;
+    --rev) REV=$2; shift 2 ;;
+    --repo) REPO=$2; shift 2 ;;
+    --force) FORCE=true; shift ;;
+    -h|--help) usage; exit 0 ;;
+    *) usage; exit 1 ;;
+  esac
+done
+
+ARTIFACT="spl-stake-pool-${VERSION}-x86_64-unknown-linux-gnu"
+
+# Artifact storage configuration
+STORAGE_MODE="{{ build_sol_storage_mode }}"
+LOCAL_DEST="{{ build_sol_local_storage_dir }}"
+REMOTE_BASE_URL="{{ build_sol_download_url }}"
+DOWNLOAD_NETRC="/home/{{ build_sol_build_user }}/.config/build_sol/download.netrc"
+UPLOAD_URL="{{ build_sol_upload_url }}"
+UPLOAD_NETRC="/home/{{ build_sol_build_user }}/.config/build_sol/upload.netrc"
+
+artifact_exists() {
+  if [[ "$STORAGE_MODE" == "local" ]]; then
+    [[ -f "${LOCAL_DEST}/${ARTIFACT}" ]]
+  elif [[ "$STORAGE_MODE" == "remote" ]]; then
+    curl --fail --silent --head --netrc-file "$DOWNLOAD_NETRC" "${REMOTE_BASE_URL}/${ARTIFACT}" >/dev/null
+  else
+    echo "Error: Unknown storage mode: $STORAGE_MODE" >&2
+    exit 1
+  fi
+}
+
+if artifact_exists && [[ "$FORCE" != "true" ]]; then
+  echo "SKIP: artifact already exists: $ARTIFACT (use --force to rebuild)"
+  exit 0
+fi
+
+WORK_DIR=$(mktemp -d "${HOME}/temp-spl-stake-pool.XXXXXX")
+trap 'rm -rf "$WORK_DIR"' EXIT
+
+git clone --quiet "$REPO" "$WORK_DIR/src"
+git -C "$WORK_DIR/src" checkout --quiet --detach "$REV"
+# A tag or a branch would also check out; the artifact has to come from the
+# commit that was asked for.
+HEAD_REV=$(git -C "$WORK_DIR/src" rev-parse HEAD)
+if [[ "$HEAD_REV" != "$REV" ]]; then
+  echo "Error: --rev must be a full commit id, got $REV (resolves to $HEAD_REV)" >&2
+  exit 1
+fi
+
+"$(dirname "$0")/ensure-rust-toolchain" "$WORK_DIR/src"
+
+# Not target-cpu=native: the same binary goes to hosts with different CPUs.
+(
+  cd "$WORK_DIR/src"
+  RUSTFLAGS="-C target-cpu=x86-64" cargo build --release --locked --package spl-stake-pool-cli
+)
+
+BINARY="$WORK_DIR/src/target/release/spl-stake-pool"
+"$BINARY" --version
+
+cp "$BINARY" "$WORK_DIR/$ARTIFACT"
+(cd "$WORK_DIR" && sha256sum "$ARTIFACT" > "$ARTIFACT.sha256")
+
+if [[ "$STORAGE_MODE" == "local" ]]; then
+  mkdir -p "$LOCAL_DEST"
+  cp "$WORK_DIR/$ARTIFACT" "$WORK_DIR/$ARTIFACT.sha256" "$LOCAL_DEST/"
+  echo "Stored: ${LOCAL_DEST}/${ARTIFACT}"
+else
+  for file in "$ARTIFACT" "$ARTIFACT.sha256"; do
+    curl --fail --silent --show-error --netrc-file "$UPLOAD_NETRC" \
+      -T "$WORK_DIR/$file" "${UPLOAD_URL}/${file}"
+  done
+  echo "Uploaded: ${UPLOAD_URL}/${ARTIFACT}"
+fi
+
+echo "commit: $HEAD_REV"
+echo "sha256: $(cut -d' ' -f1 "$WORK_DIR/$ARTIFACT.sha256")"
