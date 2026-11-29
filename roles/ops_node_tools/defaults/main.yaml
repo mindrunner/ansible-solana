@@ -1,0 +1,3 @@
+---
+ops_node_tools_user: "{{ solana_user | default('sol') }}"
+ops_node_tools_bin_dir: "/home/{{ ops_node_tools_user }}/.local/bin"

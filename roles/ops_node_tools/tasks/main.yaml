@@ -1,0 +1,21 @@
+---
+- name: Install the helper scripts
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: "{{ ops_node_tools_bin_dir }}/{{ item }}"
+    owner: "{{ ops_node_tools_user }}"
+    group: "{{ ops_node_tools_user }}"
+    mode: "0755"
+  loop:
+    - fw-show
+    - pk
+
+# The client roles install monitor. The link is there for operators who type watch.
+- name: Link watch to monitor
+  ansible.builtin.file:
+    src: "{{ ops_node_tools_bin_dir }}/monitor"
+    dest: "{{ ops_node_tools_bin_dir }}/watch"
+    state: link
+    force: true
+    owner: "{{ ops_node_tools_user }}"
+    group: "{{ ops_node_tools_user }}"

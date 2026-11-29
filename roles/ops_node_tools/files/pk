@@ -1,0 +1,2 @@
+#!/bin/bash
+solana-keygen pubkey ${1:-~/.config/solana/id.json}
