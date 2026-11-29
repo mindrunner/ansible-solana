@@ -34,20 +34,22 @@ argument_specs:
         description: Directory that holds the validator binary, C(solana-keygen) and C(agave-ledger-tool).
       app_validator_ha_client:
         type: str
-        default: agave
+        default: "{{ solana_client | default('agave') }}"
         choices:
           - agave
           - firedancer
         description:
           - Validator client on the host. It decides which commands switch the identity and manage the authorized voters.
           - V(agave) calls C(agave-validator), V(firedancer) calls C(firedancer).
+          - The default comes from the shared variable C(solana_client).
       app_validator_ha_firedancer_version:
         type: str
-        default: ""
+        default: "{{ solana_firedancer_version | default('') }}"
         description:
           - Version of Firedancer on the host, such as C(v26.10.8). Only read with O(app_validator_ha_client=firedancer).
           - From 26.10 on the script hands the tower file to C(firedancer set-identity) with C(--vote-history-file).
           - Empty, or a version the script cannot read, counts as older than 26.10.
+          - The default comes from the shared variable C(solana_firedancer_version).
       app_validator_ha_firedancer_config_path:
         type: path
         default: "{{ app_validator_ha_home }}/.config/firedancer/config.toml"
@@ -72,20 +74,28 @@ argument_specs:
             O(app_validator_ha_failover_cluster_rpc_url).
       app_validator_ha_rpc_bind_address:
         type: str
-        default: 127.0.0.1
-        description: Address the RPC port of the validator on this host listens on. The identity switch script asks it for health and identity.
+        default: "{{ solana_rpc_bind_address | default('127.0.0.1') }}"
+        description:
+          - Address the RPC port of the validator on this host listens on. The identity switch script asks it for health and identity.
+          - The default comes from the shared variable C(solana_rpc_bind_address).
       app_validator_ha_rpc_port:
         type: int
-        default: 8899
-        description: RPC port of the validator on this host.
+        default: "{{ solana_rpc_port | default(8899) }}"
+        description:
+          - RPC port of the validator on this host.
+          - The default comes from the shared variable C(solana_rpc_port).
       app_validator_ha_ledger_dir:
         type: path
-        default: /mnt/ledger
-        description: Ledger directory of the validator.
+        default: "{{ solana_ledger_dir | default('/mnt/ledger') }}"
+        description:
+          - Ledger directory of the validator.
+          - The default comes from the shared variable C(solana_ledger_dir).
       app_validator_ha_tower_dir:
         type: path
-        default: /mnt/ledger
-        description: Directory that holds the tower file or the vote history file.
+        default: "{{ solana_tower_dir | default(app_validator_ha_ledger_dir) }}"
+        description:
+          - Directory that holds the tower file or the vote history file.
+          - The default comes from the shared variable C(solana_tower_dir).
       app_validator_ha_tower_file_name:
         type: str
         default: tower-1_9-%s.bin
@@ -94,10 +104,11 @@ argument_specs:
           - On a cluster that runs Alpenglow the file is C(vote_history-%s.bin).
       app_validator_ha_cluster_restart:
         type: bool
-        default: false
+        default: "{{ solana_cluster_restart | default(false) }}"
         description:
           - Set this while the cluster is restarted and the validator waits for the supermajority.
           - The switch to the active identity then does not ask the RPC port for health first, the role does not start the HA manager,
+          - The default comes from the shared variable C(solana_cluster_restart).
             and the stamp of an executed cluster halt stays.
       app_validator_ha_members:
         type: list

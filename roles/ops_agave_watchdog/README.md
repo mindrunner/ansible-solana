@@ -13,7 +13,7 @@ Runs on Ubuntu 24.04 and 26.04 and on Debian 13. The node has to answer JSON-RPC
 ## Variables
 
 - `solana_unit`: the systemd unit of the node, a shared variable of this collection. `ops_agave_watchdog_unit` overrides it for this role.
-- `ops_agave_watchdog_rpc_url`: the node's own JSON-RPC URL, `http://127.0.0.1:8899` by default.
+- `ops_agave_watchdog_rpc_url`: the node's own JSON-RPC URL. The default is built from the shared variables `solana_rpc_bind_address` and `solana_rpc_port`, `http://127.0.0.1:8899` when they are unset.
 - `ops_agave_watchdog_startup_grace_minutes`: set it longer than a snapshot download and catch-up take on your hosts.
 - `ops_agave_watchdog_state`: `absent` removes the watchdog again.
 

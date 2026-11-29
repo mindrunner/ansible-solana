@@ -13,17 +13,23 @@ argument_specs:
         description: Account the client runs under. The default is the shared variable C(solana_user), or C(sol).
       solana_common_ledger_dir:
         type: path
-        default: /mnt/ledger
-        description: Ledger directory. The role creates it and gives it to the account.
+        default: "{{ solana_ledger_dir | default('/mnt/ledger') }}"
+        description:
+          - Ledger directory. The role creates it and gives it to the account.
+          - The default comes from the shared variable C(solana_ledger_dir).
       solana_common_accounts_dirs:
         type: list
         elements: path
-        default: []
-        description: Accounts directories. The role creates them and gives them to the account.
+        default: "{{ solana_accounts_dirs | default([]) }}"
+        description:
+          - Accounts directories. The role creates them and gives them to the account.
+          - The default comes from the shared variable C(solana_accounts_dirs).
       solana_common_snapshots_dir:
         type: str
-        default: ""
-        description: Snapshot directory. The role creates it and gives it to the account. Empty means the role does not manage one.
+        default: "{{ solana_snapshots_dir | default('') }}"
+        description:
+          - Snapshot directory. The role creates it and gives it to the account. Empty means the role does not manage one.
+          - The default comes from the shared variable C(solana_snapshots_dir).
       solana_common_snapshots_dir_mode:
         type: str
         default: "0755"

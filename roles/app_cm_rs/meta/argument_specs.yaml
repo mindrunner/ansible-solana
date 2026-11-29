@@ -8,8 +8,10 @@ argument_specs:
     options:
       app_cm_rs_snapshot_dir:
         type: path
-        required: true
-        description: Directory of the node's snapshots. cm serves the snapshots in it and downloads into it. It has to exist.
+        default: "{{ solana_snapshots_dir }}"
+        description:
+          - Directory of the node's snapshots. cm serves the snapshots in it and downloads into it. It has to exist.
+          - The default is the shared variable C(solana_snapshots_dir), which has to be set then.
       app_cm_rs_version:
         type: str
         default: v0.3.0
@@ -143,8 +145,10 @@ argument_specs:
         description: Secret key for the bucket. Required with O(app_cm_rs_s3_enabled).
       app_cm_rs_get_snapshot_path:
         type: path
-        default: /usr/local/bin/get-snapshot
-        description: Where the role installs the get-snapshot wrapper. Call it before the node starts, for example from C(ExecStartPre) of its unit.
+        default: "{{ solana_get_snapshot_path | default('/usr/local/bin/get-snapshot') }}"
+        description:
+          - Where the role installs the get-snapshot wrapper. Call it before the node starts, for example from C(ExecStartPre) of its unit.
+          - The default comes from the shared variable C(solana_get_snapshot_path).
       app_cm_rs_max_bootstrap_lag_slots:
         type: int
         default: 0

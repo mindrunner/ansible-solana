@@ -1,4 +1,5 @@
 ---
+app_cm_rs_snapshot_dir: "{{ solana_snapshots_dir }}"
 app_cm_rs_version: v0.3.0
 app_cm_rs_download_url: "https://github.com/mindrunner/cm-rs/releases/download/{{ app_cm_rs_version }}/cm-x86_64-linux"
 app_cm_rs_checksum: sha256:aa2aa4bf0e7fc76c044c3b7ba0e621353ef68229ca3edd0b7d672c7238f75c59
@@ -33,6 +34,6 @@ app_cm_rs_s3_path_style: false
 app_cm_rs_s3_upload_interval: 5m
 app_cm_rs_s3_access_key: ""
 app_cm_rs_s3_secret_key: ""
-app_cm_rs_get_snapshot_path: /usr/local/bin/get-snapshot
+app_cm_rs_get_snapshot_path: "{{ solana_get_snapshot_path | default('/usr/local/bin/get-snapshot') }}"
 app_cm_rs_max_bootstrap_lag_slots: 0
 app_cm_rs_rpc_url: "{{ solana_rpc_url | default('') }}"

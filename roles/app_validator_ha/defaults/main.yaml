@@ -5,18 +5,18 @@ app_validator_ha_home: "/home/{{ app_validator_ha_user }}"
 app_validator_ha_bin_dir: "{{ app_validator_ha_home }}/.local/bin"
 app_validator_ha_solana_bin_dir: "{{ app_validator_ha_home }}/.local/share/solana/install/active_release/bin"
 
-app_validator_ha_client: agave
-app_validator_ha_firedancer_version: ""
+app_validator_ha_client: "{{ solana_client | default('agave') }}"
+app_validator_ha_firedancer_version: "{{ solana_firedancer_version | default('') }}"
 app_validator_ha_firedancer_config_path: "{{ app_validator_ha_home }}/.config/firedancer/config.toml"
 app_validator_ha_unit: "{{ solana_unit | default('firedancer.service' if app_validator_ha_client == 'firedancer' else 'agave.service') }}"
 app_validator_ha_cluster: "{{ solana_cluster | default('mainnet-beta') }}"
 app_validator_ha_rpc_url: "{{ solana_rpc_url | default('') }}"
-app_validator_ha_rpc_bind_address: 127.0.0.1
-app_validator_ha_rpc_port: 8899
-app_validator_ha_ledger_dir: /mnt/ledger
-app_validator_ha_tower_dir: /mnt/ledger
+app_validator_ha_rpc_bind_address: "{{ solana_rpc_bind_address | default('127.0.0.1') }}"
+app_validator_ha_rpc_port: "{{ solana_rpc_port | default(8899) }}"
+app_validator_ha_ledger_dir: "{{ solana_ledger_dir | default('/mnt/ledger') }}"
+app_validator_ha_tower_dir: "{{ solana_tower_dir | default(app_validator_ha_ledger_dir) }}"
 app_validator_ha_tower_file_name: tower-1_9-%s.bin
-app_validator_ha_cluster_restart: false
+app_validator_ha_cluster_restart: "{{ solana_cluster_restart | default(false) }}"
 app_validator_ha_members: []
 
 app_validator_ha_key_fetch_command: "{{ solana_key_fetch_command | default('') }}"
