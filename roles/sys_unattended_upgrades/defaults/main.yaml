@@ -1,5 +1,0 @@
----
-sys_unattended_upgrades_state: present
-sys_unattended_upgrades_package_blacklist: []
-sys_unattended_upgrades_automatic_reboot: false
-sys_unattended_upgrades_config_file: /etc/apt/apt.conf.d/52unattended-upgrades-local

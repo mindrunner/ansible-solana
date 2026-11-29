@@ -8,7 +8,7 @@ The role downloads the binary from the project's releases, writes `/etc/cm/confi
 
 Runs on Ubuntu 24.04 and 26.04 and on Debian 13, on x86_64 with the default download. The account cm runs as and the snapshot directory have to exist.
 
-cm finds its peers through a static list or on a tailnet. For the tailnet the host has to be on one, for example through `sys_tailscale`.
+cm finds its peers through a static list or on a tailnet. For the tailnet the host has to be on one, for example through `mindrunner.linux.sys_tailscale`.
 
 ## Variables
 

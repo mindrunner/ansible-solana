@@ -17,7 +17,6 @@ Private infrastructure plugs in through variables that are off by default:
 galaxy.yml
 meta/runtime.yml
 roles/<role>/
-plugins/filter/
 tests/
 docs/
 CHANGELOG.md
@@ -50,15 +49,15 @@ A role name starts with a prefix that says what the role manages.
 
 | Prefix | Manages | Example |
 |---|---|---|
-| `sys_` | The operating system and the host: kernel settings, disks, network, users, firewall, packages | `sys_ufw` |
-| `ops_` | Tooling around a running node: exporters, watchdogs, timers, housekeeping | `ops_alloy` |
-| `app_` | A service or tool that is installed and configured | `app_caddy` |
+| `sys_` | The operating system and the host: kernel settings, disks, network, users, firewall, packages | `sys_shred_fwd` |
+| `ops_` | Tooling around a running node: exporters, watchdogs, timers, housekeeping | `ops_sol_balance` |
+| `app_` | A service or tool that is installed and configured | `app_validator_ha` |
 
 `solana_common` is the one exception. It prepares a host for any Solana client.
 
 ### Variables
 
-Every variable a role defines starts with the full role name: `sys_ufw_ports`, `ops_alloy_version`. That covers `register` and `set_fact` names too. Internal ones take a leading underscore, as in `_sys_ufw_rules`. ansible-lint enforces the prefix with `var-naming[no-role-prefix]`.
+Every variable a role defines starts with the full role name: `ops_sol_balance_accounts`, `ops_abracadabra_version`. That covers `register` and `set_fact` names too. Internal ones take a leading underscore, as in `_ops_sol_balance_unit`. ansible-lint enforces the prefix with `var-naming[no-role-prefix]`.
 
 A switch for one feature is named `<role>_<feature>_enabled`. If a role can also uninstall, it has `<role>_state` with the values `present` and `absent`. There is no variable to switch off an entire role, because the playbook decides which roles run.
 
@@ -133,7 +132,7 @@ Every pull request runs `tests/check.sh` on the oldest and the newest supported 
 - `tests/check_roles.py`, which checks each role's files, README sections, variable names and that `defaults/main.yaml` and `meta/argument_specs.yaml` agree,
 - `ansible-galaxy collection build` and an install of the built archive,
 - `ansible-playbook --syntax-check` on a play that applies every role from that install,
-- the unit tests in `tests/unit`, for filter plugins and for templates that are worth a test.
+- the unit tests in `tests/unit`, for plugins and for templates that are worth a test, when there are any.
 
 The tool versions are pinned in `tests/requirements.txt`. `meta/runtime.yml` names the oldest ansible-core.
 
@@ -141,7 +140,7 @@ The tool versions are pinned in `tests/requirements.txt`. `meta/runtime.yml` nam
 
 The collection follows semantic versioning. A tag `vX.Y.Z` matches `version` in `galaxy.yml` and has an entry in `CHANGELOG.md`. Renaming or deleting a variable is a breaking change, and so is a default that behaves differently than before.
 
-To use the collection, pin a tag in your `requirements.yaml` and call roles by their full name, such as `mindrunner.solana.sys_ufw`:
+To use the collection, pin a tag in your `requirements.yaml` and call roles by their full name, such as `mindrunner.solana.ops_validator_info`:
 
 ```yaml
 collections:

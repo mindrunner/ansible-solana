@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The 36 general server roles and the `disk_layout` filter plugin moved to the new collection `mindrunner.linux` (https://github.com/mindrunner/ansible-linux): `app_caddy`, `app_envoy`, `app_redis_local`, `ops_alloy`, `ops_cadvisor`, `ops_dns`, `ops_exposure_scan`, `ops_kernel_build`, `ops_telegraf` and every `sys_` role except `sys_shred_fwd`. Call them as `mindrunner.linux.<role>`. This collection keeps the 23 Solana roles and no longer depends on `ansible.posix`, `artis3n.tailscale`, `community.crypto` and `kewlfft.aur`.
 - `ops_abracadabra`: removes the directories of other releases from `ops_abracadabra_install_dir`. An update left the old release on the host.
 
 ## 0.1.4 (2026-11-29)

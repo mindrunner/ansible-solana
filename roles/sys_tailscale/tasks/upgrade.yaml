@@ -1,8 +1,0 @@
----
-- name: Upgrade the tailscale package with apt
-  ansible.builtin.include_tasks: upgrade_apt.yaml
-  when: ansible_facts['os_family'] == 'Debian'
-
-- name: Upgrade the tailscale package with pacman
-  ansible.builtin.include_tasks: upgrade_pacman.yaml
-  when: ansible_facts['os_family'] == 'Archlinux'

@@ -1,6 +1,8 @@
 # mindrunner.solana
 
-Ansible roles for hosts that run a Solana validator or RPC node. The roles set up the host (disks, network, firewall, users, kernel settings), install the tooling around a running node (metrics, watchdogs, housekeeping) and deploy services next to it.
+Ansible roles for hosts that run a Solana validator or RPC node. The roles prepare the host for a Solana client, install the tooling around a running node (metrics, watchdogs, housekeeping) and deploy services next to it.
+
+The general server roles (disks, network, firewall, users, kernel settings, monitoring agents) are in a collection of their own, [mindrunner.linux](https://github.com/mindrunner/ansible-linux).
 
 Every role works on one host and installs from public sources only. You find the rules all roles follow in [docs/role-standard.md](docs/role-standard.md).
 

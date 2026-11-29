@@ -1,4 +1,0 @@
----
-- name: Update the package lists for Docker's repository
-  ansible.builtin.apt:
-    update_cache: true

@@ -1,3 +1,0 @@
----
-sys_rsyslog_drop_programs: []
-sys_rsyslog_drop_file: /etc/rsyslog.d/30-drop-programs.conf

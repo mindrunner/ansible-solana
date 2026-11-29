@@ -8,7 +8,9 @@ trap 'rm -rf "$build"' EXIT
 
 ansible-lint
 python3 tests/check_roles.py
-python3 -m pytest -q tests/unit
+if compgen -G "tests/unit/test_*.py" > /dev/null; then
+  python3 -m pytest -q tests/unit
+fi
 
 # From here on Ansible sees only what the built archive installs.
 export ANSIBLE_COLLECTIONS_PATH="$build/collections"

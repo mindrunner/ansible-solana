@@ -1,2 +1,0 @@
----
-sys_hostname_name: "{{ inventory_hostname }}"
