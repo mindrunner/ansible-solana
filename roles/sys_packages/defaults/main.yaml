@@ -7,3 +7,14 @@ sys_packages_initramfs_update_enabled: false
 sys_packages_blocked: []
 sys_packages_upgrade_enabled: false
 sys_packages_cache_valid_time: 3600
+# Arch Linux only: AUR packages, built with yay.
+sys_packages_aur_install: []
+sys_packages_aur_install_extra: []
+sys_packages_aur_user: "{{ ansible_user | default('') }}"
+sys_packages_aur_sudoers_file: /etc/sudoers.d/aur-pacman
+# Arch Linux only: compare the explicitly installed packages with the lists.
+sys_packages_drift_report_enabled: false
+sys_packages_enforce_enabled: false
+sys_packages_enforce_max_removals: 10
+sys_packages_enforce_keep: []
+sys_packages_enforce_keep_regex: '^linux(-lts|-zen|-hardened)?(-headers)?$'

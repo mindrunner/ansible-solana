@@ -49,3 +49,50 @@ argument_specs:
         type: int
         default: 3600
         description: Seconds for which the apt package lists or the pacman databases count as fresh. Older ones are updated before the install.
+      sys_packages_aur_install:
+        type: list
+        elements: str
+        default: []
+        description:
+          - Arch Linux only. Packages from the AUR, built and installed with yay.
+          - The role installs C(base-devel), C(git) and yay first, and builds as O(sys_packages_aur_user).
+          - That account may run C(/usr/bin/pacman) through sudo without a password, because yay cannot pass one.
+      sys_packages_aur_install_extra:
+        type: list
+        elements: str
+        default: []
+        description: More AUR packages, for a host or group that adds to a list set for all hosts.
+      sys_packages_aur_user:
+        type: str
+        default: "{{ ansible_user | default('') }}"
+        description: The account that builds the AUR packages. makepkg refuses to run as root.
+      sys_packages_aur_sudoers_file:
+        type: path
+        default: /etc/sudoers.d/aur-pacman
+        description: The sudoers file with the rule that lets O(sys_packages_aur_user) run pacman without a password.
+      sys_packages_drift_report_enabled:
+        type: bool
+        default: false
+        description:
+          - Arch Linux only. Prints the explicitly installed packages that are in none of the lists, and the listed packages that are not installed.
+      sys_packages_enforce_enabled:
+        type: bool
+        default: false
+        description:
+          - Arch Linux only. Removes every explicitly installed package that is in none of the lists, so the lists describe the whole system.
+          - Packages the role installs for the AUR, O(sys_packages_enforce_keep) and O(sys_packages_enforce_keep_regex) stay.
+          - Add the packages that other roles install to O(sys_packages_enforce_keep).
+          - Otherwise a full run removes them here and the other role installs them again.
+      sys_packages_enforce_max_removals:
+        type: int
+        default: 10
+        description: The role fails instead of removing more packages than this in one run.
+      sys_packages_enforce_keep:
+        type: list
+        elements: str
+        default: []
+        description: Packages that enforce never removes.
+      sys_packages_enforce_keep_regex:
+        type: str
+        default: "^linux(-lts|-zen|-hardened)?(-headers)?$"
+        description: Packages whose name matches are never removed by enforce. The default keeps the kernels. Empty keeps nothing extra.

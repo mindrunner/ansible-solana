@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `sys_packages`: on Arch Linux the role installs AUR packages with yay (`sys_packages_aur_install`), reports packages that are installed but not listed (`sys_packages_drift_report_enabled`) and on request removes them (`sys_packages_enforce_enabled`). The collection now depends on `kewlfft.aur`.
+
 ## 0.1.2 (2026-11-29)
 
 - `ops_exposure_scan`: the `trigger` entry point works with `ops_exposure_scan_trigger_proxy_command` left at its default. It failed with "has no attribute 'ops_exposure_scan_trigger_proxy_command'", and after that with "Recursive loop detected in template".
