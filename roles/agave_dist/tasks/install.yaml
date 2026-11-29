@@ -1,0 +1,67 @@
+---
+# mod-install comes from the role build_sol. --force switches the active
+# release even when the build is already on the host, so the task always
+# reports a change.
+- name: Install the build from the artifact store
+  ansible.builtin.command:
+    argv:
+      - "/home/{{ agave_dist_user }}/.local/bin/mod-install"
+      - "{{ agave_dist_artifact }}"
+      - --force
+  become: true
+  become_user: "{{ agave_dist_user }}"
+  changed_when: true
+  when: agave_dist_artifact | length > 0
+
+- name: Install the release archive
+  when: agave_dist_artifact | length == 0
+  block:
+    - name: Create the release directory
+      ansible.builtin.file:
+        path: "/home/{{ agave_dist_user }}/.local/share/solana/install/releases/{{ agave_dist_version }}"
+        state: directory
+        owner: "{{ agave_dist_user }}"
+        group: "{{ agave_dist_user }}"
+        mode: "0755"
+
+    - name: Download the release archive
+      ansible.builtin.get_url:
+        url: "{{ agave_dist_download_url }}"
+        checksum: "{{ agave_dist_checksum }}"
+        dest: "/home/{{ agave_dist_user }}/.local/share/solana/install/releases/{{ agave_dist_version }}/solana-release.tar.bz2"
+        owner: "{{ agave_dist_user }}"
+        group: "{{ agave_dist_user }}"
+        mode: "0644"
+      register: _agave_dist_archive
+
+    - name: Unpack the release archive
+      ansible.builtin.unarchive:
+        src: "{{ _agave_dist_archive.dest }}"
+        dest: "/home/{{ agave_dist_user }}/.local/share/solana/install/releases/{{ agave_dist_version }}"
+        remote_src: true
+        owner: "{{ agave_dist_user }}"
+        group: "{{ agave_dist_user }}"
+      when: _agave_dist_archive is changed and not ansible_check_mode
+
+    - name: Make the release the active one
+      ansible.builtin.file:
+        src: "/home/{{ agave_dist_user }}/.local/share/solana/install/releases/{{ agave_dist_version }}/solana-release"
+        dest: "/home/{{ agave_dist_user }}/.local/share/solana/install/active_release"
+        state: link
+        force: true
+        owner: "{{ agave_dist_user }}"
+        group: "{{ agave_dist_user }}"
+
+# Release archives since Agave 3.0 hold the CLI tools only.
+- name: Install agave-validator from the controller
+  ansible.builtin.copy:
+    src: "{{ agave_dist_validator_binary_src }}"
+    dest: "/home/{{ agave_dist_user }}/.local/share/solana/install/active_release/bin/agave-validator"
+    owner: "{{ agave_dist_user }}"
+    group: "{{ agave_dist_user }}"
+    mode: "0755"
+  when: agave_dist_validator_binary_src | length > 0
+
+- name: Install the Yellowstone plugin
+  ansible.builtin.import_tasks: yellowstone.yaml
+  when: agave_dist_yellowstone_enabled | bool

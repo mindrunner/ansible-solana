@@ -1,0 +1,124 @@
+---
+agave_dist_state: "{{ 'absent' if (solana_client | default('agave')) == 'firedancer' else 'present' }}"
+agave_dist_user: "{{ solana_user | default('sol') }}"
+
+# Install: a build from the artifact store of build_sol, or a release archive.
+agave_dist_version: ""
+agave_dist_artifact: ""
+agave_dist_download_url: >-
+  https://github.com/anza-xyz/agave/releases/download/v{{ agave_dist_version }}/solana-release-x86_64-unknown-linux-gnu.tar.bz2
+agave_dist_checksum: ""
+agave_dist_validator_binary_src: ""
+
+agave_dist_ledger_dir: "{{ solana_ledger_dir | default('/mnt/ledger') }}"
+agave_dist_snapshots_dir: "{{ solana_snapshots_dir | default('/mnt/snapshots') }}"
+agave_dist_accounts_dirs: "{{ solana_accounts_dirs | default([]) }}"
+agave_dist_cluster: "{{ solana_cluster | default('mainnet-beta') }}"
+agave_dist_rpc_url: "{{ solana_rpc_url | default('') }}"
+
+agave_dist_entrypoints: "{{ solana_entrypoints | default([]) }}"
+agave_dist_genesis_config: "{{ solana_genesis_config | default({}) }}"
+agave_dist_known_validators: []
+
+agave_dist_validator_mode: "{{ solana_validator_mode | default(false) }}"
+# Block production without a vote account, for an identity rotation.
+agave_dist_producer_mode: false
+agave_dist_producer_no_wait_for_vote_to_start_leader: true
+agave_dist_start_with_staked_identity: false
+
+agave_dist_identity_pubkey: "{{ solana_identity_pubkey | default('') }}"
+agave_dist_vote_account: "{{ solana_vote_account | default('') }}"
+agave_dist_identity_keypair: "{{ solana_identity_keypair | default('') }}"
+agave_dist_unstaked_identity_keypair: "{{ solana_unstaked_identity_keypair | default('') }}"
+agave_dist_authorized_voter_keypair: "{{ solana_authorized_voter_keypair | default('') }}"
+agave_dist_key_fetch_command: "{{ solana_key_fetch_command | default('') }}"
+
+agave_dist_cluster_restart: "{{ solana_cluster_restart | default(false) }}"
+agave_dist_cluster_restart_slot: "{{ solana_cluster_restart_slot | default(0) }}"
+agave_dist_failover_priority: "{{ solana_failover_priority | default(99) }}"
+
+agave_dist_rpc_bind_address: "{{ solana_rpc_bind_address | default('127.0.0.1') }}"
+agave_dist_rpc_port: "{{ solana_rpc_port | default(8899) }}"
+agave_dist_rpc_private: true
+agave_dist_rpc_full_api: true
+agave_dist_rpc_transaction_history_enabled: false
+agave_dist_rpc_extended_tx_metadata_enabled: false
+agave_dist_dynamic_port_range: "8000-8050"
+agave_dist_log_path: "-"
+agave_dist_rust_log_level: info
+agave_dist_metrics_config: "{{ solana_metrics_config | default('host=http://127.0.0.1:8086,db=solana,u=x,p=x') }}"
+agave_dist_get_snapshot_enabled: "{{ solana_get_snapshot_enabled | default(true) }}"
+agave_dist_get_snapshot_path: "{{ solana_get_snapshot_path | default('/usr/local/bin/get-snapshot') }}"
+agave_dist_timeout_start_sec: 1200
+
+agave_dist_no_port_check: true
+agave_dist_no_poh_speed_test: true
+agave_dist_use_snapshot_archives_at_startup: when-newest
+agave_dist_block_verification_method: unified-scheduler
+agave_dist_no_snapshots: false
+agave_dist_no_snapshot_fetch: true
+agave_dist_no_genesis_fetch: false
+agave_dist_vote_use_quic: false
+agave_dist_disable_multicast_shred_check: false
+agave_dist_get_accounts_state_enabled: false
+agave_dist_maximum_full_snapshots_to_retain: ""
+agave_dist_maximum_incremental_snapshots_to_retain: ""
+agave_dist_minimal_snapshot_download_speed: ""
+# Memory use: program-id about 20 GB, spl-token-mint 10 GB, spl-token-owner 60 GB.
+agave_dist_index_program_id_enabled: false
+agave_dist_index_spl_token_mint_enabled: false
+agave_dist_index_spl_token_owner_enabled: false
+
+agave_dist_xdp_enabled: true
+agave_dist_xdp_cpu_cores: ""
+agave_dist_xdp_interface: "{{ solana_xdp_interface | default('') }}"
+agave_dist_xdp_zero_copy: false
+
+agave_dist_ufw_enabled: true
+agave_dist_ufw_ports:
+  - 8000:8050/udp
+
+# Flags of the Jito client and its forks. Empty renders nothing.
+agave_dist_jito_config: "{{ solana_jito_config | default({}) }}"
+agave_dist_jito_commission_bps: "{{ solana_jito_commission_bps | default(0) }}"
+agave_dist_block_engine_url: "{{ solana_block_engine_url | default('') }}"
+agave_dist_relayer_url: "{{ solana_relayer_url | default('') }}"
+agave_dist_bam_url: "{{ solana_bam_url | default('') }}"
+agave_dist_shred_receiver_addresses: "{{ solana_shred_receiver_addresses | default([]) }}"
+
+# Harmonic's scheduler next to the validator, for builds that ship it.
+agave_dist_harmonic_scheduler_enabled: false
+agave_dist_harmonic_scheduler_strategy: "{{ solana_harmonic_scheduler_strategy | default('fba') }}"
+agave_dist_harmonic_scheduler_num_workers: 8
+# From 4.4 the tip flags go to agave-validator instead of the scheduler.
+agave_dist_harmonic_tip_flags_on_validator: "{{ agave_dist_version | length > 0 and agave_dist_version is version('4.4', '>=') }}"
+
+# Flags of builds with a searcher gRPC and TPU forwarding. Empty renders nothing.
+agave_dist_tpu_proxy_addresses: []
+agave_dist_leader_transaction_forwarder_address: ""
+agave_dist_searcher_grpc_bind: ""
+agave_dist_searcher_signing_key_pem: ""
+agave_dist_searcher_verifying_key_pem: ""
+agave_dist_searcher_signing_key_file: searcher-signing.pem
+agave_dist_searcher_verifying_key_file: searcher-verifying.pem
+agave_dist_allowed_searchers: []
+agave_dist_block_production_schedule_interval_millis: ""
+agave_dist_block_production_pacing_fill_time_millis: ""
+agave_dist_poh_target_ns_per_tick: ""
+
+# Yellowstone gRPC geyser plugin.
+agave_dist_yellowstone_enabled: false
+agave_dist_yellowstone_version: ""
+agave_dist_yellowstone_download_url: >-
+  https://github.com/rpcpool/yellowstone-grpc/releases/download/v{{ agave_dist_yellowstone_version | urlencode }}/libyellowstone_grpc_geyser.so
+agave_dist_yellowstone_checksum: ""
+agave_dist_yellowstone_binary_src: ""
+agave_dist_grpc_bind_address: 0.0.0.0
+agave_dist_grpc_port: "{{ solana_grpc_port | default(10000) }}"
+agave_dist_grpc_metrics_port: 18999
+agave_dist_grpc_log_level: info
+agave_dist_grpc_worker_threads: 4
+agave_dist_yellowstone_replay_stored_slots: 200
+agave_dist_yellowstone_x_token: null
+agave_dist_yellowstone_channel_capacity: 8388608
+agave_dist_yellowstone_snapshot_client_channel_capacity: 50000000

@@ -1,0 +1,19 @@
+#!/bin/bash
+# Managed by Ansible, do not edit.
+
+{% if agave_dist_rust_log_level | default('info') %}
+export RUST_LOG={{ agave_dist_rust_log_level }}
+{% endif %}
+
+exec harmonic-scheduler \
+  --ledger {{ agave_dist_ledger_dir }} \
+  --block-engine-url {{ agave_dist_block_engine_url }} \
+  --remote-tpu-url {{ agave_dist_relayer_url }} \
+{% if not (agave_dist_harmonic_tip_flags_on_validator | bool) %}
+  --tip-payment-program-pubkey {{ agave_dist_jito_config.tip_payment_program_pubkey }} \
+  --tip-distribution-program-pubkey {{ agave_dist_jito_config.tip_distribution_program_pubkey }} \
+  --merkle-root-upload-authority {{ agave_dist_jito_config.merkle_root_upload_authority }} \
+  --commission-bps {{ agave_dist_jito_commission_bps | default(0) }} \
+{% endif %}
+  --strategy {{ agave_dist_harmonic_scheduler_strategy | default('fba') }} \
+  --num-workers {{ agave_dist_harmonic_scheduler_num_workers | default(8) }}
