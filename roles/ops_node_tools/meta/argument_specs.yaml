@@ -1,0 +1,16 @@
+---
+argument_specs:
+  main:
+    short_description: Small helper scripts for operators of a Solana node
+    description:
+      - Installs C(fw-show), which prints the ufw rules, and C(pk), which prints the public key of a keypair file.
+      - Links C(watch) to C(monitor), the status view the client roles install.
+    options:
+      ops_node_tools_user:
+        type: str
+        default: "{{ solana_user | default('sol') }}"
+        description: Account that gets the scripts. The default is the shared variable C(solana_user), or C(sol).
+      ops_node_tools_bin_dir:
+        type: path
+        default: "/home/{{ ops_node_tools_user }}/.local/bin"
+        description: Directory of the scripts. It has to exist.
