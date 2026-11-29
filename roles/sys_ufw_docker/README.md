@@ -8,7 +8,7 @@ Two things differ from ufw-docker. The private networks 10.0.0.0/8, 172.16.0.0/1
 
 ## Requirements
 
-Runs on Ubuntu 24.04 and 26.04 and on Debian 13. ufw has to be installed and enabled, for example by `mindrunner.solana.sys_ufw`. Needs the `community.general` collection.
+Runs on Ubuntu 24.04 and 26.04, on Debian 13 and on Arch Linux. ufw has to be installed and enabled, for example by `mindrunner.solana.sys_ufw`. Needs the `community.general` collection.
 
 ## Variables
 

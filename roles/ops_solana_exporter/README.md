@@ -6,7 +6,7 @@ By default the exporter runs in light mode and reports only the metrics that are
 
 ## Requirements
 
-Runs on Ubuntu 24.04 and 26.04 and on Debian 13. The host needs Docker with the compose plugin, for example from `mindrunner.solana.sys_docker`. Needs the `community.docker` collection.
+Runs on Ubuntu 24.04 and 26.04, on Debian 13 and on Arch Linux. The host needs Docker with the compose plugin, for example from `mindrunner.solana.sys_docker`. Needs the `community.docker` collection.
 
 ## Variables
 

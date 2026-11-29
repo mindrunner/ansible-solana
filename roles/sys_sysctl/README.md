@@ -4,7 +4,7 @@ Sets kernel parameters with sysctl. The role writes the entries of `sys_sysctl_s
 
 ## Requirements
 
-Runs on Ubuntu 24.04 and 26.04 and on Debian 13. Needs the `ansible.posix` collection.
+Runs on Ubuntu 24.04 and 26.04, on Debian 13 and on Arch Linux. Needs the `ansible.posix` collection.
 
 ## Variables
 

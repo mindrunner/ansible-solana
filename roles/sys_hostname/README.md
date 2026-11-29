@@ -4,7 +4,7 @@ Sets the system hostname. If you set no variable, the host gets the name it has 
 
 ## Requirements
 
-Runs on Ubuntu 24.04 and 26.04 and on Debian 13.
+Runs on Ubuntu 24.04 and 26.04, on Debian 13 and on Arch Linux.
 
 ## Variables
 

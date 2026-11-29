@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Arch Linux is a tested platform of `sys_ufw`, `sys_ufw_docker`, `ops_cadvisor`, `sys_hostname`, `sys_sysctl`, `sys_fail2ban`, `ops_solana_exporter` and `ops_sol_balance`. They ran unchanged on four Arch hosts of mindrunner/infra.
+
 ## 0.1.3 (2026-11-29)
 
 - `sys_packages`: on Arch Linux the role installs AUR packages with yay (`sys_packages_aur_install`), reports packages that are installed but not listed (`sys_packages_drift_report_enabled`) and on request removes them (`sys_packages_enforce_enabled`). The collection now depends on `kewlfft.aur`.

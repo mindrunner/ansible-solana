@@ -6,7 +6,7 @@ The role only adds rules. A port you take off a list stays open until you run th
 
 ## Requirements
 
-Runs on Ubuntu 24.04 and 26.04 and on Debian 13. Needs the `community.general` collection.
+Runs on Ubuntu 24.04 and 26.04, on Debian 13 and on Arch Linux. Needs the `community.general` collection.
 
 If you set `sys_ufw_ssh_public_enabled` to `false`, make sure SSH still reaches the host another way, through a trusted interface, a trusted source or a source rule. Otherwise the run that enables the firewall locks you out.
 
