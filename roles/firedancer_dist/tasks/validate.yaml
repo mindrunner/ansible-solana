@@ -1,0 +1,58 @@
+---
+- name: Check the install source and the network profile
+  ansible.builtin.assert:
+    that:
+      - firedancer_dist_version | length > 0
+      - firedancer_dist_entrypoints | length > 0
+      - firedancer_dist_genesis_config.expected_genesis_hash | default('') | length > 0
+      - firedancer_dist_max_accounts | int > 0
+    fail_msg: >-
+      Set firedancer_dist_version (a build from the artifact store of build_sol),
+      solana_entrypoints, solana_genesis_config and firedancer_dist_max_accounts
+      (accounts.max_accounts of the upstream network profile).
+    quiet: true
+
+- name: Check the vote account
+  ansible.builtin.assert:
+    that:
+      - firedancer_dist_vote_account | length > 0
+    fail_msg: A validator needs firedancer_dist_vote_account.
+    quiet: true
+  when: firedancer_dist_validator_mode | bool
+
+- name: Check the keypairs (key files on the host)
+  ansible.builtin.assert:
+    that:
+      - firedancer_dist_identity_keypair | length > 0
+      - firedancer_dist_unstaked_identity_keypair | length > 0
+    fail_msg: A validator with key files needs firedancer_dist_identity_keypair and firedancer_dist_unstaked_identity_keypair.
+    quiet: true
+  no_log: true
+  when:
+    - firedancer_dist_validator_mode | bool
+    - firedancer_dist_key_fetch_command | length == 0
+
+- name: Check the Harmonic block mode
+  ansible.builtin.assert:
+    that:
+      - firedancer_dist_validator_mode | bool
+      - firedancer_dist_block_engine_url | length > 0
+      - firedancer_dist_relayer_url | length > 0
+      - firedancer_dist_jito_config.tip_payment_program_pubkey | default('') | length > 0
+      - firedancer_dist_jito_config.tip_distribution_program_pubkey | default('') | length > 0
+      - firedancer_dist_jito_config.merkle_root_upload_authority | default('') | length > 0
+    fail_msg: The Harmonic block mode needs firedancer_dist_block_engine_url, firedancer_dist_relayer_url and the tip fields of firedancer_dist_jito_config.
+    quiet: true
+  when:
+    - firedancer_dist_harmonic_bundle_enabled | bool
+    - firedancer_dist_validator_mode | bool
+
+- name: Check the XDP network interface
+  ansible.builtin.assert:
+    that:
+      - firedancer_dist_net_interface | length > 0
+    fail_msg: A validator with XDP needs firedancer_dist_net_interface.
+    quiet: true
+  when:
+    - firedancer_dist_validator_mode | bool
+    - (firedancer_dist_net_provider | default('auto', true)) in ['xdp', 'auto']

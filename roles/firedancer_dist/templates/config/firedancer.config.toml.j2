@@ -1,0 +1,230 @@
+# Managed by Ansible, do not edit.
+
+{% set _fd_minor = firedancer_dist_version | default('') | regex_search('^v(\\d+)\\.(\\d+)', '\\1', '\\2') | default(['0', '0'], true) | map('int') | list %}
+{% set _fd_v26_10 = _fd_minor >= [26, 10] %}
+{# 26.11 is Alpenglow-only and rejects [consensus] alpenglow #}
+{% set _fd_v26_11 = _fd_minor >= [26, 11] %}
+name = "fd1"
+user = "{{ firedancer_dist_user }}"
+
+telemetry = {{ firedancer_dist_telemetry | bool | lower }}
+
+[paths]
+    base = "{{ firedancer_dist_ledger_dir }}"
+    identity_key = "{{ firedancer_dist_identity_key_path }}"
+    # For RPC-only nodes, use identity key as placeholder for vote_account
+    # (tower tile requires it but won't vote without authorized_voter_paths)
+    vote_account = "{{ firedancer_dist_vote_account if firedancer_dist_vote_account | length > 0 else '/home/' ~ firedancer_dist_user ~ '/.config/solana/id.json' }}"
+{% if _fd_v26_10 %}
+    vote_history = "{{ firedancer_dist_tower_dir }}"
+{% endif %}
+{% if firedancer_dist_snapshots_dir | length > 0 %}
+    snapshots = "{{ firedancer_dist_snapshots_dir }}"
+{% endif %}
+{% if firedancer_dist_accounts_dirs | length > 0 %}
+    accounts = "{{ firedancer_dist_accounts_dirs[0] }}/accounts.db"
+{% endif %}
+
+[net]
+{% if firedancer_dist_net_provider is not none %}
+    provider = "{{ firedancer_dist_net_provider }}"
+{% endif %}
+{% set _xdp = {
+     'xdp_mode': firedancer_dist_xdp_mode,
+     'xdp_zero_copy': firedancer_dist_xdp_zero_copy,
+     'native_bond': firedancer_dist_xdp_native_bond,
+     'rss_queue_mode': firedancer_dist_rss_queue_mode,
+     'listen_gre': firedancer_dist_xdp_listen_gre,
+   } %}
+{% if (firedancer_dist_net_provider | default('auto', true)) in ['xdp', 'auto'] and (_xdp.values() | reject('none') | list | length > 0) %}
+        [net.xdp]
+{% for _key, _val in _xdp.items() if _val is not none %}
+        {{ _key }} = {{ _val | to_json if _val is boolean else '"' ~ _val ~ '"' }}
+{% endfor %}
+{% endif %}
+
+[gossip]
+    port = {{ firedancer_dist_gossip_port }}
+    entrypoints = [
+{% for entrypoint in firedancer_dist_entrypoints %}
+        "{{ entrypoint }}",
+{% endfor %}
+    ]
+
+[consensus]
+    expected_shred_version = {{ firedancer_dist_genesis_config.expected_shred_version }}
+    expected_genesis_hash = "{{ firedancer_dist_genesis_config.expected_genesis_hash }}"
+{% if firedancer_dist_alpenglow | bool and _fd_v26_10 and not _fd_v26_11 %}
+    alpenglow = true
+{% endif %}
+{% if firedancer_dist_cluster_restart %}
+    wait_for_supermajority_at_slot = {{ firedancer_dist_cluster_restart_slot }}
+    wait_for_supermajority_with_bank_hash = "{{ firedancer_dist_genesis_config.expected_bank_hash }}"
+{% elif firedancer_dist_validator_mode | default(false) %}
+    wait_for_vote_to_start_leader = true
+{% endif %}
+
+[snapshots]
+    genesis_download = {{ firedancer_dist_genesis_download | default(true) | lower }}
+    [snapshots.sources]
+        servers = [
+{% for server in firedancer_dist_snapshot_source_servers | default([]) %}
+            "{{ server }}",
+{% endfor %}
+        ]
+        [snapshots.sources.gossip]
+            allow_any = {{ firedancer_dist_snapshot_gossip_allow_any | default(false) | lower }}
+
+[accounts]
+    max_accounts = {{ firedancer_dist_max_accounts }}
+
+{% if firedancer_dist_hugetlbfs_max_page_size | default('') | length > 0 %}
+[hugetlbfs]
+    max_page_size = "{{ firedancer_dist_hugetlbfs_max_page_size }}"
+{% endif %}
+
+{% if firedancer_dist_max_live_slots | default(0) | int > 0 %}
+[runtime]
+    max_live_slots = {{ firedancer_dist_max_live_slots }}
+{% if firedancer_dist_max_fork_width | default(0) | int > 0 %}
+    max_fork_width = {{ firedancer_dist_max_fork_width }}
+{% endif %}
+{% endif %}
+
+{% if firedancer_dist_layout_enabled | default(false) | bool %}
+[layout]
+{% if firedancer_dist_layout_mode | length > 0 %}
+    mode = "{{ firedancer_dist_layout_mode }}"
+{% endif %}
+    affinity = "{{ firedancer_dist_layout_affinity | default('auto') }}"
+    blocklist_cores = "{{ firedancer_dist_layout_blocklist_cores | default('0h') }}"
+    enable_block_production = {{ firedancer_dist_validator_mode | default(false) | lower }}
+    enable_snapshot_production = {{ firedancer_dist_snapshot_production_enabled | default(false) | lower }}
+    net_tile_count = {{ firedancer_dist_net_tile_count | default(2) }}
+    quic_tile_count = {{ firedancer_dist_quic_tile_count | default(1) }}
+    resolv_tile_count = {{ firedancer_dist_resolv_tile_count }}
+    verify_tile_count = {{ firedancer_dist_verify_tile_count | default(6) }}
+    shred_tile_count = {{ firedancer_dist_shred_tile_count | default(1) }}
+    gossvf_tile_count = {{ firedancer_dist_gossvf_tile_count | default(2) }}
+    execle_tile_count = {{ firedancer_dist_execle_tile_count | default(2) }}
+    execrp_tile_count = {{ firedancer_dist_execrp_tile_count | default(10) }}
+    sign_tile_count = {{ firedancer_dist_sign_tile_count | default(2) }}
+{% if firedancer_dist_snapdc_tile_count is not none %}
+    snapdc_tile_count = {{ firedancer_dist_snapdc_tile_count }}
+{% endif %}
+{% if firedancer_dist_snapin_tile_count is not none %}
+    snapin_tile_count = {{ firedancer_dist_snapin_tile_count }}
+{% endif %}
+{% endif %}
+
+[tiles]
+    [tiles.shred]
+        shred_listen_port = {{ firedancer_dist_shred_listen_port }}
+{% if firedancer_dist_max_pending_shred_sets | default(0) | int > 0 %}
+        max_pending_shred_sets = {{ firedancer_dist_max_pending_shred_sets }}
+{% endif %}
+{% if firedancer_dist_validator_mode | default(false) and firedancer_dist_shred_receiver_addresses | default([]) | length > 0 %}
+        additional_shred_destinations_leader = [
+{% for addr in firedancer_dist_shred_receiver_addresses %}
+          "{{ addr }}"{% if not loop.last %},{% endif %}
+{% endfor %}
+        ]
+{# Retransmit destinations are opt-in and never inherit the leader list.
+   Defaulting to shred_receiver_addrs meant a host forwarded shreds to those
+   destinations for every OTHER leader's slots too, not just its own — rarely
+   what is intended, and invisible unless you read the rendered config. Set
+   shred_receiver_addrs_retransmit explicitly on hosts that want it. #}
+{% set _retransmit_addrs = firedancer_dist_shred_retransmit_addresses | default([]) %}
+{% if _retransmit_addrs | length > 0 %}
+        additional_shred_destinations_retransmit = [
+{% for addr in _retransmit_addrs %}
+          "{{ addr }}"{% if not loop.last %},{% endif %}
+{% endfor %}
+        ]
+{% endif %}
+{% endif %}
+
+{% if firedancer_dist_pack_schedule_strategy | length > 0 %}
+{# Upstream [tiles.pack] scheduling (v1.1.x).
+   "balanced" (upstream default) paces CU across the slot and
+   default.toml documents it as poor at capturing MEV with an external block
+   builder; "perf" fills the block as fast as possible. #}
+    [tiles.pack]
+        schedule_strategy = "{{ firedancer_dist_pack_schedule_strategy }}"
+{% endif %}
+
+    [tiles.metric]
+        prometheus_listen_address = "{{ firedancer_dist_metrics_listen_address | default('127.0.0.1') }}"
+        prometheus_listen_port = {{ firedancer_dist_metrics_listen_port | default(7999) }}
+
+    [tiles.gui]
+        enabled = {{ firedancer_dist_gui_enabled | default(true) | lower }}
+        gui_listen_port = {{ firedancer_dist_gui_port | default(80) }}
+        gui_listen_address = "{{ firedancer_dist_gui_listen_address | default("127.0.0.1") }}"
+{% if firedancer_dist_gui_send_buffer_size_mb | default(0) | int > 0 %}
+        send_buffer_size_mb = {{ firedancer_dist_gui_send_buffer_size_mb }}
+{% endif %}
+{% if firedancer_dist_gui_max_http_connections | default(0) | int > 0 %}
+        max_http_connections = {{ firedancer_dist_gui_max_http_connections }}
+{% endif %}
+{% if firedancer_dist_gui_max_websocket_connections | default(0) | int > 0 %}
+        max_websocket_connections = {{ firedancer_dist_gui_max_websocket_connections }}
+{% endif %}
+
+    [tiles.rpc]
+        enabled = {{ (firedancer_dist_rpc_port | default(8899) | int != 0) | lower }}
+        rpc_listen_address = "{{ firedancer_dist_rpc_bind_address | default('127.0.0.1') }}"
+        rpc_listen_port = {{ firedancer_dist_rpc_port | default(8899) }}
+
+{% if firedancer_dist_geyser_enabled | default(false) %}
+    [tiles.geyser]
+        enabled = true
+        listen_address = "{{ firedancer_dist_geyser_listen_address | default('127.0.0.1') }}"
+        listen_port = {{ firedancer_dist_geyser_listen_port | default(firedancer_dist_grpc_port | default(10000)) }}
+        max_connections = {{ firedancer_dist_geyser_max_connections | default(16) }}
+        send_buffer_size_mb = {{ firedancer_dist_geyser_send_buffer_size_mb | default(64) }}
+{% endif %}
+
+{% if firedancer_dist_harmonic_bundle_enabled | bool and firedancer_dist_validator_mode | bool and firedancer_dist_jito_config | length > 0 %}
+[tiles.bundle]
+    enabled = true
+    url = "{{ firedancer_dist_block_engine_url }}"
+    tpu_url = "{{ firedancer_dist_relayer_url }}"
+    tip_distribution_program_addr = "{{ firedancer_dist_jito_config.tip_distribution_program_pubkey }}"
+    tip_payment_program_addr = "{{ firedancer_dist_jito_config.tip_payment_program_pubkey }}"
+    tip_distribution_authority = "{{ firedancer_dist_jito_config.merkle_root_upload_authority }}"
+    commission_bps = {{ firedancer_dist_jito_commission_bps | default(0) }}
+    harmonic_block_mode = true
+    strategy = "{{ firedancer_dist_harmonic_scheduler_strategy | default('fba') }}"
+{% elif firedancer_dist_jito_config | length > 0 and firedancer_dist_block_engine_url | length > 0 %}
+[tiles.bundle]
+    enabled = true
+    url = "{{ firedancer_dist_block_engine_url }}"
+    tip_distribution_program_addr = "{{ firedancer_dist_jito_config.tip_distribution_program_pubkey }}"
+    tip_payment_program_addr = "{{ firedancer_dist_jito_config.tip_payment_program_pubkey }}"
+    tip_distribution_authority = "{{ firedancer_dist_jito_config.merkle_root_upload_authority }}"
+    commission_bps = {{ firedancer_dist_jito_commission_bps | default(0) }}
+{% endif %}
+
+{% if firedancer_dist_validator_mode | bool and firedancer_dist_bam_url | length > 0 %}
+{% set _bam_host = firedancer_dist_bam_url.split('://', 1)[-1] %}
+{% set _bam_tile_url = firedancer_dist_bam_url if (':' in _bam_host) else (firedancer_dist_bam_url ~ ':50055') %}
+[tiles.bam]
+    enabled = true
+    url = "{{ _bam_tile_url }}"
+{% endif %}
+
+{% if firedancer_dist_alpenglow | bool or firedancer_dist_core_dump | default('disabled') != 'disabled' %}
+[development]
+{% if firedancer_dist_alpenglow | bool and not _fd_v26_10 %}
+    alpenglow = true
+{% endif %}
+{% if firedancer_dist_core_dump | default('disabled') != 'disabled' %}
+    core_dump = "{{ firedancer_dist_core_dump }}"
+{% endif %}
+{% if firedancer_dist_alpenglow | bool %}
+    [development.votor]
+        quic_server_listen_port = {{ firedancer_dist_votor_quic_server_listen_port }}
+        quic_client_listen_port = {{ firedancer_dist_votor_quic_client_listen_port }}
+{% endif %}
+{% endif %}

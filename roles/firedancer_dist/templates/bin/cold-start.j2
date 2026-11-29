@@ -1,0 +1,13 @@
+#!/bin/bash
+# Managed by Ansible, do not edit.
+SERVICE_NAME="firedancer"
+
+read -p "Are you sure you want to restart $SERVICE_NAME? This will stop the service temporarily. (yes/no): " confirmation
+
+if [[ "$confirmation" == "yes" ]]; then
+    sudo systemctl stop "$SERVICE_NAME"
+    get-snapshot && sudo systemctl start "$SERVICE_NAME" && monitor
+    echo "$SERVICE_NAME service has been restarted."
+else
+    echo "Operation canceled by the user."
+fi

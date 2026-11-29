@@ -1,0 +1,36 @@
+# Managed by Ansible, do not edit.
+[Unit]
+Description=Firedancer Validator
+After=network-online.target
+StartLimitIntervalSec=0
+Conflicts=agave.service
+
+[Service]
+Type=simple
+Restart={{ firedancer_dist_restart_policy }}
+RestartSec=1
+LimitNOFILE=2000000
+# 2e9 (Agave-era copy) is below Firedancer's XDP UMEM + hugepage pin on
+# 128 GiB hosts using 2MiB pages. infinity matches what fd-init already
+# locks via hugetlbfs.
+LimitMEMLOCK=infinity
+Nice=0
+LogRateLimitIntervalSec=0
+User=root
+Group=root
+AmbientCapabilities=CAP_NET_RAW
+TimeoutStartSec=infinity
+WorkingDirectory=/home/{{ firedancer_dist_user }}/
+Environment="PATH=/usr/sbin:/bin:/usr/bin:/home/{{ firedancer_dist_user }}/.local/bin:/home/{{ firedancer_dist_user }}/.local/share/solana/install/active_release/bin"
+{% if firedancer_dist_metrics_config | length > 0 %}
+Environment="SOLANA_METRICS_CONFIG={{ firedancer_dist_metrics_config }}"
+{% endif %}
+{% if firedancer_dist_get_snapshot_enabled | bool %}
+ExecStartPre=/usr/sbin/runuser -u {{ firedancer_dist_user }} -- {{ firedancer_dist_get_snapshot_path }}
+{% endif %}
+ExecStartPre=/home/{{ firedancer_dist_user }}/.local/bin/fd-init.sh
+ExecStart=/home/{{ firedancer_dist_user }}/.local/bin/run-node.sh
+ExecStopPost=/home/{{ firedancer_dist_user }}/.local/bin/fd-fini.sh
+
+[Install]
+WantedBy=multi-user.target

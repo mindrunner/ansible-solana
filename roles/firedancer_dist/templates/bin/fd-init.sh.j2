@@ -1,0 +1,15 @@
+#!/bin/bash
+# Managed by Ansible, do not edit.
+set -euo pipefail
+
+# Allow unprivileged ICMP sockets for snapshot ping
+/usr/sbin/sysctl -w net.ipv4.ping_group_range="0 65534"
+
+{{ firedancer_dist_binary }} configure init all --config /home/{{ firedancer_dist_user }}/.config/firedancer/config.toml
+
+{% if firedancer_dist_disabled_cpus | default([]) | length > 0 %}
+# Disable CPUs for firedancer memory requirements
+{% for cpu in firedancer_dist_disabled_cpus %}
+echo 0 | sudo tee /sys/devices/system/cpu/cpu{{ cpu }}/online
+{% endfor %}
+{% endif %}

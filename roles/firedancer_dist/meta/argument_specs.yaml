@@ -1,0 +1,438 @@
+---
+argument_specs:
+  main:
+    short_description: Installs and configures the Firedancer validator
+    description:
+      - Installs a Firedancer build from the artifact store of C(build_sol) for the node account.
+      - Writes config.toml, the start, init and cleanup scripts, the systemd unit, the operator scripts and the keypairs.
+      - Enables the unit but does not start it.
+    options:
+      firedancer_dist_state:
+        type: str
+        default: "{{ 'present' if (solana_client | default('agave')) == 'firedancer' else 'absent' }}"
+        choices:
+          - present
+          - absent
+        description:
+          - V(absent) stops and removes the units, the Firedancer-only scripts and the configuration.
+          - The default follows the shared variable C(solana_client).
+      firedancer_dist_user:
+        type: str
+        default: "{{ solana_user | default('sol') }}"
+        description: Account the node runs under. The default is the shared variable C(solana_user), or C(sol).
+      firedancer_dist_version:
+        type: str
+        default: "{{ solana_firedancer_version | default('') }}"
+        description:
+          - Build in the artifact store, such as C(v1.0.0-firedancer-znver5). The default is the shared variable C(solana_firedancer_version).
+          - Required when the role is present.
+      firedancer_dist_binary:
+        type: str
+        default: firedancer
+        description: Binary of the build. Anything but C(firedancer) is linked as C(firedancer).
+      firedancer_dist_validator_mode:
+        type: bool
+        default: "{{ solana_validator_mode | default(false) }}"
+        description: Votes and produces blocks. The default is the shared variable C(solana_validator_mode), or false.
+      firedancer_dist_ledger_dir:
+        type: path
+        default: "{{ solana_ledger_dir | default('/mnt/ledger') }}"
+        description: paths.base. The default is the shared variable C(solana_ledger_dir), or C(/mnt/ledger).
+      firedancer_dist_snapshots_dir:
+        type: str
+        default: "{{ solana_snapshots_dir | default('/mnt/snapshots') }}"
+        description: paths.snapshots. The default is the shared variable C(solana_snapshots_dir), or C(/mnt/snapshots). Empty renders nothing.
+      firedancer_dist_accounts_dirs:
+        type: list
+        elements: path
+        default: "{{ solana_accounts_dirs | default([]) }}"
+        description: The first directory holds paths.accounts. The default is the shared variable C(solana_accounts_dirs).
+      firedancer_dist_tower_dir:
+        type: path
+        default: "{{ solana_tower_dir | default(firedancer_dist_ledger_dir) }}"
+        description: paths.vote_history, from 26.10. The default is the shared variable C(solana_tower_dir), or the ledger directory.
+      firedancer_dist_entrypoints:
+        type: list
+        elements: str
+        default: "{{ solana_entrypoints | default([]) }}"
+        description: gossip.entrypoints. The default is the shared variable C(solana_entrypoints). Required when the role is present.
+      firedancer_dist_genesis_config:
+        type: dict
+        default: "{{ solana_genesis_config | default({}) }}"
+        description:
+          - Keys C(expected_genesis_hash), C(expected_shred_version) and C(expected_bank_hash).
+          - The default is the shared variable C(solana_genesis_config).
+      firedancer_dist_max_accounts:
+        type: int
+        default: 0
+        description: accounts.max_accounts, from the upstream network profile. Required when the role is present.
+      firedancer_dist_vote_account:
+        type: str
+        default: "{{ solana_vote_account | default('') }}"
+        description: "paths.vote_account. Empty uses the node's own C(id.json). The default is the shared variable C(solana_vote_account)."
+      firedancer_dist_identity_keypair:
+        type: str
+        default: "{{ solana_identity_keypair | default('') }}"
+        description:
+          - Staked identity keypair (JSON) of a validator with key files, written to O(firedancer_dist_identity_keypair_path).
+          - The default is the shared variable C(solana_identity_keypair).
+      firedancer_dist_unstaked_identity_keypair:
+        type: str
+        default: "{{ solana_unstaked_identity_keypair | default('') }}"
+        description:
+          - Unstaked identity keypair (JSON), written to C(~/.config/agave/unstaked-identity.json).
+          - The default is the shared variable C(solana_unstaked_identity_keypair).
+      firedancer_dist_authorized_voter_keypair:
+        type: str
+        default: "{{ solana_authorized_voter_keypair | default('') }}"
+        description:
+          - Separate authorized voter keypair (JSON) of a validator with key files.
+          - The default is the shared variable C(solana_authorized_voter_keypair).
+      firedancer_dist_key_fetch_command:
+        type: str
+        default: "{{ solana_key_fetch_command | default('') }}"
+        description:
+          - Set when keypairs come from a key service. The role then writes no validator keys.
+          - The default is the shared variable C(solana_key_fetch_command).
+      firedancer_dist_identity_keypair_path:
+        type: path
+        default: /run/solana-keys/staked-identity.json
+        description: Where a validator with key files keeps the staked identity.
+      firedancer_dist_identity_key_path:
+        type: str
+        default: |-
+          {{ firedancer_dist_identity_keypair_path
+             if (firedancer_dist_cluster_restart | bool and firedancer_dist_validator_mode | bool
+                 and (firedancer_dist_failover_priority | int) == 1
+                 and firedancer_dist_key_fetch_command | length == 0)
+             else '/home/' ~ firedancer_dist_user ~ '/.config/agave/unstaked-identity.json' }}
+        description:
+          - paths.identity_key.
+          - The default is the unstaked identity, or the staked one in a cluster restart on the host with failover priority 1.
+      firedancer_dist_cluster_restart:
+        type: bool
+        default: "{{ solana_cluster_restart | default(false) }}"
+        description: Cluster restart, renders wait_for_supermajority. The default is the shared variable C(solana_cluster_restart).
+      firedancer_dist_cluster_restart_slot:
+        type: int
+        default: "{{ solana_cluster_restart_slot | default(0) }}"
+        description: Slot of the cluster restart. The default is the shared variable C(solana_cluster_restart_slot).
+      firedancer_dist_failover_priority:
+        type: int
+        default: "{{ solana_failover_priority | default(99) }}"
+        description: Failover priority of the host. The default is the shared variable C(solana_failover_priority), or 99.
+      firedancer_dist_rpc_bind_address:
+        type: str
+        default: "{{ solana_rpc_bind_address | default('127.0.0.1') }}"
+        description: tiles.rpc.rpc_listen_address. The default is the shared variable C(solana_rpc_bind_address), or C(127.0.0.1).
+      firedancer_dist_rpc_port:
+        type: int
+        default: "{{ solana_rpc_port | default(8899) }}"
+        description: tiles.rpc.rpc_listen_port. 0 turns the RPC tile off. The default is the shared variable C(solana_rpc_port), or 8899.
+      firedancer_dist_metrics_listen_address:
+        type: str
+        default: 127.0.0.1
+        description: Prometheus listen address.
+      firedancer_dist_metrics_listen_port:
+        type: int
+        default: 7999
+        description: Prometheus listen port.
+      firedancer_dist_metrics_config:
+        type: str
+        default: "{{ solana_metrics_config | default('') }}"
+        description: SOLANA_METRICS_CONFIG of the unit. Empty leaves it unset. The default is the shared variable C(solana_metrics_config).
+      firedancer_dist_get_snapshot_enabled:
+        type: bool
+        default: "{{ solana_get_snapshot_enabled | default(false) }}"
+        description:
+          - Runs O(firedancer_dist_get_snapshot_path) before the start.
+          - The default is the shared variable C(solana_get_snapshot_enabled), or false.
+      firedancer_dist_get_snapshot_path:
+        type: path
+        default: "{{ solana_get_snapshot_path | default('/usr/local/bin/get-snapshot') }}"
+        description: Snapshot fetch command. The default is the shared variable C(solana_get_snapshot_path), or C(/usr/local/bin/get-snapshot).
+      firedancer_dist_telemetry:
+        type: bool
+        default: true
+        description: telemetry.
+      firedancer_dist_restart_policy:
+        type: str
+        default: always
+        description: Restart= of the unit.
+      firedancer_dist_run_args:
+        type: str
+        default: ''
+        description: Extra arguments of C(firedancer run).
+      firedancer_dist_gossip_port:
+        type: int
+        default: 8001
+        description: gossip.port.
+      firedancer_dist_shred_listen_port:
+        type: int
+        default: 8003
+        description: tiles.shred.shred_listen_port.
+      firedancer_dist_genesis_download:
+        type: bool
+        default: true
+        description: snapshots.genesis_download.
+      firedancer_dist_snapshot_source_servers:
+        type: list
+        elements: str
+        default: []
+        description: snapshots.sources.servers.
+      firedancer_dist_snapshot_gossip_allow_any:
+        type: bool
+        default: false
+        description: snapshots.sources.gossip.allow_any.
+      firedancer_dist_gui_enabled:
+        type: bool
+        default: true
+        description: tiles.gui.enabled.
+      firedancer_dist_gui_listen_address:
+        type: str
+        default: 127.0.0.1
+        description: tiles.gui.gui_listen_address.
+      firedancer_dist_gui_port:
+        type: int
+        default: 80
+        description: tiles.gui.gui_listen_port.
+      firedancer_dist_gui_send_buffer_size_mb:
+        type: int
+        default: 0
+        description: tiles.gui.send_buffer_size_mb. 0 renders nothing.
+      firedancer_dist_gui_max_http_connections:
+        type: int
+        default: 0
+        description: tiles.gui.max_http_connections. 0 renders nothing.
+      firedancer_dist_gui_max_websocket_connections:
+        type: int
+        default: 0
+        description: tiles.gui.max_websocket_connections. 0 renders nothing.
+      firedancer_dist_layout_enabled:
+        type: bool
+        default: false
+        description: "Renders [layout] with the tile counts below. Off uses Firedancer's automatic layout."
+      firedancer_dist_layout_mode:
+        type: str
+        default: ''
+        description: layout.mode. Empty renders nothing.
+      firedancer_dist_layout_affinity:
+        type: str
+        default: auto
+        description: layout.affinity.
+      firedancer_dist_layout_blocklist_cores:
+        type: str
+        default: 0h
+        description: layout.blocklist_cores.
+      firedancer_dist_snapshot_production_enabled:
+        type: bool
+        default: false
+        description: layout.enable_snapshot_production.
+      firedancer_dist_net_tile_count:
+        type: int
+        default: 2
+        description: layout.net_tile_count.
+      firedancer_dist_quic_tile_count:
+        type: int
+        default: 1
+        description: layout.quic_tile_count.
+      firedancer_dist_resolv_tile_count:
+        type: int
+        default: 1
+        description: layout.resolv_tile_count.
+      firedancer_dist_verify_tile_count:
+        type: int
+        default: 6
+        description: layout.verify_tile_count.
+      firedancer_dist_shred_tile_count:
+        type: int
+        default: 1
+        description: layout.shred_tile_count.
+      firedancer_dist_gossvf_tile_count:
+        type: int
+        default: 2
+        description: layout.gossvf_tile_count.
+      firedancer_dist_execle_tile_count:
+        type: int
+        default: 2
+        description: layout.execle_tile_count.
+      firedancer_dist_execrp_tile_count:
+        type: int
+        default: 10
+        description: layout.execrp_tile_count.
+      firedancer_dist_sign_tile_count:
+        type: int
+        default: 2
+        description: layout.sign_tile_count.
+      firedancer_dist_snapdc_tile_count:
+        type: raw
+        default: null
+        description: layout.snapdc_tile_count. null renders nothing.
+      firedancer_dist_snapin_tile_count:
+        type: raw
+        default: null
+        description: layout.snapin_tile_count. null renders nothing.
+      firedancer_dist_hugetlbfs_max_page_size:
+        type: str
+        default: ''
+        description: hugetlbfs.max_page_size. Empty renders nothing.
+      firedancer_dist_max_live_slots:
+        type: int
+        default: 0
+        description: runtime.max_live_slots. 0 renders nothing.
+      firedancer_dist_max_fork_width:
+        type: int
+        default: 0
+        description: runtime.max_fork_width, with O(firedancer_dist_max_live_slots). 0 renders nothing.
+      firedancer_dist_max_pending_shred_sets:
+        type: int
+        default: 0
+        description: tiles.shred.max_pending_shred_sets. 0 renders nothing.
+      firedancer_dist_pack_schedule_strategy:
+        type: str
+        default: ''
+        description: tiles.pack.schedule_strategy. Empty renders nothing.
+      firedancer_dist_disabled_cpus:
+        type: list
+        elements: int
+        default: []
+        description: CPUs fd-init takes offline and fd-fini brings back.
+      firedancer_dist_net_provider:
+        type: raw
+        default: null
+        description: net.provider. null renders nothing.
+      firedancer_dist_net_interface:
+        type: str
+        default: "{{ solana_xdp_interface | default('') }}"
+        description: Network interface of XDP. A validator with XDP needs it. The default is the shared variable C(solana_xdp_interface).
+      firedancer_dist_xdp_mode:
+        type: raw
+        default: null
+        description: net.xdp.xdp_mode. null renders nothing.
+      firedancer_dist_xdp_zero_copy:
+        type: raw
+        default: null
+        description: net.xdp.xdp_zero_copy. null renders nothing.
+      firedancer_dist_xdp_native_bond:
+        type: raw
+        default: null
+        description: net.xdp.native_bond. null renders nothing.
+      firedancer_dist_rss_queue_mode:
+        type: raw
+        default: null
+        description: net.xdp.rss_queue_mode. null renders nothing.
+      firedancer_dist_xdp_listen_gre:
+        type: raw
+        default: null
+        description: net.xdp.listen_gre. null renders nothing.
+      firedancer_dist_alpenglow:
+        type: bool
+        default: false
+        description: Alpenglow before 26.11, in [consensus] from 26.10 and [development] before.
+      firedancer_dist_votor_quic_server_listen_port:
+        type: int
+        default: 8004
+        description: development.votor.quic_server_listen_port, with Alpenglow.
+      firedancer_dist_votor_quic_client_listen_port:
+        type: int
+        default: 8005
+        description: development.votor.quic_client_listen_port, with Alpenglow.
+      firedancer_dist_core_dump:
+        type: str
+        default: disabled
+        choices:
+          - disabled
+          - minimal
+          - regular
+          - full
+        description: development.core_dump. Anything but V(disabled) installs systemd-coredump and creates O(firedancer_dist_core_dump_dir).
+      firedancer_dist_core_dump_dir:
+        type: path
+        default: /var/crash
+        description: Directory for core dumps, mode 1777.
+      firedancer_dist_core_dump_process_size_max:
+        type: str
+        default: 128G
+        description: ProcessSizeMax and ExternalSizeMax of systemd-coredump.
+      firedancer_dist_core_dump_max_use:
+        type: str
+        default: 512G
+        description: MaxUse of systemd-coredump.
+      firedancer_dist_shred_receiver_addresses:
+        type: list
+        elements: str
+        default: "{{ solana_shred_receiver_addresses | default([]) }}"
+        description:
+          - tiles.shred.additional_shred_destinations_leader of a validator.
+          - The default is the shared variable C(solana_shred_receiver_addresses).
+      firedancer_dist_shred_retransmit_addresses:
+        type: list
+        elements: str
+        default: []
+        description: tiles.shred.additional_shred_destinations_retransmit of a validator.
+      firedancer_dist_jito_config:
+        type: dict
+        default: "{{ solana_jito_config | default({}) }}"
+        description:
+          - Tip programs for [tiles.bundle], keys C(tip_payment_program_pubkey), C(tip_distribution_program_pubkey), C(merkle_root_upload_authority).
+          - The default is the shared variable C(solana_jito_config).
+      firedancer_dist_jito_commission_bps:
+        type: int
+        default: "{{ solana_jito_commission_bps | default(0) }}"
+        description: tiles.bundle.commission_bps. The default is the shared variable C(solana_jito_commission_bps).
+      firedancer_dist_block_engine_url:
+        type: str
+        default: "{{ solana_block_engine_url | default('') }}"
+        description:
+          - tiles.bundle.url. With O(firedancer_dist_jito_config) it renders [tiles.bundle].
+          - The default is the shared variable C(solana_block_engine_url).
+      firedancer_dist_relayer_url:
+        type: str
+        default: "{{ solana_relayer_url | default('') }}"
+        description: tiles.bundle.tpu_url of the Harmonic block mode. The default is the shared variable C(solana_relayer_url).
+      firedancer_dist_bam_url:
+        type: str
+        default: "{{ solana_bam_url | default('') }}"
+        description: tiles.bam.url of a validator, port 50055 if the URL has none. The default is the shared variable C(solana_bam_url).
+      firedancer_dist_harmonic_bundle_enabled:
+        type: bool
+        default: false
+        description: "Harmonic's block mode in [tiles.bundle], for builds that parse it."
+      firedancer_dist_harmonic_scheduler_strategy:
+        type: str
+        default: "{{ solana_harmonic_scheduler_strategy | default('fba') }}"
+        choices:
+          - fifo
+          - fba
+          - mrev
+        description:
+          - tiles.bundle.strategy of the Harmonic block mode.
+          - The default is the shared variable C(solana_harmonic_scheduler_strategy), or C(fba).
+      firedancer_dist_fd_grpc_enabled:
+        type: bool
+        default: false
+        description: Runs fd_grpc_geyser of the build next to the validator. Off removes its unit.
+      firedancer_dist_grpc_port:
+        type: int
+        default: "{{ solana_grpc_port | default(10000) }}"
+        description: Port of fd_grpc_geyser and of the geyser tile. The default is the shared variable C(solana_grpc_port), or 10000.
+      firedancer_dist_geyser_enabled:
+        type: bool
+        default: false
+        description: The geyser tile, for builds that have one. It binds the same port as fd_grpc_geyser.
+      firedancer_dist_geyser_listen_address:
+        type: str
+        default: 127.0.0.1
+        description: tiles.geyser.listen_address.
+      firedancer_dist_geyser_listen_port:
+        type: int
+        default: "{{ firedancer_dist_grpc_port }}"
+        description: tiles.geyser.listen_port.
+      firedancer_dist_geyser_max_connections:
+        type: int
+        default: 16
+        description: tiles.geyser.max_connections.
+      firedancer_dist_geyser_send_buffer_size_mb:
+        type: int
+        default: 64
+        description: tiles.geyser.send_buffer_size_mb.
