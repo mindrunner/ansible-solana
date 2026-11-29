@@ -6,7 +6,7 @@ The container mounts the host's root file system read-only, because cAdvisor rea
 
 ## Requirements
 
-Runs on Ubuntu 24.04 and 26.04 and on Debian 13. The host needs Docker 25 or newer with the compose plugin, for example from `mindrunner.solana.sys_docker`. Needs the `community.docker` collection.
+Runs on Ubuntu 24.04 and 26.04, on Debian 13 and on Arch Linux. The host needs Docker 25 or newer with the compose plugin, for example from `mindrunner.solana.sys_docker`. Needs the `community.docker` collection.
 
 The volumes assume Docker's default data directory, `/var/lib/docker`.
 

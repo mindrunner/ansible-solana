@@ -4,7 +4,7 @@ Installs fail2ban, then enables and starts its service. The role writes no fail2
 
 ## Requirements
 
-Runs on Ubuntu 24.04 and 26.04 and on Debian 13. Ubuntu has the `fail2ban` package in its `universe` component, so your apt sources have to include `universe`.
+Runs on Ubuntu 24.04 and 26.04, on Debian 13 and on Arch Linux. Ubuntu has the `fail2ban` package in its `universe` component, so your apt sources have to include `universe`.
 
 ## Variables
 

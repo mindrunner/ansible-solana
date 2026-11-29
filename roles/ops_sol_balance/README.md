@@ -6,7 +6,7 @@ The script runs as its own system account under a hardened systemd unit. The RPC
 
 ## Requirements
 
-Runs on Ubuntu 24.04 and 26.04 and on Debian 13. A Prometheus textfile collector has to read the directory you name, for example Grafana Alloy or node_exporter.
+Runs on Ubuntu 24.04 and 26.04, on Debian 13 and on Arch Linux. A Prometheus textfile collector has to read the directory you name, for example Grafana Alloy or node_exporter.
 
 ## Variables
 
