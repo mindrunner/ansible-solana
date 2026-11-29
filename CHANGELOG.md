@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.2 (2026-11-29)
 
 - `ops_exposure_scan`: the `trigger` entry point works with `ops_exposure_scan_trigger_proxy_command` left at its default. It failed with "has no attribute 'ops_exposure_scan_trigger_proxy_command'", and after that with "Recursive loop detected in template".
 
