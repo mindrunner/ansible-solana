@@ -1,0 +1,14 @@
+---
+- name: Install the ufw application profile
+  ansible.builtin.template:
+    src: agave.ufw.j2
+    dest: /etc/ufw/applications.d/agave
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload ufw
+
+- name: Allow the profile
+  community.general.ufw:
+    rule: allow
+    app: agave

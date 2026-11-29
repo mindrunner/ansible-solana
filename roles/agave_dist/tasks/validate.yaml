@@ -1,0 +1,109 @@
+---
+- name: Check the install source
+  ansible.builtin.assert:
+    that:
+      - agave_dist_version | length > 0
+      - agave_dist_artifact | length > 0 or agave_dist_checksum | length > 0
+    fail_msg: >-
+      Set agave_dist_version, and either agave_dist_artifact (a build from the
+      artifact store of build_sol) or agave_dist_checksum for the release archive.
+    quiet: true
+
+- name: Check the cluster settings
+  ansible.builtin.assert:
+    that:
+      - agave_dist_entrypoints | length > 0
+      - agave_dist_genesis_config.expected_genesis_hash | default('') | length > 0
+    fail_msg: Set solana_entrypoints and solana_genesis_config (or agave_dist_entrypoints and agave_dist_genesis_config).
+    quiet: true
+
+- name: Check the Yellowstone settings
+  ansible.builtin.assert:
+    that:
+      - agave_dist_yellowstone_binary_src | length > 0 or agave_dist_yellowstone_version | length > 0
+      - agave_dist_yellowstone_binary_src | length > 0 or agave_dist_yellowstone_checksum | length > 0
+      - agave_dist_yellowstone_replay_stored_slots is not none
+      - agave_dist_yellowstone_replay_stored_slots | string is match('^[0-9]+$')
+    fail_msg: >-
+      The Yellowstone plugin needs agave_dist_yellowstone_version and
+      agave_dist_yellowstone_checksum, or agave_dist_yellowstone_binary_src.
+      agave_dist_yellowstone_replay_stored_slots has to be a non-negative integer.
+    quiet: true
+  when: agave_dist_yellowstone_enabled | bool
+
+- name: Check the validator keypairs (key files on the host)
+  ansible.builtin.assert:
+    that:
+      - agave_dist_identity_keypair | length > 0
+      - agave_dist_start_with_staked_identity | bool or agave_dist_unstaked_identity_keypair | length > 0
+      - agave_dist_vote_account | length > 0
+    fail_msg: >-
+      A validator needs agave_dist_identity_keypair, agave_dist_vote_account and,
+      unless agave_dist_start_with_staked_identity is true, agave_dist_unstaked_identity_keypair.
+    quiet: true
+  no_log: true
+  when:
+    - agave_dist_validator_mode | bool
+    - agave_dist_key_fetch_command | length == 0
+
+- name: Check the validator keypairs (key service)
+  ansible.builtin.assert:
+    that:
+      - agave_dist_unstaked_identity_keypair | length > 0
+      - agave_dist_vote_account | length > 0
+    fail_msg: With a key service a validator needs agave_dist_unstaked_identity_keypair and agave_dist_vote_account.
+    quiet: true
+  no_log: true
+  when:
+    - agave_dist_validator_mode | bool
+    - agave_dist_key_fetch_command | length > 0
+
+- name: Check the validator public keys
+  ansible.builtin.assert:
+    that:
+      - agave_dist_identity_pubkey | length > 0
+      - agave_dist_vote_account | length > 0
+    fail_msg: A validator needs agave_dist_identity_pubkey and agave_dist_vote_account.
+    quiet: true
+  when: agave_dist_validator_mode | bool
+
+- name: Check the producer mode
+  ansible.builtin.assert:
+    that:
+      - not (agave_dist_validator_mode | bool)
+      - agave_dist_identity_pubkey | length > 0
+    fail_msg: agave_dist_producer_mode needs agave_dist_validator_mode false and agave_dist_identity_pubkey.
+    quiet: true
+  when: agave_dist_producer_mode | bool
+
+- name: Check the Harmonic scheduler settings
+  ansible.builtin.assert:
+    that:
+      - agave_dist_validator_mode | bool
+      - agave_dist_block_engine_url | length > 0
+      - agave_dist_relayer_url | length > 0
+      - agave_dist_jito_config.tip_payment_program_pubkey | default('') | length > 0
+      - agave_dist_jito_config.tip_distribution_program_pubkey | default('') | length > 0
+      - agave_dist_jito_config.merkle_root_upload_authority | default('') | length > 0
+      - agave_dist_harmonic_scheduler_strategy in ['fifo', 'fba', 'mrev']
+    fail_msg: >-
+      The Harmonic scheduler needs validator mode, agave_dist_block_engine_url,
+      agave_dist_relayer_url, agave_dist_jito_config and a valid strategy.
+    quiet: true
+  when: agave_dist_harmonic_scheduler_enabled | bool
+
+- name: Check the dynamic port range
+  ansible.builtin.assert:
+    that:
+      - agave_dist_dynamic_port_range is match('^[0-9]+-[0-9]+$')
+      - >-
+        agave_dist_dynamic_port_range is match('^[0-9]+-[0-9]+$')
+        and ((_agave_dist_ports[1] | int) - (_agave_dist_ports[0] | int) + 1) >= 26
+    fail_msg: Agave {{ agave_dist_version }} needs a dynamic port range of at least 26 ports, not {{ agave_dist_dynamic_port_range }}.
+    quiet: true
+  vars:
+    _agave_dist_version_parts: "{{ (agave_dist_version | regex_replace('^v', '')).split('-')[0].split('.') }}"
+    _agave_dist_major: "{{ _agave_dist_version_parts[0] | int }}"
+    _agave_dist_minor: "{{ _agave_dist_version_parts[1] | default('0') | int }}"
+    _agave_dist_ports: "{{ agave_dist_dynamic_port_range.split('-') }}"
+  when: (_agave_dist_major | int) > 4 or ((_agave_dist_major | int) == 4 and (_agave_dist_minor | int) >= 1)

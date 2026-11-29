@@ -1,0 +1,8 @@
+#!/bin/bash
+# Managed by Ansible, do not edit.
+
+# Default value for min-idle-time
+MIN_IDLE_TIME=${1:-30}
+
+# Execute the command with the parameter
+agave-validator -l {{ agave_dist_ledger_dir }} wait-for-restart-window --min-idle-time "$MIN_IDLE_TIME" --skip-new-snapshot-check

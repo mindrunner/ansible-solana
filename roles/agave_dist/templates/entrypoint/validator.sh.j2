@@ -1,0 +1,199 @@
+#!/bin/bash
+# Managed by Ansible, do not edit.
+
+{% if agave_dist_rust_log_level | default('info') %}
+export RUST_LOG={{ agave_dist_rust_log_level }}
+{% endif %}
+
+exec agave-validator \
+{% if agave_dist_validator_mode | bool and agave_dist_bam_url | length > 0 %}
+  --bam-url {{ agave_dist_bam_url }} \
+{% endif %}
+{% if not (agave_dist_harmonic_scheduler_enabled | bool) and agave_dist_relayer_url | length > 0 %}
+  --relayer-url {{ agave_dist_relayer_url }} \
+{% endif %}
+{% if agave_dist_yellowstone_enabled | bool %}
+  --geyser-plugin-config /home/{{ agave_dist_user }}/.config/geyser/grpc-config.json \
+{% endif %}
+{% for dir in agave_dist_accounts_dirs %}
+  --accounts {{ dir }} \
+{% endfor %}
+{% if agave_dist_snapshots_dir | length > 0 %}
+  --snapshots {{ agave_dist_snapshots_dir }} \
+{% endif %}
+{% for entrypoint in agave_dist_entrypoints %}
+  --entrypoint {{ entrypoint }} \
+{% endfor %}
+{% for validator in agave_dist_known_validators %}
+{% if validator != agave_dist_identity_pubkey %}
+  --known-validator {{ validator }} \
+{% endif %}
+{% endfor %}
+{% if agave_dist_index_program_id_enabled | default(false) %}
+  --account-index 'program-id' \
+{% endif %}
+{% if agave_dist_index_spl_token_mint_enabled | default(false) %}
+  --account-index 'spl-token-mint' \
+{% endif %}
+{% if agave_dist_index_spl_token_owner_enabled | default(false) %}
+  --account-index 'spl-token-owner' \
+{% endif %}
+{% if agave_dist_genesis_config.expected_bank_hash | default('') %}
+  --expected-bank-hash {{ agave_dist_genesis_config.expected_bank_hash }} \
+{% endif %}
+  --expected-genesis-hash {{ agave_dist_genesis_config.expected_genesis_hash }} \
+{% if agave_dist_genesis_config.expected_shred_version | default(0) %}
+  --expected-shred-version {{ agave_dist_genesis_config.expected_shred_version }} \
+{% endif %}
+{% if agave_dist_cluster_restart | default(false) %}
+  --wait-for-supermajority {{ agave_dist_cluster_restart_slot }} \
+{% endif %}
+  --ledger {{ agave_dist_ledger_dir }} \
+  --log {{ agave_dist_log_path | default('-') }} \
+{% set producer_mode = agave_dist_producer_mode | default(false) | bool %}
+{% if agave_dist_validator_mode | default(false) or producer_mode %}
+{% set start_staked = agave_dist_start_with_staked_identity | default(false) | bool %}
+{% if agave_dist_cluster_restart | default(false) | bool and (agave_dist_failover_priority | default(99) | int) == 1 and (agave_dist_key_fetch_command | length == 0) %}
+{% set start_staked = true %}
+{% endif %}
+{% if start_staked %}
+  --identity ~/.config/agave/staked-identity.json \
+{% else %}
+  --identity ~/.config/agave/unstaked-identity.json \
+{% endif %}
+{% if agave_dist_validator_mode | default(false) %}
+  --vote-account {{ agave_dist_vote_account }} \
+{% if agave_dist_key_fetch_command | length == 0 %}
+{% if agave_dist_authorized_voter_keypair | default('') %}
+  --authorized-voter ~/.config/agave/authorized-voter.json \
+{% else %}
+  --authorized-voter ~/.config/agave/staked-identity.json \
+{% endif %}
+{% endif %}
+  --vote-use-quic {{ agave_dist_vote_use_quic | default(false) | lower }} \
+{% elif producer_mode and agave_dist_producer_no_wait_for_vote_to_start_leader | default(true) | bool %}
+  --no-wait-for-vote-to-start-leader \
+{% endif %}
+{% else %}
+  --identity ~/.config/solana/id.json \
+  --no-voting \
+{% endif %}
+{% if agave_dist_minimal_snapshot_download_speed | default(false) %}
+  --minimal-snapshot-download-speed {{ agave_dist_minimal_snapshot_download_speed }} \
+{% endif %}
+  --limit-ledger-size \
+  --wal-recovery-mode skip_any_corrupted_record \
+  --dynamic-port-range {{ agave_dist_dynamic_port_range | default('8000-8050') }} \
+  --rpc-bind-address {{ agave_dist_rpc_bind_address | default('127.0.0.1') }} \
+{% if agave_dist_rpc_private | default(true) %}
+  --private-rpc \
+{% endif %}
+{% if agave_dist_rpc_full_api | default(true) %}
+  --full-rpc-api \
+{% endif %}
+  --rpc-port {{ agave_dist_rpc_port | default(8899) }} \
+{% if agave_dist_rpc_transaction_history_enabled | default(false) %}
+  --enable-rpc-transaction-history \
+{% endif %}
+{% if agave_dist_rpc_extended_tx_metadata_enabled | default(false) %}
+  --enable-extended-tx-metadata-storage \
+{% endif %}
+{% if agave_dist_validator_mode | default(false) %}
+{% if agave_dist_harmonic_scheduler_enabled | default(false) | bool %}
+  --enable-scheduler-bindings \
+{% else %}
+  --block-production-method central-scheduler-greedy \
+{% endif %}
+{% endif %}
+{% if agave_dist_no_port_check | default(true) %}
+  --no-port-check \
+{% endif %}
+{% if agave_dist_no_poh_speed_test | default(true) %}
+  --no-poh-speed-test \
+{% endif %}
+{% if agave_dist_disable_multicast_shred_check | default(false) %}
+  --disable-multicast-shred-check \
+{% endif %}
+{% if agave_dist_use_snapshot_archives_at_startup | default('') %}
+  --use-snapshot-archives-at-startup {{ agave_dist_use_snapshot_archives_at_startup }} \
+{% endif %}
+{% if agave_dist_maximum_full_snapshots_to_retain | default('') %}
+  --maximum-full-snapshots-to-retain {{ agave_dist_maximum_full_snapshots_to_retain }} \
+{% endif %}
+{% if agave_dist_maximum_incremental_snapshots_to_retain | default('') %}
+  --maximum-incremental-snapshots-to-retain {{ agave_dist_maximum_incremental_snapshots_to_retain }} \
+{% endif %}
+{% if agave_dist_block_verification_method | default('') %}
+  --block-verification-method {{ agave_dist_block_verification_method }} \
+{% endif %}
+{% if agave_dist_no_snapshots | default(false) %}
+  --no-snapshots \
+{% endif %}
+{% if agave_dist_no_snapshot_fetch | default(false) %}
+  --no-snapshot-fetch \
+{% endif %}
+{% if agave_dist_no_genesis_fetch | default(false) %}
+  --no-genesis-fetch \
+{% endif %}
+{% if agave_dist_get_accounts_state_enabled | default(false) %}
+  --enable-get-accounts-state \
+{% endif %}
+{% if agave_dist_jito_config | length > 0 %}
+{% if not (agave_dist_harmonic_scheduler_enabled | default(false) | bool) or (agave_dist_harmonic_tip_flags_on_validator | bool) %}
+  --tip-payment-program-pubkey {{ agave_dist_jito_config.tip_payment_program_pubkey }} \
+  --tip-distribution-program-pubkey {{ agave_dist_jito_config.tip_distribution_program_pubkey }} \
+  --merkle-root-upload-authority {{ agave_dist_jito_config.merkle_root_upload_authority }} \
+  --commission-bps {{ agave_dist_jito_commission_bps | default(0) }} \
+{% endif %}
+{% if not (agave_dist_harmonic_scheduler_enabled | default(false) | bool) %}
+{% if agave_dist_block_engine_url | length > 0 %}
+  --block-engine-url {{ agave_dist_block_engine_url }} \
+{% endif %}
+{% endif %}
+{% for addr in agave_dist_shred_receiver_addresses %}
+  --shred-receiver-address {{ addr }} \
+{% endfor %}
+{% endif %}
+{% if agave_dist_validator_mode | bool %}
+{% for addr in agave_dist_tpu_proxy_addresses | default([]) %}
+  --tpu-proxy-address {{ addr }} \
+{% endfor %}
+{% if agave_dist_leader_transaction_forwarder_address | default('') %}
+  --leader-transaction-forwarder-address {{ agave_dist_leader_transaction_forwarder_address }} \
+{% endif %}
+{% if agave_dist_searcher_grpc_bind | default('') %}
+  --searcher-grpc-bind {{ agave_dist_searcher_grpc_bind }} \
+  --searcher-signing-key-pem-path ~/.config/agave/{{ agave_dist_searcher_signing_key_file }} \
+  --searcher-verifying-key-pem-path ~/.config/agave/{{ agave_dist_searcher_verifying_key_file }} \
+{% for searcher in agave_dist_allowed_searchers | default([]) %}
+  --allowed-searcher {{ searcher }} \
+{% endfor %}
+{% endif %}
+{% if agave_dist_block_production_schedule_interval_millis | default('') | string | length > 0 %}
+  --block-production-schedule-interval-millis {{ agave_dist_block_production_schedule_interval_millis }} \
+{% endif %}
+{% if agave_dist_block_production_pacing_fill_time_millis | default('') | string | length > 0 %}
+  --block-production-pacing-fill-time-millis {{ agave_dist_block_production_pacing_fill_time_millis }} \
+{% endif %}
+{% if agave_dist_poh_target_ns_per_tick | default('') | string | length > 0 %}
+  --poh-target-ns-per-tick {{ agave_dist_poh_target_ns_per_tick }} \
+{% endif %}
+{% endif %}
+{% if agave_dist_xdp_cpu_cores | string | length > 0 %}
+{% set _agave_version_parts = (agave_dist_version | regex_replace('^v', '')).split('-')[0].split('.') %}
+{% set _agave_major = _agave_version_parts[0] | int %}
+{% set _agave_minor = _agave_version_parts[1] | default('0') | int %}
+{% set _agave_uses_stable_xdp_flags = _agave_major > 4 or (_agave_major == 4 and _agave_minor >= 1) %}
+{% if agave_dist_xdp_enabled | default(true) %}
+  --{{ 'xdp-cpu-cores' if _agave_uses_stable_xdp_flags else 'experimental-retransmit-xdp-cpu-cores' }} {{ agave_dist_xdp_cpu_cores }} \
+{% if agave_dist_xdp_interface | length > 0 %}
+  --{{ 'xdp-interface' if _agave_uses_stable_xdp_flags else 'experimental-retransmit-xdp-interface' }} {{ agave_dist_xdp_interface }} \
+{% endif %}
+{% if agave_dist_xdp_zero_copy | default(false) %}
+  --{{ 'xdp-zero-copy' if _agave_uses_stable_xdp_flags else 'experimental-retransmit-xdp-zero-copy' }} \
+{% endif %}
+{% else %}
+  --no-xdp \
+{% endif %}
+{% endif %}
+

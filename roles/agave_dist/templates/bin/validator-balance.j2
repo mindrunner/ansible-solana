@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Managed by Ansible, do not edit.
+
+set -euo pipefail
+
+# Premium RPC only, never the local validator. See AGENTS.md.
+RPC_URL="{{ agave_dist_rpc_url | mandatory }}"
+
+declare -A ADDRESSES=(
+  [Id]="{{ agave_dist_identity_pubkey }}"
+  [Vote]="{{ agave_dist_vote_account }}"
+)
+
+if [[ -t 1 ]] && command -v tput >/dev/null 2>&1; then
+  BOLD=$(tput bold || true)
+  RESET=$(tput sgr0 || true)
+  CYAN=$(tput setaf 6 || true)
+else
+  BOLD=""
+  RESET=""
+  CYAN=""
+fi
+
+echo -e "${BOLD}${CYAN}Solana Account Balances:${RESET}"
+
+for LABEL in "${!ADDRESSES[@]}"; do
+  ADDRESS="${ADDRESSES[$LABEL]}"
+  BALANCE_RAW=$(solana balance "$ADDRESS" --url "$RPC_URL")
+  BALANCE=$(echo "$BALANCE_RAW" | awk '{ print $1 }')
+  UNIT=$(echo "$BALANCE_RAW" | awk '{ print $2 }')
+  printf "  %s%-10s%s : %12s %s\n" "$BOLD" "$LABEL" "$RESET" "$BALANCE" "$UNIT"
+done

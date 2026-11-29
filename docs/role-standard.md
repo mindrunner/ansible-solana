@@ -53,7 +53,7 @@ A role name starts with a prefix that says what the role manages.
 | `ops_` | Tooling around a running node: exporters, watchdogs, timers, housekeeping | `ops_sol_balance` |
 | `app_` | A service or tool that is installed and configured | `app_validator_ha` |
 
-The roles about the Solana client itself are the exceptions: `solana_common` prepares a host for any client, `solana_client` checks which client a host runs and `build_sol` builds the clients and installs a build.
+The roles about the Solana client itself are the exceptions: `solana_common` prepares a host for any client, `solana_client` checks which client a host runs, `build_sol` builds the clients and installs a build, and `agave_dist` runs Agave.
 
 ### Variables
 

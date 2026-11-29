@@ -1,0 +1,35 @@
+{
+  "libpath": "libyellowstone_grpc_geyser.so",
+  "log": {
+    "level": "{{ agave_dist_grpc_log_level }}"
+  },
+  "tokio": {
+    "worker_threads": {{ agave_dist_grpc_worker_threads | default('4') }},
+    "affinity": null
+  },
+  "grpc": {
+    "address": "{{ agave_dist_grpc_bind_address }}:{{ agave_dist_grpc_port }}",
+    "compression": {
+      "accept": ["gzip", "zstd"],
+      "send": ["gzip", "zstd"]
+    },
+    "server_http2_adaptive_window": null,
+    "server_http2_keepalive_interval": "15s",
+    "server_http2_keepalive_timeout": "10s",
+    "server_initial_connection_window_size": null,
+    "server_initial_stream_window_size": null,
+    "max_decoding_message_size": "1_073_741_824",
+    "snapshot_plugin_channel_capacity": null,
+    "snapshot_client_channel_capacity": {{ agave_dist_yellowstone_snapshot_client_channel_capacity | int }},
+    "channel_capacity": {{ agave_dist_yellowstone_channel_capacity | int }},
+    "unary_concurrency_limit": 100,
+    "unary_disabled": false,
+    "x_token": {{ agave_dist_yellowstone_x_token | to_json }},
+    "replay_stored_slots": {{ agave_dist_yellowstone_replay_stored_slots | int }},
+    "filter_names_cleanup_interval": "1s"
+  },
+  "prometheus": {
+    "address": "127.0.0.1:{{ agave_dist_grpc_metrics_port }}"
+  }
+}
+

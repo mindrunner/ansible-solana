@@ -1,0 +1,8 @@
+---
+# Managed by Ansible, do not edit.
+json_rpc_url: "{{ agave_dist_rpc_url | mandatory }}"
+websocket_url: ""
+keypair_path: /home/{{ agave_dist_user }}/.config/{{ 'agave/unstaked-identity.json' if agave_dist_validator_mode | bool else 'solana/id.json' }}
+address_labels:
+  "11111111111111111111111111111111": System Program
+commitment: confirmed

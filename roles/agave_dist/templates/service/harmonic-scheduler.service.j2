@@ -1,0 +1,26 @@
+# Managed by Ansible, do not edit.
+[Unit]
+Description=Harmonic Scheduler
+After=network-online.target agave.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+Restart=always
+RestartSec=1
+LimitNOFILE=2000000
+Nice=0
+LogRateLimitIntervalSec=0
+
+User={{ agave_dist_user }}
+Group={{ agave_dist_user }}
+
+WorkingDirectory=/home/{{ agave_dist_user }}/
+Environment="PATH=/bin:/usr/bin:/home/{{ agave_dist_user }}/.local/bin:/home/{{ agave_dist_user }}/.local/share/solana/install/active_release/bin"
+{% if agave_dist_metrics_config | length > 0 %}
+Environment="SOLANA_METRICS_CONFIG={{ agave_dist_metrics_config }}"
+{% endif %}
+ExecStart=/home/{{ agave_dist_user }}/.local/bin/run-harmonic-scheduler.sh
+
+[Install]
+WantedBy=multi-user.target

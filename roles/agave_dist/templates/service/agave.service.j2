@@ -1,0 +1,41 @@
+# Managed by Ansible, do not edit.
+[Unit]
+Description=Agave Validator
+After=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+Restart=always
+RestartSec=1
+LimitNOFILE=2000000
+LimitMEMLOCK=2000000000
+Nice=0
+LogRateLimitIntervalSec=0
+{# Granted unconditionally: XDP transmit is on by default from v4.2 onward
+   (--xdp-cpu-cores "Defaults to 1 auto-selected core"), so the validator needs
+   CAP_NET_ADMIN/CAP_NET_RAW even when agave_dist_xdp_cpu_cores is empty.
+   Without them the validator stops at startup with "the current configuration
+   requires the following capabilities: [CAP_NET_ADMIN, CAP_NET_RAW]". #}
+AmbientCapabilities=CAP_NET_RAW CAP_NET_ADMIN CAP_SYS_NICE CAP_BPF CAP_PERFMON
+CapabilityBoundingSet=CAP_NET_RAW CAP_NET_ADMIN CAP_SYS_NICE CAP_BPF CAP_PERFMON
+
+User={{ agave_dist_user }}
+Group={{ agave_dist_user }}
+
+TimeoutStartSec={{ agave_dist_timeout_start_sec }}
+TimeoutStopSec=600
+
+WorkingDirectory=/home/{{ agave_dist_user }}/
+Environment="PATH=/bin:/usr/bin:/home/{{ agave_dist_user }}/.local/bin:/home/{{ agave_dist_user }}/.local/share/solana/install/active_release/bin"
+{% if agave_dist_metrics_config | length > 0 %}
+Environment="SOLANA_METRICS_CONFIG={{ agave_dist_metrics_config }}"
+{% endif %}
+ExecStart=/home/{{ agave_dist_user }}/.local/bin/run-node.sh
+{% if agave_dist_get_snapshot_enabled | bool %}
+ExecStartPre={{ agave_dist_get_snapshot_path }}
+{% endif %}
+ExecStop=/home/{{ agave_dist_user }}/.local/bin/stop-node.sh
+
+[Install]
+WantedBy=multi-user.target

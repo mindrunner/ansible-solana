@@ -1,0 +1,25 @@
+---
+- name: Check the settings
+  ansible.builtin.import_tasks: validate.yaml
+  when: agave_dist_state == 'present'
+
+- name: Install Agave
+  ansible.builtin.import_tasks: install.yaml
+  when: agave_dist_state == 'present'
+
+- name: Configure Agave
+  ansible.builtin.import_tasks: config.yaml
+  when: agave_dist_state == 'present'
+
+- name: Remove Agave
+  ansible.builtin.import_tasks: absent.yaml
+  when: agave_dist_state == 'absent'
+
+# A Firedancer host has agave_dist absent and still needs the CLI configuration.
+- name: Configure the Solana CLI
+  ansible.builtin.template:
+    src: config/solana-cli-config.yaml.j2
+    dest: "/home/{{ agave_dist_user }}/.config/solana/cli/config.yml"
+    owner: "{{ agave_dist_user }}"
+    group: "{{ agave_dist_user }}"
+    mode: "0644"

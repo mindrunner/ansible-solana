@@ -1,0 +1,234 @@
+---
+- name: Install the start script
+  ansible.builtin.template:
+    src: entrypoint/validator.sh.j2
+    dest: "/home/{{ agave_dist_user }}/.local/bin/run-node.sh"
+    owner: "{{ agave_dist_user }}"
+    group: "{{ agave_dist_user }}"
+    mode: "0755"
+
+# Same names as the scripts of firedancer_dist, so operators type the same
+# command on both clients.
+- name: Install the operator scripts
+  ansible.builtin.template:
+    src: "bin/{{ item }}.j2"
+    dest: "/home/{{ agave_dist_user }}/.local/bin/{{ item }}"
+    owner: "{{ agave_dist_user }}"
+    group: "{{ agave_dist_user }}"
+    mode: "0755"
+  loop: [node, stop-node.sh, monitor, version, catchup, cold-start]
+
+- name: Install the validator scripts
+  ansible.builtin.template:
+    src: "bin/{{ item }}.j2"
+    dest: "/home/{{ agave_dist_user }}/.local/bin/{{ item }}"
+    owner: "{{ agave_dist_user }}"
+    group: "{{ agave_dist_user }}"
+    mode: "0755"
+  loop: [wait-for-restart-window, epoch, validator-balance]
+  when: agave_dist_validator_mode | bool
+
+- name: Remove the Yellowstone plugin
+  ansible.builtin.file:
+    path: "/home/{{ agave_dist_user }}/.config/geyser/{{ item }}"
+    state: absent
+  loop:
+    - grpc-config.json
+    - libyellowstone_grpc_geyser.so
+  when: not (agave_dist_yellowstone_enabled | bool)
+
+- name: Create the key directory
+  ansible.builtin.file:
+    path: "/home/{{ agave_dist_user }}/.config/agave"
+    state: directory
+    owner: "{{ agave_dist_user }}"
+    group: "{{ agave_dist_user }}"
+    mode: "0700"
+
+- name: Write the staked identity (key files on the host)
+  ansible.builtin.copy:
+    content: "{{ agave_dist_identity_keypair }}"
+    dest: "/home/{{ agave_dist_user }}/.config/agave/staked-identity.json"
+    owner: "{{ agave_dist_user }}"
+    group: "{{ agave_dist_user }}"
+    mode: "0600"
+  no_log: true
+  when:
+    - agave_dist_validator_mode | bool
+    - agave_dist_identity_keypair | length > 0
+    - agave_dist_key_fetch_command | length == 0
+
+- name: Write the authorized voter (key files on the host)
+  ansible.builtin.copy:
+    content: "{{ agave_dist_authorized_voter_keypair }}"
+    dest: "/home/{{ agave_dist_user }}/.config/agave/authorized-voter.json"
+    owner: "{{ agave_dist_user }}"
+    group: "{{ agave_dist_user }}"
+    mode: "0600"
+  no_log: true
+  when:
+    - agave_dist_validator_mode | bool
+    - agave_dist_authorized_voter_keypair | length > 0
+    - agave_dist_key_fetch_command | length == 0
+
+# With a key service the staked identity is fetched when it is needed.
+- name: Remove the staked identity (key service)
+  ansible.builtin.file:
+    path: "/home/{{ agave_dist_user }}/.config/agave/staked-identity.json"
+    state: absent
+  when:
+    - agave_dist_validator_mode | bool
+    - agave_dist_key_fetch_command | length > 0
+
+- name: Write the unstaked identity (validator or producer)
+  ansible.builtin.copy:
+    content: "{{ agave_dist_unstaked_identity_keypair }}"
+    dest: "/home/{{ agave_dist_user }}/.config/agave/unstaked-identity.json"
+    owner: "{{ agave_dist_user }}"
+    group: "{{ agave_dist_user }}"
+    mode: "0600"
+  no_log: true
+  when:
+    - agave_dist_validator_mode | bool or agave_dist_producer_mode | bool
+    - agave_dist_unstaked_identity_keypair | length > 0
+
+- name: Write the identity (RPC node)
+  ansible.builtin.copy:
+    content: "{{ agave_dist_unstaked_identity_keypair }}"
+    dest: "/home/{{ agave_dist_user }}/.config/solana/id.json"
+    owner: "{{ agave_dist_user }}"
+    group: "{{ agave_dist_user }}"
+    mode: "0600"
+  no_log: true
+  when:
+    - not (agave_dist_validator_mode | bool)
+    - not (agave_dist_producer_mode | bool)
+    - agave_dist_unstaked_identity_keypair | length > 0
+
+- name: Check for a producer identity
+  ansible.builtin.stat:
+    path: "/home/{{ agave_dist_user }}/.config/agave/unstaked-identity.json"
+  register: _agave_dist_producer_identity
+  when:
+    - agave_dist_producer_mode | bool
+    - agave_dist_unstaked_identity_keypair | length == 0
+
+- name: Generate a producer identity
+  ansible.builtin.command:
+    argv:
+      - "/home/{{ agave_dist_user }}/.local/share/solana/install/active_release/bin/solana-keygen"
+      - new
+      - --no-bip39-passphrase
+      - --silent
+      - --outfile
+      - "/home/{{ agave_dist_user }}/.config/agave/unstaked-identity.json"
+  become: true
+  become_user: "{{ agave_dist_user }}"
+  changed_when: true
+  when:
+    - agave_dist_producer_mode | bool
+    - agave_dist_unstaked_identity_keypair | length == 0
+    - not _agave_dist_producer_identity.stat.exists
+
+- name: Write the searcher keys
+  ansible.builtin.copy:
+    content: "{{ item.content }}"
+    dest: "/home/{{ agave_dist_user }}/.config/agave/{{ item.name }}"
+    owner: "{{ agave_dist_user }}"
+    group: "{{ agave_dist_user }}"
+    mode: "0600"
+  loop:
+    - name: "{{ agave_dist_searcher_signing_key_file }}"
+      content: "{{ agave_dist_searcher_signing_key_pem }}"
+    - name: "{{ agave_dist_searcher_verifying_key_file }}"
+      content: "{{ agave_dist_searcher_verifying_key_pem }}"
+  loop_control:
+    label: "{{ item.name }}"
+  no_log: true
+  when:
+    - agave_dist_validator_mode | bool
+    - agave_dist_searcher_grpc_bind | length > 0
+
+- name: Remove the searcher keys
+  ansible.builtin.file:
+    path: "/home/{{ agave_dist_user }}/.config/agave/{{ item }}"
+    state: absent
+  loop:
+    - "{{ agave_dist_searcher_signing_key_file }}"
+    - "{{ agave_dist_searcher_verifying_key_file }}"
+  when: not (agave_dist_validator_mode | bool) or agave_dist_searcher_grpc_bind | length == 0
+
+- name: Install the unit
+  ansible.builtin.template:
+    src: service/agave.service.j2
+    dest: /etc/systemd/system/agave.service
+    owner: root
+    group: root
+    mode: "0644"
+  register: _agave_dist_unit
+  notify: Reload systemd
+
+- name: Install the Harmonic scheduler
+  when: agave_dist_harmonic_scheduler_enabled | bool
+  block:
+    - name: Install the start script of the Harmonic scheduler
+      ansible.builtin.template:
+        src: entrypoint/harmonic-scheduler.sh.j2
+        dest: "/home/{{ agave_dist_user }}/.local/bin/run-harmonic-scheduler.sh"
+        owner: "{{ agave_dist_user }}"
+        group: "{{ agave_dist_user }}"
+        mode: "0755"
+
+    - name: Install the unit of the Harmonic scheduler
+      ansible.builtin.template:
+        src: service/harmonic-scheduler.service.j2
+        dest: /etc/systemd/system/harmonic-scheduler.service
+        owner: root
+        group: root
+        mode: "0644"
+      register: _agave_dist_scheduler_unit
+      notify: Reload systemd
+
+- name: Remove the Harmonic scheduler
+  when: not (agave_dist_harmonic_scheduler_enabled | bool)
+  block:
+    - name: Stop the Harmonic scheduler
+      ansible.builtin.systemd_service:
+        name: harmonic-scheduler.service
+        state: stopped
+        enabled: false
+      failed_when: false
+
+    - name: Remove the unit of the Harmonic scheduler
+      ansible.builtin.file:
+        path: /etc/systemd/system/harmonic-scheduler.service
+        state: absent
+      notify: Reload systemd
+
+    - name: Remove the start script of the Harmonic scheduler
+      ansible.builtin.file:
+        path: "/home/{{ agave_dist_user }}/.local/bin/run-harmonic-scheduler.sh"
+        state: absent
+
+- name: Reload systemd
+  ansible.builtin.meta: flush_handlers
+
+# The role does not start the node: the first start loads a snapshot and is
+# up to the operator.
+- name: Enable the unit
+  ansible.builtin.systemd_service:
+    name: agave.service
+    enabled: true
+  when: not ansible_check_mode or not (_agave_dist_unit is changed)
+
+- name: Enable the unit of the Harmonic scheduler
+  ansible.builtin.systemd_service:
+    name: harmonic-scheduler.service
+    enabled: true
+  when:
+    - agave_dist_harmonic_scheduler_enabled | bool
+    - not ansible_check_mode or not (_agave_dist_scheduler_unit is changed)
+
+- name: Open the firewall
+  ansible.builtin.import_tasks: firewall.yaml
+  when: agave_dist_ufw_enabled | bool

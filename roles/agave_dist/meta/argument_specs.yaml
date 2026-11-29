@@ -1,0 +1,449 @@
+---
+argument_specs:
+  main:
+    short_description: Installs and configures the Agave validator
+    description:
+      - Installs an Agave build from the artifact store of C(build_sol), or a release archive, for the node account.
+      - Writes the start script, the systemd unit, the operator scripts, the keypairs and the Solana CLI configuration.
+      - Enables the unit but does not start it.
+    options:
+      agave_dist_state:
+        type: str
+        default: "{{ 'absent' if (solana_client | default('agave')) == 'firedancer' else 'present' }}"
+        choices:
+          - present
+          - absent
+        description: V(absent) stops and removes the units and the Agave-only scripts. The default follows the shared variable C(solana_client).
+      agave_dist_user:
+        type: str
+        default: "{{ solana_user | default('sol') }}"
+        description: Account the node runs under. The default is the shared variable C(solana_user), or C(sol).
+      agave_dist_version:
+        type: str
+        default: ''
+        description: Agave version, such as C(4.4.0). It picks the flags of the start script and names the release archive.
+      agave_dist_artifact:
+        type: str
+        default: ''
+        description:
+          - Build in the artifact store, such as C(v4.4.0-agave-znver5). C(mod-install) of C(build_sol) installs it.
+          - Empty installs the release archive.
+      agave_dist_download_url:
+        type: str
+        default: "https://github.com/anza-xyz/agave/releases/download/v{{ agave_dist_version }}/solana-release-x86_64-unknown-linux-gnu.tar.bz2"
+        description: Release archive, used when O(agave_dist_artifact) is empty.
+      agave_dist_checksum:
+        type: str
+        default: ''
+        description: Checksum of the release archive, such as C(sha256:...). Required when O(agave_dist_artifact) is empty.
+      agave_dist_validator_binary_src:
+        type: str
+        default: ''
+        description: agave-validator on the controller, copied into the active release. Release archives since Agave 3.0 hold the CLI tools only.
+      agave_dist_ledger_dir:
+        type: path
+        default: "{{ solana_ledger_dir | default('/mnt/ledger') }}"
+        description: Ledger directory. The default is the shared variable C(solana_ledger_dir), or C(/mnt/ledger).
+      agave_dist_snapshots_dir:
+        type: str
+        default: "{{ solana_snapshots_dir | default('/mnt/snapshots') }}"
+        description:
+          - Snapshot directory. The default is the shared variable C(solana_snapshots_dir), or C(/mnt/snapshots).
+          - Empty renders no C(--snapshots).
+      agave_dist_accounts_dirs:
+        type: list
+        elements: path
+        default: "{{ solana_accounts_dirs | default([]) }}"
+        description: Accounts directories, one C(--accounts) each. The default is the shared variable C(solana_accounts_dirs).
+      agave_dist_cluster:
+        type: str
+        default: "{{ solana_cluster | default('mainnet-beta') }}"
+        description: Cluster name for C(epoch). The default is the shared variable C(solana_cluster), or C(mainnet-beta).
+      agave_dist_rpc_url:
+        type: str
+        default: "{{ solana_rpc_url | default('') }}"
+        description:
+          - RPC endpoint of C(epoch), C(validator-balance) and the CLI configuration. The default is the shared variable C(solana_rpc_url).
+          - Required for the CLI configuration.
+      agave_dist_entrypoints:
+        type: list
+        elements: str
+        default: "{{ solana_entrypoints | default([]) }}"
+        description: Gossip entrypoints. The default is the shared variable C(solana_entrypoints). Required when the role is present.
+      agave_dist_genesis_config:
+        type: dict
+        default: "{{ solana_genesis_config | default({}) }}"
+        description:
+          - Keys C(expected_genesis_hash), C(expected_shred_version) and C(expected_bank_hash) of the cluster.
+          - The default is the shared variable C(solana_genesis_config). C(expected_genesis_hash) is required when the role is present.
+      agave_dist_known_validators:
+        type: list
+        elements: str
+        default: []
+        description: "Known validators. The host's own identity is left out."
+      agave_dist_validator_mode:
+        type: bool
+        default: "{{ solana_validator_mode | default(false) }}"
+        description:
+          - Votes and produces blocks. Off runs an RPC node with C(--no-voting).
+          - The default is the shared variable C(solana_validator_mode), or false.
+      agave_dist_producer_mode:
+        type: bool
+        default: false
+        description: Produces blocks without a vote account, for an identity rotation. Needs O(agave_dist_validator_mode) false.
+      agave_dist_producer_no_wait_for_vote_to_start_leader:
+        type: bool
+        default: true
+        description: Renders C(--no-wait-for-vote-to-start-leader) in producer mode.
+      agave_dist_start_with_staked_identity:
+        type: bool
+        default: false
+        description: A validator starts with the staked identity instead of the unstaked one. For a validator without a failover peer.
+      agave_dist_identity_pubkey:
+        type: str
+        default: "{{ solana_identity_pubkey | default('') }}"
+        description: Public key of the staked identity. The default is the shared variable C(solana_identity_pubkey).
+      agave_dist_vote_account:
+        type: str
+        default: "{{ solana_vote_account | default('') }}"
+        description: Vote account. The default is the shared variable C(solana_vote_account).
+      agave_dist_identity_keypair:
+        type: str
+        default: "{{ solana_identity_keypair | default('') }}"
+        description:
+          - Staked identity keypair (JSON), written to C(~/.config/agave/staked-identity.json) when no key service is set.
+          - The default is the shared variable C(solana_identity_keypair).
+      agave_dist_unstaked_identity_keypair:
+        type: str
+        default: "{{ solana_unstaked_identity_keypair | default('') }}"
+        description:
+          - Unstaked identity keypair (JSON).
+          - A validator or producer gets it as C(~/.config/agave/unstaked-identity.json), an RPC node as C(~/.config/solana/id.json).
+          - The default is the shared variable C(solana_unstaked_identity_keypair).
+      agave_dist_authorized_voter_keypair:
+        type: str
+        default: "{{ solana_authorized_voter_keypair | default('') }}"
+        description:
+          - Separate authorized voter keypair (JSON) when no key service is set. Empty votes with the staked identity.
+          - The default is the shared variable C(solana_authorized_voter_keypair).
+      agave_dist_key_fetch_command:
+        type: str
+        default: "{{ solana_key_fetch_command | default('') }}"
+        description:
+          - Set when keypairs come from a key service.
+          - The role then writes no staked identity and leaves C(--authorized-voter) to the HA role.
+          - The default is the shared variable C(solana_key_fetch_command).
+      agave_dist_cluster_restart:
+        type: bool
+        default: "{{ solana_cluster_restart | default(false) }}"
+        description: Cluster restart, renders C(--wait-for-supermajority). The default is the shared variable C(solana_cluster_restart).
+      agave_dist_cluster_restart_slot:
+        type: int
+        default: "{{ solana_cluster_restart_slot | default(0) }}"
+        description: Slot of the cluster restart. The default is the shared variable C(solana_cluster_restart_slot).
+      agave_dist_failover_priority:
+        type: int
+        default: "{{ solana_failover_priority | default(99) }}"
+        description:
+          - Failover priority of the host. In a cluster restart without key service the host with priority 1 starts with the staked identity.
+          - The default is the shared variable C(solana_failover_priority), or 99.
+      agave_dist_rpc_bind_address:
+        type: str
+        default: "{{ solana_rpc_bind_address | default('127.0.0.1') }}"
+        description: RPC bind address. The default is the shared variable C(solana_rpc_bind_address), or C(127.0.0.1).
+      agave_dist_rpc_port:
+        type: int
+        default: "{{ solana_rpc_port | default(8899) }}"
+        description: RPC port. The default is the shared variable C(solana_rpc_port), or 8899.
+      agave_dist_rpc_private:
+        type: bool
+        default: true
+        description: Renders C(--private-rpc).
+      agave_dist_rpc_full_api:
+        type: bool
+        default: true
+        description: Renders C(--full-rpc-api).
+      agave_dist_rpc_transaction_history_enabled:
+        type: bool
+        default: false
+        description: Renders C(--enable-rpc-transaction-history).
+      agave_dist_rpc_extended_tx_metadata_enabled:
+        type: bool
+        default: false
+        description: Renders C(--enable-extended-tx-metadata-storage).
+      agave_dist_dynamic_port_range:
+        type: str
+        default: 8000-8050
+        description: C(--dynamic-port-range). Agave 4.1 and newer need at least 26 ports.
+      agave_dist_log_path:
+        type: str
+        default: '-'
+        description: C(--log). C(-) logs to the journal.
+      agave_dist_rust_log_level:
+        type: str
+        default: info
+        description: RUST_LOG of the validator and the Harmonic scheduler. Empty leaves it unset.
+      agave_dist_metrics_config:
+        type: str
+        default: "{{ solana_metrics_config | default('host=http://127.0.0.1:8086,db=solana,u=x,p=x') }}"
+        description:
+          - SOLANA_METRICS_CONFIG of the units. Empty leaves it unset.
+          - The default is the shared variable C(solana_metrics_config), or a local InfluxDB.
+      agave_dist_get_snapshot_enabled:
+        type: bool
+        default: "{{ solana_get_snapshot_enabled | default(true) }}"
+        description:
+          - Runs O(agave_dist_get_snapshot_path) before the validator starts.
+          - The default is the shared variable C(solana_get_snapshot_enabled), or true.
+      agave_dist_get_snapshot_path:
+        type: path
+        default: "{{ solana_get_snapshot_path | default('/usr/local/bin/get-snapshot') }}"
+        description:
+          - Snapshot fetch command, such as the one C(app_cm_rs) installs.
+          - The default is the shared variable C(solana_get_snapshot_path), or C(/usr/local/bin/get-snapshot).
+      agave_dist_timeout_start_sec:
+        type: int
+        default: 1200
+        description: TimeoutStartSec of the unit. The start includes the snapshot fetch.
+      agave_dist_no_port_check:
+        type: bool
+        default: true
+        description: Renders C(--no-port-check).
+      agave_dist_no_poh_speed_test:
+        type: bool
+        default: true
+        description: Renders C(--no-poh-speed-test).
+      agave_dist_use_snapshot_archives_at_startup:
+        type: str
+        default: when-newest
+        description: C(--use-snapshot-archives-at-startup). Empty renders nothing.
+      agave_dist_block_verification_method:
+        type: str
+        default: unified-scheduler
+        description: C(--block-verification-method). Empty renders nothing.
+      agave_dist_no_snapshots:
+        type: bool
+        default: false
+        description: Renders C(--no-snapshots).
+      agave_dist_no_snapshot_fetch:
+        type: bool
+        default: true
+        description: Renders C(--no-snapshot-fetch).
+      agave_dist_no_genesis_fetch:
+        type: bool
+        default: false
+        description: Renders C(--no-genesis-fetch).
+      agave_dist_vote_use_quic:
+        type: bool
+        default: false
+        description: C(--vote-use-quic) of a validator.
+      agave_dist_disable_multicast_shred_check:
+        type: bool
+        default: false
+        description: Renders C(--disable-multicast-shred-check).
+      agave_dist_get_accounts_state_enabled:
+        type: bool
+        default: false
+        description: Renders C(--enable-get-accounts-state), a flag of some forks.
+      agave_dist_maximum_full_snapshots_to_retain:
+        type: str
+        default: ''
+        description: C(--maximum-full-snapshots-to-retain). Empty renders nothing.
+      agave_dist_maximum_incremental_snapshots_to_retain:
+        type: str
+        default: ''
+        description: C(--maximum-incremental-snapshots-to-retain). Empty renders nothing.
+      agave_dist_minimal_snapshot_download_speed:
+        type: str
+        default: ''
+        description: C(--minimal-snapshot-download-speed). Empty renders nothing.
+      agave_dist_index_program_id_enabled:
+        type: bool
+        default: false
+        description: C(--account-index program-id), needed by getProgramAccounts. About 20 GB of memory.
+      agave_dist_index_spl_token_mint_enabled:
+        type: bool
+        default: false
+        description: C(--account-index spl-token-mint). About 10 GB of memory.
+      agave_dist_index_spl_token_owner_enabled:
+        type: bool
+        default: false
+        description: C(--account-index spl-token-owner), needed by getTokenAccountsByOwner. About 60 GB of memory.
+      agave_dist_xdp_enabled:
+        type: bool
+        default: true
+        description: With O(agave_dist_xdp_cpu_cores) set, false renders C(--no-xdp) instead of the XDP flags.
+      agave_dist_xdp_cpu_cores:
+        type: str
+        default: ''
+        description: C(--xdp-cpu-cores) (C(--experimental-retransmit-xdp-cpu-cores) before 4.1). Empty renders no XDP flag.
+      agave_dist_xdp_interface:
+        type: str
+        default: "{{ solana_xdp_interface | default('') }}"
+        description: C(--xdp-interface). The default is the shared variable C(solana_xdp_interface).
+      agave_dist_xdp_zero_copy:
+        type: bool
+        default: false
+        description: Renders C(--xdp-zero-copy).
+      agave_dist_ufw_enabled:
+        type: bool
+        default: true
+        description: Installs a ufw application profile C(agave) and allows it.
+      agave_dist_ufw_ports:
+        type: list
+        elements: str
+        default:
+          - 8000:8050/udp
+        description: Ports of the ufw profile, in ufw syntax.
+      agave_dist_jito_config:
+        type: dict
+        default: "{{ solana_jito_config | default({}) }}"
+        description:
+          - Tip programs of a Jito client, keys C(tip_payment_program_pubkey), C(tip_distribution_program_pubkey), C(merkle_root_upload_authority).
+          - Set, it renders the tip flags, C(--block-engine-url) and C(--shred-receiver-address).
+          - The default is the shared variable C(solana_jito_config).
+      agave_dist_jito_commission_bps:
+        type: int
+        default: "{{ solana_jito_commission_bps | default(0) }}"
+        description: C(--commission-bps). The default is the shared variable C(solana_jito_commission_bps).
+      agave_dist_block_engine_url:
+        type: str
+        default: "{{ solana_block_engine_url | default('') }}"
+        description: C(--block-engine-url) of a Jito client. The default is the shared variable C(solana_block_engine_url).
+      agave_dist_relayer_url:
+        type: str
+        default: "{{ solana_relayer_url | default('') }}"
+        description:
+          - C(--relayer-url) of a validator, or C(--remote-tpu-url) of the Harmonic scheduler.
+          - The default is the shared variable C(solana_relayer_url).
+      agave_dist_bam_url:
+        type: str
+        default: "{{ solana_bam_url | default('') }}"
+        description: C(--bam-url) of a validator. The default is the shared variable C(solana_bam_url).
+      agave_dist_shred_receiver_addresses:
+        type: list
+        elements: str
+        default: "{{ solana_shred_receiver_addresses | default([]) }}"
+        description: C(--shred-receiver-address) of a Jito client. The default is the shared variable C(solana_shred_receiver_addresses).
+      agave_dist_harmonic_scheduler_enabled:
+        type: bool
+        default: false
+        description: Runs harmonic-scheduler next to the validator, for builds that ship it. Off removes it.
+      agave_dist_harmonic_scheduler_strategy:
+        type: str
+        default: "{{ solana_harmonic_scheduler_strategy | default('fba') }}"
+        choices:
+          - fifo
+          - fba
+          - mrev
+        description: C(--strategy) of the scheduler. The default is the shared variable C(solana_harmonic_scheduler_strategy), or C(fba).
+      agave_dist_harmonic_scheduler_num_workers:
+        type: int
+        default: 8
+        description: C(--num-workers) of the scheduler.
+      agave_dist_harmonic_tip_flags_on_validator:
+        type: bool
+        default: "{{ agave_dist_version | length > 0 and agave_dist_version is version('4.4', '>=') }}"
+        description: The tip flags go to agave-validator instead of the scheduler. True from version 4.4.
+      agave_dist_tpu_proxy_addresses:
+        type: list
+        elements: str
+        default: []
+        description: C(--tpu-proxy-address) of a validator, a flag of some forks.
+      agave_dist_leader_transaction_forwarder_address:
+        type: str
+        default: ''
+        description: C(--leader-transaction-forwarder-address) of a validator, a flag of some forks.
+      agave_dist_searcher_grpc_bind:
+        type: str
+        default: ''
+        description: C(--searcher-grpc-bind) of a validator, a flag of some forks. Set, the role writes the two searcher keys.
+      agave_dist_searcher_signing_key_pem:
+        type: str
+        default: ''
+        description: Searcher signing key (PEM).
+      agave_dist_searcher_verifying_key_pem:
+        type: str
+        default: ''
+        description: Searcher verifying key (PEM).
+      agave_dist_searcher_signing_key_file:
+        type: str
+        default: searcher-signing.pem
+        description: File name of the signing key in C(~/.config/agave).
+      agave_dist_searcher_verifying_key_file:
+        type: str
+        default: searcher-verifying.pem
+        description: File name of the verifying key in C(~/.config/agave).
+      agave_dist_allowed_searchers:
+        type: list
+        elements: str
+        default: []
+        description: C(--allowed-searcher), with O(agave_dist_searcher_grpc_bind).
+      agave_dist_block_production_schedule_interval_millis:
+        type: str
+        default: ''
+        description: C(--block-production-schedule-interval-millis) of a validator. Empty renders nothing.
+      agave_dist_block_production_pacing_fill_time_millis:
+        type: str
+        default: ''
+        description: C(--block-production-pacing-fill-time-millis) of a validator. Empty renders nothing.
+      agave_dist_poh_target_ns_per_tick:
+        type: str
+        default: ''
+        description: C(--poh-target-ns-per-tick) of a validator. Empty renders nothing.
+      agave_dist_yellowstone_enabled:
+        type: bool
+        default: false
+        description: Installs the Yellowstone gRPC geyser plugin. Off removes it.
+      agave_dist_yellowstone_version:
+        type: str
+        default: ''
+        description: Plugin release, such as C(10.0.1+solana.3.0.6).
+      agave_dist_yellowstone_download_url:
+        type: str
+        default: "https://github.com/rpcpool/yellowstone-grpc/releases/download/v{{ agave_dist_yellowstone_version | urlencode }}/libyellowstone_grpc_geyser.so"
+        description: Download URL of the plugin.
+      agave_dist_yellowstone_checksum:
+        type: str
+        default: ''
+        description: Checksum of the plugin download. Required unless O(agave_dist_yellowstone_binary_src) is set.
+      agave_dist_yellowstone_binary_src:
+        type: str
+        default: ''
+        description: Plugin on the controller, instead of the download.
+      agave_dist_grpc_bind_address:
+        type: str
+        default: 0.0.0.0
+        description: Listen address of the plugin.
+      agave_dist_grpc_port:
+        type: int
+        default: "{{ solana_grpc_port | default(10000) }}"
+        description: Listen port of the plugin. The default is the shared variable C(solana_grpc_port), or 10000.
+      agave_dist_grpc_metrics_port:
+        type: int
+        default: 18999
+        description: Prometheus port of the plugin, on 127.0.0.1.
+      agave_dist_grpc_log_level:
+        type: str
+        default: info
+        description: Log level of the plugin.
+      agave_dist_grpc_worker_threads:
+        type: int
+        default: 4
+        description: Tokio worker threads of the plugin.
+      agave_dist_yellowstone_replay_stored_slots:
+        type: int
+        default: 200
+        description: Slots the plugin keeps for replay.
+      agave_dist_yellowstone_x_token:
+        type: raw
+        default: null
+        description: Token clients have to send. null accepts every client.
+      agave_dist_yellowstone_channel_capacity:
+        type: int
+        default: 8388608
+        description: Channel capacity of the plugin.
+      agave_dist_yellowstone_snapshot_client_channel_capacity:
+        type: int
+        default: 50000000
+        description: Snapshot client channel capacity of the plugin.
