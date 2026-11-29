@@ -1,0 +1,56 @@
+---
+- name: Read the explicitly installed packages
+  ansible.builtin.command: pacman -Qeq
+  register: _sys_packages_explicit
+  changed_when: false
+  check_mode: false
+
+- name: Read all installed packages
+  ansible.builtin.command: pacman -Qq
+  register: _sys_packages_all
+  changed_when: false
+  check_mode: false
+
+- name: Compare the installed packages with the lists
+  ansible.builtin.set_fact:
+    _sys_packages_unlisted: "{{ _sys_packages_explicit.stdout_lines | difference(_sys_packages_listed) | sort }}"
+    _sys_packages_missing: "{{ _sys_packages_listed | difference(_sys_packages_all.stdout_lines) | sort }}"
+    _sys_packages_to_remove: >-
+      {{ _sys_packages_explicit.stdout_lines
+         | difference(_sys_packages_listed)
+         | difference(sys_packages_enforce_keep)
+         | reject('match', sys_packages_enforce_keep_regex if sys_packages_enforce_keep_regex | length > 0 else '(?!)')
+         | sort }}
+  vars:
+    _sys_packages_aur: "{{ sys_packages_aur_install + sys_packages_aur_install_extra }}"
+    # What aur.yaml installs counts as listed.
+    _sys_packages_listed: >-
+      {{ sys_packages_install + sys_packages_install_extra + _sys_packages_aur
+         + (['base-devel', 'git', 'yay'] if _sys_packages_aur | length > 0 else []) }}
+
+- name: Report the difference
+  ansible.builtin.debug:
+    msg:
+      installed_but_not_listed: "{{ _sys_packages_unlisted }}"
+      listed_but_not_installed: "{{ _sys_packages_missing }}"
+      removed_by_enforce: "{{ _sys_packages_to_remove }}"
+  when: _sys_packages_unlisted | length > 0 or _sys_packages_missing | length > 0
+
+- name: Stop when enforce would remove too many packages
+  ansible.builtin.fail:
+    msg: >-
+      Enforce would remove {{ _sys_packages_to_remove | length }} packages, more than
+      sys_packages_enforce_max_removals ({{ sys_packages_enforce_max_removals }}):
+      {{ _sys_packages_to_remove | join(', ') }}. List the ones to keep, or raise the
+      limit for this run.
+  when:
+    - sys_packages_enforce_enabled
+    - _sys_packages_to_remove | length > sys_packages_enforce_max_removals | int
+
+- name: Remove the packages that are not listed
+  community.general.pacman:
+    name: "{{ _sys_packages_to_remove }}"
+    state: absent
+  when:
+    - sys_packages_enforce_enabled
+    - _sys_packages_to_remove | length > 0

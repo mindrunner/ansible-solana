@@ -1,0 +1,47 @@
+---
+- name: Check that there is an account to build the AUR packages
+  ansible.builtin.assert:
+    that:
+      - sys_packages_aur_user | length > 0
+      - sys_packages_aur_user != 'root'
+    fail_msg: makepkg refuses to run as root. Set sys_packages_aur_user to an unprivileged account.
+    quiet: true
+
+# yay calls sudo pacman as that account and has no way to pass a password.
+- name: Let the build account run pacman without a password
+  ansible.builtin.copy:
+    dest: "{{ sys_packages_aur_sudoers_file }}"
+    content: "{{ sys_packages_aur_user }} ALL=(ALL) NOPASSWD: /usr/bin/pacman\n"
+    owner: root
+    group: root
+    mode: "0440"
+    validate: visudo -cf %s
+
+- name: Install the build tools
+  community.general.pacman:
+    name: [base-devel, git]
+    state: present
+
+- name: Install yay
+  kewlfft.aur.aur:
+    name: yay
+    use: makepkg
+    state: present
+  become: true
+  become_user: "{{ sys_packages_aur_user }}"
+
+- name: Install the AUR packages
+  kewlfft.aur.aur:
+    name: "{{ sys_packages_aur_install + sys_packages_aur_install_extra }}"
+    use: yay
+    state: present
+  become: true
+  become_user: "{{ sys_packages_aur_user }}"
+
+- name: Upgrade the AUR packages
+  kewlfft.aur.aur:
+    upgrade: true
+    use: yay
+  become: true
+  become_user: "{{ sys_packages_aur_user }}"
+  when: sys_packages_upgrade_enabled

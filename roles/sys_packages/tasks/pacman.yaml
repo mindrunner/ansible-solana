@@ -47,3 +47,11 @@
     update_cache: true
     upgrade: true
   when: sys_packages_upgrade_enabled
+
+- name: Manage the AUR packages
+  ansible.builtin.include_tasks: aur.yaml
+  when: (sys_packages_aur_install + sys_packages_aur_install_extra) | length > 0
+
+- name: Compare the installed packages with the lists
+  ansible.builtin.include_tasks: drift.yaml
+  when: sys_packages_drift_report_enabled or sys_packages_enforce_enabled
