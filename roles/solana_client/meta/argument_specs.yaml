@@ -1,0 +1,8 @@
+---
+argument_specs:
+  main:
+    short_description: Checks which Solana client a host runs
+    description:
+      - Fails when the shared variable C(solana_client) is set to anything but V(agave) or V(firedancer).
+      - The role has no variables of its own.
+    options: {}

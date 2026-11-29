@@ -1,0 +1,7 @@
+---
+- name: Check the client selection
+  ansible.builtin.assert:
+    that:
+      - solana_client | default('agave') in ['agave', 'firedancer']
+    fail_msg: "solana_client has to be agave or firedancer, not {{ solana_client | default('') }}"
+    quiet: true
