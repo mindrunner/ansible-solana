@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.3 (2026-11-29)
 
 - `sys_packages`: on Arch Linux the role installs AUR packages with yay (`sys_packages_aur_install`), reports packages that are installed but not listed (`sys_packages_drift_report_enabled`) and on request removes them (`sys_packages_enforce_enabled`). The collection now depends on `kewlfft.aur`.
 
