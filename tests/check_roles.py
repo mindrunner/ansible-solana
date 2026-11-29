@@ -11,7 +11,7 @@ ROLES = pathlib.Path(__file__).resolve().parent.parent / "roles"
 FILES = ("README.md", "meta/main.yaml", "meta/argument_specs.yaml", "tasks/main.yaml")
 HEADINGS = ("## Requirements", "## Variables", "## Example")
 PREFIXES = ("sys_", "ops_", "app_")
-UNPREFIXED = ("solana_common",)
+UNPREFIXED = ("solana_common", "solana_client")
 UNIT_MODULES = ("ansible.builtin.systemd_service", "ansible.builtin.systemd", "ansible.builtin.service")
 
 

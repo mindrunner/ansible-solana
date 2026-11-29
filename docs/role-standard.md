@@ -53,7 +53,7 @@ A role name starts with a prefix that says what the role manages.
 | `ops_` | Tooling around a running node: exporters, watchdogs, timers, housekeeping | `ops_sol_balance` |
 | `app_` | A service or tool that is installed and configured | `app_validator_ha` |
 
-`solana_common` is the one exception. It prepares a host for any Solana client.
+`solana_common` and `solana_client` are the exceptions. They are about the client as a whole: `solana_common` prepares a host for any Solana client, `solana_client` checks which client a host runs.
 
 ### Variables
 
