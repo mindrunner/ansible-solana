@@ -1,0 +1,14 @@
+#!/bin/bash
+# Managed by Ansible, do not edit.
+
+status=0
+{{ firedancer_dist_binary }} configure fini all --config /home/{{ firedancer_dist_user }}/.config/firedancer/config.toml || status=$?
+
+{% if firedancer_dist_disabled_cpus | default([]) | length > 0 %}
+# Re-enable CPUs
+{% for cpu in firedancer_dist_disabled_cpus %}
+echo 1 | sudo tee /sys/devices/system/cpu/cpu{{ cpu }}/online
+{% endfor %}
+{% endif %}
+
+exit "$status"

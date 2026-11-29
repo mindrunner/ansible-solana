@@ -1,0 +1,20 @@
+#!/bin/bash
+# Managed by Ansible, do not edit.
+INSTALL_ROOT="${HOME}/.local/share/solana/install"
+ACTIVE="${INSTALL_ROOT}/active_release"
+
+if [[ -L "${ACTIVE}" ]] || [[ -e "${ACTIVE}" ]]; then
+  resolved=$(readlink -f "${ACTIVE}" 2>/dev/null || true)
+  if [[ -n "${resolved}" ]]; then
+    mod_tag=$(basename "$(dirname "${resolved}")")
+    echo "Installed mod: ${mod_tag}"
+  else
+    echo "Installed mod: (could not resolve ${ACTIVE})"
+  fi
+else
+  echo "Installed mod: (no active release at ${ACTIVE})"
+fi
+echo ""
+
+agave-validator --version
+firedancer version

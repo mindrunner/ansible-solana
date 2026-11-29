@@ -1,0 +1,41 @@
+#!/bin/bash
+# Managed by Ansible, do not edit.
+# Wait for firedancer to be ready before starting fd_grpc_geyser
+# This script is called by fd-grpc.service as ExecStartPre
+
+set -euo pipefail
+
+TIMEOUT=${FD_GRPC_WAIT_TIMEOUT:-300}  # Default 5 minutes
+INTERVAL=${FD_GRPC_WAIT_INTERVAL:-5}  # Check every 5 seconds
+STARTUP_DELAY=${FD_GRPC_STARTUP_DELAY:-30}  # Wait 30 seconds after firedancer starts
+
+echo "Waiting for firedancer to be ready..."
+
+# Wait for firedancer.service to be active
+elapsed=0
+while [[ $elapsed -lt $TIMEOUT ]]; do
+  if systemctl is-active --quiet firedancer.service; then
+    echo "firedancer.service is active"
+    break
+  fi
+  echo "Waiting for firedancer.service to become active... (${elapsed}s/${TIMEOUT}s)"
+  sleep "$INTERVAL"
+  elapsed=$((elapsed + INTERVAL))
+done
+
+if ! systemctl is-active --quiet firedancer.service; then
+  echo "Error: Timeout waiting for firedancer.service to become active" >&2
+  exit 1
+fi
+
+# Give firedancer time to start processing blocks
+echo "Waiting ${STARTUP_DELAY}s for firedancer to start processing blocks..."
+sleep "$STARTUP_DELAY"
+
+# Verify firedancer is still running
+if ! systemctl is-active --quiet firedancer.service; then
+  echo "Error: firedancer.service stopped during startup delay" >&2
+  exit 1
+fi
+
+echo "firedancer appears ready, starting fd_grpc_geyser"

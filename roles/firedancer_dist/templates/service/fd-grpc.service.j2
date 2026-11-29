@@ -1,0 +1,20 @@
+# Managed by Ansible, do not edit.
+[Unit]
+Description=Firedancer gRPC (fd-yellowstone)
+After=firedancer.service
+Requires=firedancer.service
+PartOf=firedancer.service
+
+[Service]
+Type=simple
+Restart=always
+RestartSec=5
+User={{ firedancer_dist_user }}
+Group={{ firedancer_dist_user }}
+WorkingDirectory=/home/{{ firedancer_dist_user }}/
+Environment="PATH=/bin:/usr/bin:/home/{{ firedancer_dist_user }}/.local/bin:/home/{{ firedancer_dist_user }}/.local/share/solana/install/active_release/bin"
+ExecStartPre=/home/{{ firedancer_dist_user }}/.local/bin/fd-grpc-wait.sh
+ExecStart=/home/{{ firedancer_dist_user }}/.local/share/solana/install/active_release/bin/fd_grpc_geyser --port {{ firedancer_dist_grpc_port }}
+
+[Install]
+WantedBy=multi-user.target

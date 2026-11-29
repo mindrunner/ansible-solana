@@ -1,0 +1,134 @@
+---
+firedancer_dist_state: "{{ 'present' if (solana_client | default('agave')) == 'firedancer' else 'absent' }}"
+firedancer_dist_user: "{{ solana_user | default('sol') }}"
+
+# A build from the artifact store of build_sol, such as v1.0.0-firedancer-znver5.
+firedancer_dist_version: "{{ solana_firedancer_version | default('') }}"
+# Name of the binary in the build. A build of the firedancer-dev target sets
+# firedancer-dev; the role links it as firedancer.
+firedancer_dist_binary: firedancer
+
+firedancer_dist_validator_mode: "{{ solana_validator_mode | default(false) }}"
+firedancer_dist_ledger_dir: "{{ solana_ledger_dir | default('/mnt/ledger') }}"
+firedancer_dist_snapshots_dir: "{{ solana_snapshots_dir | default('/mnt/snapshots') }}"
+firedancer_dist_accounts_dirs: "{{ solana_accounts_dirs | default([]) }}"
+firedancer_dist_tower_dir: "{{ solana_tower_dir | default(firedancer_dist_ledger_dir) }}"
+
+firedancer_dist_entrypoints: "{{ solana_entrypoints | default([]) }}"
+firedancer_dist_genesis_config: "{{ solana_genesis_config | default({}) }}"
+# accounts.max_accounts of the network profile (testnet.toml, mainnet.toml).
+firedancer_dist_max_accounts: 0
+
+firedancer_dist_vote_account: "{{ solana_vote_account | default('') }}"
+firedancer_dist_identity_keypair: "{{ solana_identity_keypair | default('') }}"
+firedancer_dist_unstaked_identity_keypair: "{{ solana_unstaked_identity_keypair | default('') }}"
+firedancer_dist_authorized_voter_keypair: "{{ solana_authorized_voter_keypair | default('') }}"
+firedancer_dist_key_fetch_command: "{{ solana_key_fetch_command | default('') }}"
+# Where a validator with key files keeps the staked identity.
+firedancer_dist_identity_keypair_path: /run/solana-keys/staked-identity.json
+firedancer_dist_identity_key_path: >-
+  {{ firedancer_dist_identity_keypair_path
+     if (firedancer_dist_cluster_restart | bool and firedancer_dist_validator_mode | bool
+         and (firedancer_dist_failover_priority | int) == 1
+         and firedancer_dist_key_fetch_command | length == 0)
+     else '/home/' ~ firedancer_dist_user ~ '/.config/agave/unstaked-identity.json' }}
+
+firedancer_dist_cluster_restart: "{{ solana_cluster_restart | default(false) }}"
+firedancer_dist_cluster_restart_slot: "{{ solana_cluster_restart_slot | default(0) }}"
+firedancer_dist_failover_priority: "{{ solana_failover_priority | default(99) }}"
+
+firedancer_dist_rpc_bind_address: "{{ solana_rpc_bind_address | default('127.0.0.1') }}"
+firedancer_dist_rpc_port: "{{ solana_rpc_port | default(8899) }}"
+firedancer_dist_metrics_listen_address: 127.0.0.1
+firedancer_dist_metrics_listen_port: 7999
+firedancer_dist_metrics_config: "{{ solana_metrics_config | default('') }}"
+firedancer_dist_get_snapshot_enabled: "{{ solana_get_snapshot_enabled | default(false) }}"
+firedancer_dist_get_snapshot_path: "{{ solana_get_snapshot_path | default('/usr/local/bin/get-snapshot') }}"
+firedancer_dist_telemetry: true
+firedancer_dist_restart_policy: always
+firedancer_dist_run_args: ""
+
+firedancer_dist_gossip_port: 8001
+firedancer_dist_shred_listen_port: 8003
+firedancer_dist_genesis_download: true
+firedancer_dist_snapshot_source_servers: []
+firedancer_dist_snapshot_gossip_allow_any: false
+
+firedancer_dist_gui_enabled: true
+firedancer_dist_gui_listen_address: 127.0.0.1
+firedancer_dist_gui_port: 80
+firedancer_dist_gui_send_buffer_size_mb: 0
+firedancer_dist_gui_max_http_connections: 0
+firedancer_dist_gui_max_websocket_connections: 0
+
+# [layout] is rendered only when enabled. On small hosts the automatic layout
+# cannot place every tile, so those set the tile counts.
+firedancer_dist_layout_enabled: false
+firedancer_dist_layout_mode: ""
+firedancer_dist_layout_affinity: auto
+firedancer_dist_layout_blocklist_cores: 0h
+firedancer_dist_snapshot_production_enabled: false
+firedancer_dist_net_tile_count: 2
+firedancer_dist_quic_tile_count: 1
+firedancer_dist_resolv_tile_count: 1
+firedancer_dist_verify_tile_count: 6
+firedancer_dist_shred_tile_count: 1
+firedancer_dist_gossvf_tile_count: 2
+firedancer_dist_execle_tile_count: 2
+firedancer_dist_execrp_tile_count: 10
+firedancer_dist_sign_tile_count: 2
+firedancer_dist_snapdc_tile_count: null
+firedancer_dist_snapin_tile_count: null
+
+firedancer_dist_hugetlbfs_max_page_size: ""
+firedancer_dist_max_live_slots: 0
+firedancer_dist_max_fork_width: 0
+firedancer_dist_max_pending_shred_sets: 0
+firedancer_dist_pack_schedule_strategy: ""
+firedancer_dist_disabled_cpus: []
+
+# [net] and [net.xdp]. null renders nothing, so the binary's own default applies.
+firedancer_dist_net_provider: null
+firedancer_dist_net_interface: "{{ solana_xdp_interface | default('') }}"
+firedancer_dist_xdp_mode: null
+firedancer_dist_xdp_zero_copy: null
+firedancer_dist_xdp_native_bond: null
+firedancer_dist_rss_queue_mode: null
+firedancer_dist_xdp_listen_gre: null
+
+firedancer_dist_alpenglow: false
+firedancer_dist_votor_quic_server_listen_port: 8004
+firedancer_dist_votor_quic_client_listen_port: 8005
+
+# The sandbox sets RLIMIT_CORE to 0 for every tile and has an empty mount
+# namespace, so only a pipe handler gets a dump. Any value but disabled
+# installs systemd-coredump.
+firedancer_dist_core_dump: disabled
+firedancer_dist_core_dump_dir: /var/crash
+firedancer_dist_core_dump_process_size_max: 128G
+firedancer_dist_core_dump_max_use: 512G
+
+# Leader shreds also go to these destinations. Retransmit destinations get
+# the shreds of every leader's slots, so they never inherit the leader list.
+firedancer_dist_shred_receiver_addresses: "{{ solana_shred_receiver_addresses | default([]) }}"
+firedancer_dist_shred_retransmit_addresses: []
+
+# [tiles.bundle] of Jito builds and forks, [tiles.bam] of BAM builds.
+firedancer_dist_jito_config: "{{ solana_jito_config | default({}) }}"
+firedancer_dist_jito_commission_bps: "{{ solana_jito_commission_bps | default(0) }}"
+firedancer_dist_block_engine_url: "{{ solana_block_engine_url | default('') }}"
+firedancer_dist_relayer_url: "{{ solana_relayer_url | default('') }}"
+firedancer_dist_bam_url: "{{ solana_bam_url | default('') }}"
+# Harmonic's block mode in [tiles.bundle], for builds that parse it.
+firedancer_dist_harmonic_bundle_enabled: false
+firedancer_dist_harmonic_scheduler_strategy: "{{ solana_harmonic_scheduler_strategy | default('fba') }}"
+
+# fd_grpc_geyser next to the validator, for builds that ship it.
+firedancer_dist_fd_grpc_enabled: false
+firedancer_dist_grpc_port: "{{ solana_grpc_port | default(10000) }}"
+# The geyser tile of builds that have one. It binds the same port as fd_grpc_geyser.
+firedancer_dist_geyser_enabled: false
+firedancer_dist_geyser_listen_address: 127.0.0.1
+firedancer_dist_geyser_listen_port: "{{ firedancer_dist_grpc_port }}"
+firedancer_dist_geyser_max_connections: 16
+firedancer_dist_geyser_send_buffer_size_mb: 64

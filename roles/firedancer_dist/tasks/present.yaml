@@ -1,0 +1,199 @@
+---
+- name: Create the configuration and key directories
+  ansible.builtin.file:
+    path: "/home/{{ firedancer_dist_user }}/.config/{{ item }}"
+    state: directory
+    owner: "{{ firedancer_dist_user }}"
+    group: "{{ firedancer_dist_user }}"
+    mode: "0700"
+  loop:
+    - firedancer
+    - agave
+
+- name: Write the unstaked identity
+  ansible.builtin.copy:
+    content: "{{ firedancer_dist_unstaked_identity_keypair }}"
+    dest: "/home/{{ firedancer_dist_user }}/.config/agave/unstaked-identity.json"
+    owner: "{{ firedancer_dist_user }}"
+    group: "{{ firedancer_dist_user }}"
+    mode: "0600"
+  no_log: true
+  when: firedancer_dist_unstaked_identity_keypair | length > 0
+
+- name: Write the validator keys (key files on the host)
+  when:
+    - firedancer_dist_validator_mode | bool
+    - firedancer_dist_key_fetch_command | length == 0
+  block:
+    - name: Create the directory of the staked identity
+      ansible.builtin.file:
+        path: "{{ firedancer_dist_identity_keypair_path | dirname }}"
+        state: directory
+        owner: "{{ firedancer_dist_user }}"
+        group: "{{ firedancer_dist_user }}"
+        mode: "0700"
+
+    - name: Write the staked identity
+      ansible.builtin.copy:
+        content: "{{ firedancer_dist_identity_keypair }}"
+        dest: "{{ firedancer_dist_identity_keypair_path }}"
+        owner: "{{ firedancer_dist_user }}"
+        group: "{{ firedancer_dist_user }}"
+        mode: "0600"
+      no_log: true
+      when: firedancer_dist_identity_keypair | length > 0
+
+    - name: Write the authorized voter
+      ansible.builtin.copy:
+        content: "{{ firedancer_dist_authorized_voter_keypair }}"
+        dest: "/home/{{ firedancer_dist_user }}/.config/agave/authorized-voter.json"
+        owner: "{{ firedancer_dist_user }}"
+        group: "{{ firedancer_dist_user }}"
+        mode: "0600"
+      no_log: true
+      when: firedancer_dist_authorized_voter_keypair | length > 0
+
+- name: Set up core dumps
+  when: firedancer_dist_core_dump != 'disabled'
+  block:
+    - name: Create the core dump directory
+      ansible.builtin.file:
+        path: "{{ firedancer_dist_core_dump_dir }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "1777"
+
+    - name: Install systemd-coredump
+      ansible.builtin.apt:
+        name: systemd-coredump
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Create the coredump configuration directory
+      ansible.builtin.file:
+        path: /etc/systemd/coredump.conf.d
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Raise the coredump limits for Firedancer
+      ansible.builtin.copy:
+        dest: /etc/systemd/coredump.conf.d/firedancer.conf
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          # Managed by firedancer_dist (firedancer_core_dump != disabled).
+          [Coredump]
+          Storage=external
+          Compress=yes
+          ProcessSizeMax={{ firedancer_dist_core_dump_process_size_max }}
+          ExternalSizeMax={{ firedancer_dist_core_dump_process_size_max }}
+          MaxUse={{ firedancer_dist_core_dump_max_use }}
+
+- name: Write the configuration
+  ansible.builtin.template:
+    src: config/firedancer.config.toml.j2
+    dest: "/home/{{ firedancer_dist_user }}/.config/firedancer/config.toml"
+    owner: "{{ firedancer_dist_user }}"
+    group: "{{ firedancer_dist_user }}"
+    mode: "0644"
+
+- name: Install the start script
+  ansible.builtin.template:
+    src: entrypoint/firedancer-validator.sh.j2
+    dest: "/home/{{ firedancer_dist_user }}/.local/bin/run-node.sh"
+    owner: "{{ firedancer_dist_user }}"
+    group: "{{ firedancer_dist_user }}"
+    mode: "0755"
+
+# Same names as the scripts of agave_dist, so operators type the same command
+# on both clients.
+- name: Install the scripts
+  ansible.builtin.template:
+    src: "bin/{{ item }}.j2"
+    dest: "/home/{{ firedancer_dist_user }}/.local/bin/{{ item }}"
+    owner: "{{ firedancer_dist_user }}"
+    group: "{{ firedancer_dist_user }}"
+    mode: "0755"
+  loop: [fd-init.sh, fd-fini.sh, fd-check.sh, node, stop-node.sh, monitor, version, catchup, cold-start]
+
+- name: Install the wait script of fd_grpc_geyser
+  ansible.builtin.template:
+    src: bin/fd-grpc-wait.sh.j2
+    dest: "/home/{{ firedancer_dist_user }}/.local/bin/fd-grpc-wait.sh"
+    owner: "{{ firedancer_dist_user }}"
+    group: "{{ firedancer_dist_user }}"
+    mode: "0755"
+  when: firedancer_dist_fd_grpc_enabled | bool
+
+# mod-install comes from the role build_sol. It installs the build and makes
+# it the active release; the task reports no change because a restart is
+# up to the operator.
+- name: Install the build from the artifact store
+  ansible.builtin.command:
+    argv:
+      - "/home/{{ firedancer_dist_user }}/.local/bin/mod-install"
+      - "{{ firedancer_dist_version }}"
+      - --force
+  become: true
+  become_user: "{{ firedancer_dist_user }}"
+  changed_when: false
+
+- name: Link the binary as firedancer
+  ansible.builtin.file:
+    src: "{{ firedancer_dist_binary }}"
+    dest: "/home/{{ firedancer_dist_user }}/.local/share/solana/install/releases/{{ firedancer_dist_version }}/solana-release/bin/firedancer"
+    state: link
+  become: true
+  become_user: "{{ firedancer_dist_user }}"
+  when: firedancer_dist_binary != 'firedancer'
+
+- name: Install the unit
+  ansible.builtin.template:
+    src: service/firedancer.service.j2
+    dest: /etc/systemd/system/firedancer.service
+    owner: root
+    group: root
+    mode: "0644"
+  register: _firedancer_dist_unit
+  notify: Reload systemd
+
+- name: Install the unit of fd_grpc_geyser
+  ansible.builtin.template:
+    src: service/fd-grpc.service.j2
+    dest: /etc/systemd/system/fd-grpc.service
+    owner: root
+    group: root
+    mode: "0644"
+  register: _firedancer_dist_grpc_unit
+  notify: Reload systemd
+  when: firedancer_dist_fd_grpc_enabled | bool
+
+- name: Remove the unit of fd_grpc_geyser
+  ansible.builtin.file:
+    path: /etc/systemd/system/fd-grpc.service
+    state: absent
+  notify: Reload systemd
+  when: not (firedancer_dist_fd_grpc_enabled | bool)
+
+- name: Reload systemd
+  ansible.builtin.meta: flush_handlers
+
+# The role does not start the node: a restart is up to the operator.
+- name: Enable the unit
+  ansible.builtin.systemd_service:
+    name: firedancer.service
+    enabled: true
+  when: not ansible_check_mode or not (_firedancer_dist_unit is changed)
+
+- name: Enable the unit of fd_grpc_geyser
+  ansible.builtin.systemd_service:
+    name: fd-grpc.service
+    enabled: true
+  when:
+    - firedancer_dist_fd_grpc_enabled | bool
+    - not ansible_check_mode or not (_firedancer_dist_grpc_unit is changed)

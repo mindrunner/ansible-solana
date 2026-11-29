@@ -1,0 +1,12 @@
+---
+- name: Check the settings
+  ansible.builtin.import_tasks: validate.yaml
+  when: firedancer_dist_state == 'present'
+
+- name: Install and configure Firedancer
+  ansible.builtin.import_tasks: present.yaml
+  when: firedancer_dist_state == 'present'
+
+- name: Remove Firedancer
+  ansible.builtin.import_tasks: absent.yaml
+  when: firedancer_dist_state == 'absent'
