@@ -20,7 +20,9 @@ argument_specs:
       ops_abracadabra_install_dir:
         type: path
         default: /opt/abracadabra
-        description: Directory for the releases. Each version gets its own subdirectory.
+        description: >-
+          Directory for the releases, owned by the role. Each version gets its own
+          subdirectory, and the role removes the subdirectories of other versions.
       ops_abracadabra_wrapper:
         type: path
         default: /usr/local/bin/abracadabra

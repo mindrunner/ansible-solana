@@ -42,3 +42,20 @@
     owner: "{{ ops_abracadabra_user }}"
     group: "{{ ops_abracadabra_group }}"
     mode: "0755"
+
+# The install directory belongs to this role. Each release has its own
+# directory in it, so an update would otherwise leave the old ones behind.
+- name: Look for other releases
+  ansible.builtin.find:
+    paths: "{{ ops_abracadabra_install_dir }}"
+    file_type: directory
+    excludes: "{{ ops_abracadabra_version }}"
+  register: _ops_abracadabra_old_releases
+
+- name: Remove other releases
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: absent
+  loop: "{{ _ops_abracadabra_old_releases.files }}"
+  loop_control:
+    label: "{{ item.path | basename }}"
