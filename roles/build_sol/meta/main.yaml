@@ -1,0 +1,15 @@
+---
+galaxy_info:
+  author: lukas (mindrunner)
+  description: Scripts that build Agave and Firedancer from source and install the builds from an artifact store
+  license: Apache-2.0
+  min_ansible_version: "2.19"
+  platforms:
+    - name: Ubuntu
+      versions:
+        - noble
+        - resolute
+    - name: Debian
+      versions:
+        - trixie
+dependencies: []

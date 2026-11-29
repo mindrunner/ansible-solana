@@ -1,0 +1,63 @@
+---
+# The scripts of earlier versions had the artifact store credentials in them,
+# so a diff of these files would print them.
+- name: Install the build scripts
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "{{ build_sol_build_bin_dir }}/{{ item }}"
+    owner: "{{ build_sol_build_user }}"
+    group: "{{ build_sol_build_user }}"
+    mode: "{{ '0700' if item == 'build-spl-stake-pool' else '0755' }}"
+  diff: false
+  loop:
+    - build-agave
+    - build-firedancer
+    - build-spl-stake-pool
+    - ensure-rust-toolchain
+    - sol-release
+    - cpu-check
+
+- name: Install mod-install for the node account
+  ansible.builtin.template:
+    src: mod-install.j2
+    dest: "{{ build_sol_bin_dir }}/mod-install"
+    owner: "{{ build_sol_user }}"
+    group: "{{ build_sol_user }}"
+    mode: "0755"
+  diff: false
+
+- name: Copy the patch files
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: "{{ build_sol_build_bin_dir }}/{{ item | basename }}"
+    owner: "{{ build_sol_build_user }}"
+    group: "{{ build_sol_build_user }}"
+    mode: "0644"
+  loop: "{{ build_sol_patch_files }}"
+
+- name: Create the local artifact directory
+  ansible.builtin.file:
+    path: "{{ build_sol_local_storage_dir }}"
+    state: directory
+    owner: "{{ build_sol_build_user }}"
+    group: "{{ build_sol_build_user }}"
+    mode: "0755"
+  when: build_sol_storage_mode == 'local'
+
+- name: Put the build scripts on the PATH of the build account
+  ansible.builtin.lineinfile:
+    path: "/home/{{ build_sol_build_user }}/.bashrc"
+    line: 'export PATH="{{ build_sol_build_bin_dir }}:$PATH"'
+    regexp: '^export PATH="{{ build_sol_build_bin_dir }}:'
+    state: present
+    owner: "{{ build_sol_build_user }}"
+    group: "{{ build_sol_build_user }}"
+
+- name: Put mod-install on the PATH of the node account
+  ansible.builtin.lineinfile:
+    path: "/home/{{ build_sol_user }}/.bashrc"
+    line: 'export PATH="{{ build_sol_bin_dir }}:$PATH"'
+    regexp: '^export PATH="{{ build_sol_bin_dir }}:'
+    state: present
+    owner: "{{ build_sol_user }}"
+    group: "{{ build_sol_user }}"

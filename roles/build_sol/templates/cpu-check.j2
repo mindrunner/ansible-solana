@@ -1,0 +1,13 @@
+#!/bin/bash
+# Managed by Ansible, do not edit.
+
+set -euo pipefail
+
+# rustup installs rustc in ~/.cargo/bin; non-login SSH sessions skip ~/.cargo/env
+[[ -f "${HOME}/.cargo/env" ]] && source "${HOME}/.cargo/env"
+
+CPU_ARCH=$(rustc --print target-cpus 2>/dev/null | grep native | sed -n 's/.*(currently \([^)]*\)).*/\1/p')
+
+echo "CPU Architecture: $CPU_ARCH"
+
+

@@ -1,0 +1,9 @@
+---
+- name: Install the build dependencies
+  ansible.builtin.import_tasks: install.yaml
+
+- name: Install the scripts
+  ansible.builtin.import_tasks: scripts.yaml
+
+- name: Write the credentials
+  ansible.builtin.import_tasks: credentials.yaml

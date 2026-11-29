@@ -1,0 +1,54 @@
+#!/bin/bash
+# Managed by Ansible, do not edit.
+set -euo pipefail
+
+# Inputs
+VERSION="$1"
+RELEASE_DIR="${2:-/home/{{ build_sol_build_user }}/temp/dist/solana/install/releases}"
+COMMIT="${3:-85619024446741b999d4b2f82621b153166632d3}"
+CPU_ARCH=$(rustc --print target-cpus 2>/dev/null | grep native | sed -n 's/.*(currently \([^)]*\)).*/\1/p')
+
+# Storage mode configuration
+STORAGE_MODE="{{ build_sol_storage_mode }}"
+LOCAL_DEST="{{ build_sol_local_storage_dir }}"
+UPLOAD_URL="{{ build_sol_upload_url }}"
+UPLOAD_NETRC="/home/{{ build_sol_build_user }}/.config/build_sol/upload.netrc"
+
+# Paths
+SOURCE_DIR="${RELEASE_DIR}/${VERSION}"
+TARGET_FILE="/tmp/${VERSION}.tgz"
+
+[[ -d "$SOURCE_DIR" ]] || {
+  echo "Missing source dir: $SOURCE_DIR" >&2
+  exit 1
+}
+
+# Write version metadata
+cat <<EOF >"${SOURCE_DIR}/solana-release/version.yaml"
+channel: ${VERSION}
+commit: ${COMMIT}
+target: ${CPU_ARCH}-unknown-linux-gnu
+EOF
+
+# Create tarball
+echo "Creating tarball: ${TARGET_FILE}"
+tar -czvf "${TARGET_FILE}" -C "${SOURCE_DIR}" .
+
+# Store or upload based on storage mode
+if [[ "$STORAGE_MODE" == "local" ]]; then
+    echo "Storing artifact locally: ${LOCAL_DEST}/${VERSION}.tgz"
+    mkdir -p "${LOCAL_DEST}"
+    mv "${TARGET_FILE}" "${LOCAL_DEST}/${VERSION}.tgz"
+    echo "Local storage completed: ${VERSION}"
+elif [[ "$STORAGE_MODE" == "remote" ]]; then
+    echo "Uploading artifact to: ${UPLOAD_URL}/$(basename "${TARGET_FILE}")"
+    curl --fail --netrc-file "$UPLOAD_NETRC" \
+         -T "${TARGET_FILE}" \
+         "${UPLOAD_URL}/$(basename "${TARGET_FILE}")"
+    rm "${TARGET_FILE}"
+    echo "Upload completed: ${VERSION}"
+else
+    echo "Error: Unknown storage mode: $STORAGE_MODE" >&2
+    rm "${TARGET_FILE}"
+    exit 1
+fi

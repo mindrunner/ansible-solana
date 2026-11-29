@@ -1,0 +1,3 @@
+{% if _build_sol_netrc_url | length > 0 and _build_sol_netrc_user | length > 0 %}
+machine {{ _build_sol_netrc_url | urlsplit('hostname') }} login {{ _build_sol_netrc_user }} password {{ _build_sol_netrc_password }}
+{% endif %}

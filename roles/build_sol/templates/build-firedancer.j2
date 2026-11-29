@@ -1,0 +1,337 @@
+#!/bin/bash
+# Managed by Ansible, do not edit.
+
+set -euo pipefail
+
+[[ -f "${HOME}/.cargo/env" ]] && source "${HOME}/.cargo/env"
+
+usage() {
+  cat >&2 <<'EOF'
+Usage: build-firedancer <version> <flavor> --agave-version VERSION [options]
+
+Flavors:
+{% for flavor in build_sol_firedancer_flavors %}
+  {{ '%-15s' | format(flavor.name) }} Build the firedancer binary of {{ flavor.repo }}
+{% endfor %}
+  custom          Build a custom repository/ref; requires --repo, --ref, and --binary
+
+Options:
+  --agave-version VERSION  Vanilla Agave base version to bundle (required)
+  --repo URL               Clone from URL instead of flavor default
+  --ref REF                Checkout ref instead of v<VERSION>
+  --binary NAME            firedancer or firedancer-dev (required for custom)
+  --patch FILE             Apply patch file from this script directory (repeatable)
+  --tag-suffix NAME        Add custom suffix to artifact name
+  --cc NAME                C compiler for make (gcc or clang; default: clang)
+  --force                  Allow overwriting an existing target artifact
+
+Examples:
+  build-firedancer 1.0.0 firedancer --agave-version 4.1.0
+  build-firedancer 1.0.0 firedancer --agave-version 4.1.0 --cc gcc
+  build-firedancer 1.0.0 custom --agave-version 4.1.0 --repo https://github.com/example/firedancer --ref my-ref --binary firedancer
+
+The script checks for the required vanilla Agave base artifact and runs
+build-agave <agave_version> vanilla automatically when it is missing.
+EOF
+}
+
+if [[ $# -lt 2 ]]; then
+  usage
+  exit 1
+fi
+
+VERSION_INPUT=$1
+FLAVOR=$2
+shift 2
+
+AGAVE_VERSION=""
+CUSTOM_REPO=""
+CUSTOM_REF=""
+CUSTOM_BINARY=""
+PATCH_FILES=()
+TAG_SUFFIX=""
+FORCE=false
+MAKE_CC="{{ build_sol_firedancer_cc }}"
+
+while [[ $# -gt 0 ]]; do
+  case $1 in
+    --agave-version)
+      AGAVE_VERSION="$2"
+      shift 2
+      ;;
+    --repo)
+      CUSTOM_REPO="$2"
+      shift 2
+      ;;
+    --ref)
+      CUSTOM_REF="$2"
+      shift 2
+      ;;
+    --binary)
+      CUSTOM_BINARY="$2"
+      shift 2
+      ;;
+    --patch)
+      PATCH_FILES+=("$2")
+      shift 2
+      ;;
+    --tag-suffix)
+      TAG_SUFFIX="$2"
+      shift 2
+      ;;
+    --cc)
+      case "$2" in
+        gcc|clang)
+          MAKE_CC="$2"
+          ;;
+        *)
+          echo "Error: --cc must be gcc or clang" >&2
+          exit 1
+          ;;
+      esac
+      shift 2
+      ;;
+    --force)
+      FORCE=true
+      shift
+      ;;
+    *)
+      echo "Error: Unknown option '$1'" >&2
+      usage
+      exit 1
+      ;;
+  esac
+done
+
+if [[ -z "$AGAVE_VERSION" ]]; then
+  echo "Error: --agave-version is required" >&2
+  usage
+  exit 1
+fi
+
+AGAVE_VERSION="${AGAVE_VERSION#v}"
+VERSION="${VERSION_INPUT#v}"
+VERSION_TAG="v${VERSION}"
+CHECKOUT_REF="${CUSTOM_REF:-$VERSION_TAG}"
+GIT_URL=""
+MAKE_TARGET=""
+MAIN_BINARY=""
+
+case "$FLAVOR" in
+{% for flavor in build_sol_firedancer_flavors %}
+  {{ flavor.name }})
+    GIT_URL="{{ flavor.repo }}"
+    MAKE_TARGET="firedancer"
+    MAIN_BINARY="firedancer"
+    ;;
+{% endfor %}
+  custom)
+    if [[ -z "$CUSTOM_REPO" ]] || [[ -z "$CUSTOM_REF" ]] || [[ -z "$CUSTOM_BINARY" ]]; then
+      echo "Error: custom flavor requires --repo, --ref, and --binary" >&2
+      exit 1
+    fi
+    case "$CUSTOM_BINARY" in
+      firedancer|firedancer-dev)
+        ;;
+      *)
+        echo "Error: --binary must be firedancer or firedancer-dev" >&2
+        exit 1
+        ;;
+    esac
+    GIT_URL="$CUSTOM_REPO"
+    MAKE_TARGET="$CUSTOM_BINARY"
+    MAIN_BINARY="$CUSTOM_BINARY"
+    ;;
+  *)
+    echo "Error: Unknown flavor '$FLAVOR'" >&2
+    echo "Available flavors: {{ (build_sol_firedancer_flavors | map(attribute='name') | list + ['custom']) | join(', ') }}" >&2
+    exit 1
+    ;;
+esac
+
+if [[ -n "$CUSTOM_REPO" && "$FLAVOR" != "custom" ]]; then
+  GIT_URL="$CUSTOM_REPO"
+fi
+
+# --binary is required for custom (applied above). Every flavor builds the
+# firedancer binary, so for named flavors it is only validated.
+if [[ -n "$CUSTOM_BINARY" && "$FLAVOR" != "custom" && "$CUSTOM_BINARY" != "firedancer" ]]; then
+  echo "Error: --binary must be firedancer" >&2
+  exit 1
+fi
+
+FD_BUILD_DIR="build/native/${MAKE_CC}/bin"
+
+CPU_ARCH=$(rustc --print target-cpus 2>/dev/null | grep native | sed -n 's/.*(currently \([^)]*\)).*/\1/p')
+
+# Auto-generate tag suffix from patch names if patches used but no suffix provided
+{% raw %}
+if [[ ${#PATCH_FILES[@]} -gt 0 && -z "$TAG_SUFFIX" ]]; then
+  PATCH_HASH=$(printf '%s\n' "${PATCH_FILES[@]}" | sort | md5sum | cut -c1-6)
+  TAG_SUFFIX="p${PATCH_HASH}"
+fi
+{% endraw %}
+
+TAG="v${VERSION}-${FLAVOR}${TAG_SUFFIX:+-$TAG_SUFFIX}-${CPU_ARCH}"
+BASE_TAG="v${AGAVE_VERSION}-agave-${CPU_ARCH}"
+
+STORAGE_MODE="{{ build_sol_storage_mode }}"
+LOCAL_DEST="{{ build_sol_local_storage_dir }}"
+REMOTE_BASE_URL="{{ build_sol_download_url }}"
+DOWNLOAD_NETRC="/home/{{ build_sol_build_user }}/.config/build_sol/download.netrc"
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+deterministic_git_commit() {
+  local message="$1"
+
+  GIT_AUTHOR_NAME="Build Bot" \
+  GIT_AUTHOR_EMAIL="build@example.invalid" \
+  GIT_COMMITTER_NAME="Build Bot" \
+  GIT_COMMITTER_EMAIL="build@example.invalid" \
+  GIT_AUTHOR_DATE="1970-01-01T00:00:00Z" \
+  GIT_COMMITTER_DATE="1970-01-01T00:00:00Z" \
+    git -c commit.gpgsign=false commit -m "$message"
+}
+
+commit_build_patch() {
+  local patch_path="$1"
+  local patch_name="$2"
+  local patch_index="$3"
+  local patch_sha
+
+  patch_sha=$(sha256sum "$patch_path" | awk '{print $1}')
+
+  git add -A
+  if git diff --cached --quiet; then
+    echo "Patch produced no staged changes: $patch_name" >&2
+    exit 1
+  fi
+
+  deterministic_git_commit "$(printf 'Apply build patch %02d: %s\n\nPatch-SHA256: %s' "$patch_index" "$patch_name" "$patch_sha")"
+}
+
+artifact_exists() {
+  local tag="$1"
+  if [[ "$STORAGE_MODE" == "local" ]]; then
+    [[ -f "${LOCAL_DEST}/${tag}.tgz" ]]
+  elif [[ "$STORAGE_MODE" == "remote" ]]; then
+    curl --fail --silent --head --netrc-file "$DOWNLOAD_NETRC" "${REMOTE_BASE_URL}/${tag}.tgz" >/dev/null
+  else
+    echo "Error: Unknown storage mode: $STORAGE_MODE" >&2
+    exit 1
+  fi
+}
+
+ensure_agave_base() {
+  if artifact_exists "$BASE_TAG"; then
+    echo "Agave base artifact exists: $BASE_TAG"
+    return 0
+  fi
+
+  echo "Agave base artifact missing: $BASE_TAG"
+  echo "Building vanilla Agave base: $AGAVE_VERSION"
+  "$SCRIPT_DIR/build-agave" "$AGAVE_VERSION" vanilla
+
+  if ! artifact_exists "$BASE_TAG"; then
+    echo "Error: Agave base artifact is still missing after build: $BASE_TAG" >&2
+    exit 1
+  fi
+}
+
+if artifact_exists "$TAG" && [[ "$FORCE" != "true" ]]; then
+  echo "SKIP: artifact already exists: $TAG (use --force to rebuild)"
+  exit 0
+fi
+
+ensure_agave_base
+
+TMPDIR=$(mktemp -d)
+RELEASE_TMPDIR=$(mktemp -d)
+trap 'rm -rf "$TMPDIR" "$RELEASE_TMPDIR"' EXIT
+
+REPO_DIR="$TMPDIR/firedancer"
+RELEASE_DIR="$RELEASE_TMPDIR/releases"
+
+echo "Building Firedancer-family artifact:"
+echo "  Version: v$VERSION"
+echo "  Flavor: $FLAVOR"
+echo "  Agave base: $BASE_TAG"
+echo "  Repository: $GIT_URL"
+echo "  Checkout ref: $CHECKOUT_REF"
+echo "  CPU Architecture: $CPU_ARCH"
+echo "  Compiler: $MAKE_CC"
+echo "  Build dir: $FD_BUILD_DIR"
+echo "  Main binary: $MAIN_BINARY"
+echo "  Artifact Tag: $TAG"
+if [[ "$FORCE" == "true" ]]; then
+  echo "  Force overwrite: yes"
+fi
+{% raw %}
+if [[ ${#PATCH_FILES[@]} -gt 0 ]]; then
+  echo "  Patches: ${PATCH_FILES[*]}"
+fi
+{% endraw %}
+
+echo "Cloning repository..."
+# Checkout the requested ref BEFORE the first submodule init. Firedancer
+# forks move the agave submodule URL between branches (one fork's default
+# branch pinned its own agave fork while a release tag pinned
+# firedancer-io/agave). `git clone --recursive` registers the
+# default branch's URL and `git submodule update` keeps using it after
+# checkout, so it asks the wrong remote for the new gitlink SHA and
+# GitHub answers `upload-pack: not our ref`. `git submodule sync` after
+# checkout re-reads .gitmodules from the requested ref.
+git clone --no-recurse-submodules "$GIT_URL" "$REPO_DIR"
+cd "$REPO_DIR"
+
+git -c fetch.recurseSubmodules=no fetch --all --tags
+git checkout "$CHECKOUT_REF"
+
+git submodule sync --recursive
+git submodule update --init --recursive --checkout
+git submodule foreach --recursive git reset --hard
+git submodule foreach --recursive git clean -fd
+
+PATCH_INDEX=1
+for PATCH in "${PATCH_FILES[@]}"; do
+  echo "Applying patch: $PATCH"
+  if ! patch -p1 < "$SCRIPT_DIR/$PATCH"; then
+    echo "Failed to apply patch: $PATCH" >&2
+    exit 1
+  fi
+  commit_build_patch "$SCRIPT_DIR/$PATCH" "$PATCH" "$PATCH_INDEX"
+  PATCH_INDEX=$((PATCH_INDEX + 1))
+done
+
+COMMIT=$(git rev-parse HEAD)
+
+"$SCRIPT_DIR/ensure-rust-toolchain" "$REPO_DIR"
+
+echo "Building firedancer (make target: $MAKE_TARGET, CC=$MAKE_CC)..."
+FD_AUTO_INSTALL_PACKAGES=1 ./deps.sh </dev/null
+if [[ -f config/extra/with-openssl.mk && ! -f opt/lib/libssl.a ]]; then
+  echo "Error: deps.sh did not install OpenSSL (opt/lib/libssl.a missing); the bundle and event tiles need it" >&2
+  exit 1
+fi
+CC="$MAKE_CC" make -j BUILDDIR="native/${MAKE_CC}" "$MAKE_TARGET"
+
+mkdir -p "$RELEASE_DIR/$TAG"
+
+echo "Downloading agave base binaries: $BASE_TAG"
+curl --fail --netrc-file "$DOWNLOAD_NETRC" -o "$TMPDIR/${BASE_TAG}.tgz" "$REMOTE_BASE_URL/${BASE_TAG}.tgz"
+tar -xzf "$TMPDIR/${BASE_TAG}.tgz" -C "$RELEASE_DIR/$TAG/"
+
+echo "Copying binaries to release..."
+FD_BINARY="${FD_BUILD_DIR}/${MAIN_BINARY}"
+if [[ ! -f "$FD_BINARY" ]]; then
+  echo "Error: expected binary not found after build: $FD_BINARY (CC=$MAKE_CC)" >&2
+  exit 1
+fi
+cp "$FD_BINARY" "$RELEASE_DIR/$TAG/solana-release/bin/"
+echo "  Included: $MAIN_BINARY"
+
+"$SCRIPT_DIR/sol-release" "$TAG" "$RELEASE_DIR" "$COMMIT"
+
+echo "Build completed successfully!"
+echo "Temporary release directory will be cleaned up automatically."
