@@ -92,6 +92,9 @@ exec agave-validator \
   --full-rpc-api \
 {% endif %}
   --rpc-port {{ agave_dist_rpc_port | default(8899) }} \
+{% if agave_dist_rpc_blocking_threads | int > 0 %}
+  --rpc-blocking-threads {{ agave_dist_rpc_blocking_threads }} \
+{% endif %}
 {% if agave_dist_rpc_transaction_history_enabled | default(false) %}
   --enable-rpc-transaction-history \
 {% endif %}
