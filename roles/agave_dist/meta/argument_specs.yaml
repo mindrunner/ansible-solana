@@ -155,6 +155,10 @@ argument_specs:
         type: int
         default: "{{ solana_rpc_port | default(8899) }}"
         description: RPC port. The default is the shared variable C(solana_rpc_port), or 8899.
+      agave_dist_rpc_blocking_threads:
+        type: int
+        default: 0
+        description: Threads of the RPC blocking pool (C(--rpc-blocking-threads)). 0 leaves the flag out, so Agave uses its own default.
       agave_dist_rpc_private:
         type: bool
         default: true

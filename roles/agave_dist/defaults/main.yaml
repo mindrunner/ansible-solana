@@ -39,6 +39,7 @@ agave_dist_failover_priority: "{{ solana_failover_priority | default(99) }}"
 
 agave_dist_rpc_bind_address: "{{ solana_rpc_bind_address | default('127.0.0.1') }}"
 agave_dist_rpc_port: "{{ solana_rpc_port | default(8899) }}"
+agave_dist_rpc_blocking_threads: 0
 agave_dist_rpc_private: true
 agave_dist_rpc_full_api: true
 agave_dist_rpc_transaction_history_enabled: false

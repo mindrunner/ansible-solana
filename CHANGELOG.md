@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `agave_dist`: `agave_dist_rpc_blocking_threads` sets `--rpc-blocking-threads`. 0, the default, leaves the flag out.
+
 ## 0.2.0 (2026-11-29)
 
 - The 36 general server roles and the `disk_layout` filter plugin moved to the new collection `mindrunner.linux` (https://github.com/mindrunner/ansible-linux): `app_caddy`, `app_envoy`, `app_redis_local`, `ops_alloy`, `ops_cadvisor`, `ops_dns`, `ops_exposure_scan`, `ops_kernel_build`, `ops_telegraf` and every `sys_` role except `sys_shred_fwd`. Call them as `mindrunner.linux.<role>`. This collection keeps the 23 Solana roles and no longer depends on `ansible.posix`, `artis3n.tailscale`, `community.crypto` and `kewlfft.aur`.
