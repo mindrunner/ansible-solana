@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.1 (2026-11-30)
 
 - `agave_dist`: `agave_dist_rpc_blocking_threads` sets `--rpc-blocking-threads`. 0, the default, leaves the flag out.
 
