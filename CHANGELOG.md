@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `app_doublezero`: after a successful publisher rewards registration the staged identity keypair is wiped again. The registration block was conditioned on "not registered yet", Ansible evaluates that condition for the always section too, and after the registration it was false, so the wipe was skipped and the keypair stayed in `/dev/shm`.
+
 ## 0.2.2 (2026-11-30)
 
 - `app_doublezero`: the publisher rewards use the commands of doublezero-solana 0.6 (`feeds publisher-rewards status --json` and `configure`; 0.6 dropped `shreds ... show`), parse the status as JSON and go through `app_doublezero_solana_rpc_url` (default `solana_rpc_url`) instead of the public mainnet endpoint.
