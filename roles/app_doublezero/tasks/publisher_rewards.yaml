@@ -24,10 +24,16 @@
     - not _app_doublezero_rewards_configured | bool
   changed_when: true
 
+# Decided once before the block: the block's condition is evaluated again for
+# every task in it, the always section included, and the registration flips
+# _app_doublezero_rewards_configured to true. A condition on that fact would
+# skip the wipe and leave the identity keypair on tmpfs.
+- name: Decide whether to register the publisher rewards
+  ansible.builtin.set_fact:
+    _app_doublezero_rewards_register: "{{ not ansible_check_mode and not (_app_doublezero_rewards_configured | bool) }}"
+
 - name: Register the publisher rewards
-  when:
-    - not ansible_check_mode
-    - not _app_doublezero_rewards_configured | bool
+  when: _app_doublezero_rewards_register | bool
   block:
     - name: Stage the identity keypair
       ansible.builtin.include_tasks: stage_identity.yaml
