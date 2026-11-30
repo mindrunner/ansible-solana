@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.3 (2026-11-30)
 
 - `app_doublezero`: after a successful publisher rewards registration the staged identity keypair is wiped again. The registration block was conditioned on "not registered yet", Ansible evaluates that condition for the always section too, and after the registration it was false, so the wipe was skipped and the keypair stayed in `/dev/shm`.
 
