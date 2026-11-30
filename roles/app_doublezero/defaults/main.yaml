@@ -21,6 +21,7 @@ app_doublezero_publisher_rewards_enabled: false
 app_doublezero_rewards_token_owner: "{{ app_doublezero_primary_validator_id }}"
 # The 2Z token on Solana mainnet, which DoubleZero pays publisher rewards in by default.
 app_doublezero_rewards_token_mint: J6pQQ3FAcJQeWPPGppWRb4nM8jU3wLyYbRrLh7feMfvd
+app_doublezero_solana_rpc_url: "{{ solana_rpc_url | default('') }}"
 app_doublezero_edge_subscriber_enabled: false
 app_doublezero_reconciler_enabled: "{{ app_doublezero_edge_subscriber_enabled }}"
 app_doublezero_edge_interface: doublezero1

@@ -34,12 +34,21 @@
 
     - name: Register the publisher rewards on-chain
       ansible.builtin.command:
-        cmd: >-
-          doublezero-solana shreds publisher-rewards configure
-          --node-id {{ app_doublezero_primary_validator_id }}
-          --rewards-token-owner {{ app_doublezero_rewards_token_owner }}
-          --rewards-token-mint {{ app_doublezero_rewards_token_mint }}
-          -k {{ _app_doublezero_staged_keypair }}
+        argv:
+          - doublezero-solana
+          - feeds
+          - publisher-rewards
+          - configure
+          - --node-id
+          - "{{ app_doublezero_primary_validator_id }}"
+          - --rewards-token-owner
+          - "{{ app_doublezero_rewards_token_owner }}"
+          - --rewards-token-mint
+          - "{{ app_doublezero_rewards_token_mint }}"
+          - -k
+          - "{{ _app_doublezero_staged_keypair }}"
+      environment:
+        SOLANA_URL_OR_MONIKER: "{{ app_doublezero_solana_rpc_url }}"
       become: true
       become_user: "{{ app_doublezero_user }}"
       changed_when: true

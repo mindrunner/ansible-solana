@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `app_doublezero`: the publisher rewards use the commands of doublezero-solana 0.6 (`feeds publisher-rewards status --json` and `configure`; 0.6 dropped `shreds ... show`), parse the status as JSON and go through `app_doublezero_solana_rpc_url` (default `solana_rpc_url`) instead of the public mainnet endpoint.
+
 ## 0.2.1 (2026-11-30)
 
 - `agave_dist`: `agave_dist_rpc_blocking_threads` sets `--rpc-blocking-threads`. 0, the default, leaves the flag out.

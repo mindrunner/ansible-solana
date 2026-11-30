@@ -118,6 +118,12 @@ argument_specs:
         type: str
         default: "{{ app_doublezero_primary_validator_id }}"
         description: Public key of the wallet that gets the publisher rewards. The default is the validator identity.
+      app_doublezero_solana_rpc_url:
+        type: str
+        default: "{{ solana_rpc_url | default('') }}"
+        description:
+          - Solana RPC endpoint for reading and setting the publisher rewards. The default is the shared C(solana_rpc_url).
+          - Without it C(doublezero-solana) uses the public mainnet endpoint, which rate-limits.
       app_doublezero_rewards_token_mint:
         type: str
         default: J6pQQ3FAcJQeWPPGppWRb4nM8jU3wLyYbRrLh7feMfvd

@@ -1,49 +1,30 @@
 ---
+# doublezero-solana 0.6 renamed the commands: `shreds publisher-rewards show`
+# is now `feeds publisher-rewards status`, which prints JSON with --json.
 - name: Read the publisher rewards registration
   ansible.builtin.command:
-    cmd: >-
-      doublezero-solana shreds publisher-rewards show
-      --node-id {{ app_doublezero_primary_validator_id }}
+    argv:
+      - doublezero-solana
+      - feeds
+      - publisher-rewards
+      - status
+      - --json
+      - --node-id
+      - "{{ app_doublezero_primary_validator_id }}"
+  environment:
+    SOLANA_URL_OR_MONIKER: "{{ app_doublezero_solana_rpc_url }}"
   become: true
   become_user: "{{ app_doublezero_user }}"
-  register: _app_doublezero_rewards_show
+  register: _app_doublezero_rewards_status
   changed_when: false
   failed_when: false
   check_mode: false
-
-- name: Parse the publisher rewards registration
-  ansible.builtin.set_fact:
-    _app_doublezero_rewards_owner: >-
-      {{
-        _app_doublezero_rewards_show.stdout
-        | regex_search('Rewards owner:\s+\S+')
-        | default('', true)
-        | regex_replace('^\s*Rewards owner:\s+', '')
-        | trim
-      }}
-    _app_doublezero_rewards_mint: >-
-      {{
-        _app_doublezero_rewards_show.stdout
-        | regex_search('Rewards mint:\s+\S+')
-        | default('', true)
-        | regex_replace('^\s*Rewards mint:\s+', '')
-        | trim
-      }}
-    _app_doublezero_rewards_ata_status: >-
-      {{
-        _app_doublezero_rewards_show.stdout
-        | regex_search('ATA status:\s+.+')
-        | default('', true)
-        | regex_replace('^\s*ATA status:\s+', '')
-        | trim
-      }}
 
 - name: Compare the registration with the wanted one
   ansible.builtin.set_fact:
     _app_doublezero_rewards_configured: >-
       {{
-        _app_doublezero_rewards_show.rc == 0
-        and _app_doublezero_rewards_owner == app_doublezero_rewards_token_owner
-        and _app_doublezero_rewards_mint == app_doublezero_rewards_token_mint
-        and ('missing' not in _app_doublezero_rewards_ata_status | lower)
+        _app_doublezero_rewards_status.rc == 0
+        and (_app_doublezero_rewards_status.stdout | from_json).rewards_token_owner == app_doublezero_rewards_token_owner
+        and (_app_doublezero_rewards_status.stdout | from_json).rewards_token_mint == app_doublezero_rewards_token_mint
       }}
