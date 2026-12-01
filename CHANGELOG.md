@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.1 (2026-12-01)
+
+- `firedancer_dist`: `firedancer_dist_snapshot_server_enabled` renders `[snapshots.server]` with `firedancer_dist_snapshot_server_listen_address` and `firedancer_dist_snapshot_server_port` (8902), so the node serves its snapshots to other nodes. Firedancer starts the server only together with snapshot production. `firedancer_dist_snapzp_tile_count` and `firedancer_dist_snapsv_tile_count` set the compressor and server tile counts; Firedancer's default of six compressor tiles does not fit a small host with a fixed affinity.
+
 ## 0.4.0 (2026-12-01)
 
 - `app_solana_explorer`, `app_votor_viewer`: a user or group other than root that does not exist yet is created as a system account with no login shell. `*_previous_dirs` lists project directories of earlier installs; the role stops their Compose project, moves the first one to the new project directory if that does not exist yet and removes the others. Existing accounts are left as they are.
