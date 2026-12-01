@@ -74,6 +74,14 @@ telemetry = {{ firedancer_dist_telemetry | bool | lower }}
         ]
         [snapshots.sources.gossip]
             allow_any = {{ firedancer_dist_snapshot_gossip_allow_any | default(false) | lower }}
+{% if firedancer_dist_snapshot_server_enabled | bool %}
+    [snapshots.server]
+        enabled = true
+{% if firedancer_dist_snapshot_server_listen_address | length > 0 %}
+        http_listen_address = "{{ firedancer_dist_snapshot_server_listen_address }}"
+{% endif %}
+        http_listen_port = {{ firedancer_dist_snapshot_server_port }}
+{% endif %}
 
 [accounts]
     max_accounts = {{ firedancer_dist_max_accounts }}
@@ -114,6 +122,12 @@ telemetry = {{ firedancer_dist_telemetry | bool | lower }}
 {% endif %}
 {% if firedancer_dist_snapin_tile_count is not none %}
     snapin_tile_count = {{ firedancer_dist_snapin_tile_count }}
+{% endif %}
+{% if firedancer_dist_snapzp_tile_count is not none %}
+    snapzp_tile_count = {{ firedancer_dist_snapzp_tile_count }}
+{% endif %}
+{% if firedancer_dist_snapsv_tile_count is not none %}
+    snapsv_tile_count = {{ firedancer_dist_snapsv_tile_count }}
 {% endif %}
 {% endif %}
 

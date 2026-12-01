@@ -184,6 +184,22 @@ argument_specs:
         type: bool
         default: false
         description: snapshots.sources.gossip.allow_any.
+      firedancer_dist_snapshot_server_enabled:
+        type: bool
+        default: false
+        description:
+          - snapshots.server.enabled, the HTTP server that serves this node's snapshots to other nodes.
+          - Firedancer starts the server only with O(firedancer_dist_snapshot_production_enabled) and needs Linux 6.7 or newer.
+          - Gossip announces the server only when the RPC listens on a non-loopback IPv4 address. Otherwise other nodes reach it
+            through their O(firedancer_dist_snapshot_source_servers), for example V(http://<ip>:8902).
+      firedancer_dist_snapshot_server_listen_address:
+        type: str
+        default: ""
+        description: snapshots.server.http_listen_address. Empty means Firedancer's default, the RPC listen address.
+      firedancer_dist_snapshot_server_port:
+        type: int
+        default: 8902
+        description: snapshots.server.http_listen_port.
       firedancer_dist_gui_enabled:
         type: bool
         default: true
@@ -272,6 +288,14 @@ argument_specs:
         type: raw
         default: null
         description: layout.snapin_tile_count. null renders nothing.
+      firedancer_dist_snapzp_tile_count:
+        type: raw
+        default: null
+        description: layout.snapzp_tile_count, the snapshot compressor tiles (Firedancer default 6). null renders nothing.
+      firedancer_dist_snapsv_tile_count:
+        type: raw
+        default: null
+        description: layout.snapsv_tile_count. null renders nothing.
       firedancer_dist_hugetlbfs_max_page_size:
         type: str
         default: ''

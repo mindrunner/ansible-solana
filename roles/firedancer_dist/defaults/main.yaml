@@ -53,6 +53,11 @@ firedancer_dist_shred_listen_port: 8003
 firedancer_dist_genesis_download: true
 firedancer_dist_snapshot_source_servers: []
 firedancer_dist_snapshot_gossip_allow_any: false
+# [snapshots.server]: the HTTP server that hands this node's snapshots to
+# other nodes. It needs firedancer_dist_snapshot_production_enabled.
+firedancer_dist_snapshot_server_enabled: false
+firedancer_dist_snapshot_server_listen_address: ""
+firedancer_dist_snapshot_server_port: 8902
 
 firedancer_dist_gui_enabled: true
 firedancer_dist_gui_listen_address: 127.0.0.1
@@ -79,6 +84,8 @@ firedancer_dist_execrp_tile_count: 10
 firedancer_dist_sign_tile_count: 2
 firedancer_dist_snapdc_tile_count: null
 firedancer_dist_snapin_tile_count: null
+firedancer_dist_snapzp_tile_count: null
+firedancer_dist_snapsv_tile_count: null
 
 firedancer_dist_hugetlbfs_max_page_size: ""
 firedancer_dist_max_live_slots: 0
