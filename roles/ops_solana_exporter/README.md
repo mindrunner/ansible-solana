@@ -16,6 +16,8 @@ Nothing has to be set to monitor the local node.
 - `ops_solana_exporter_active_identities`: the identity keys with which this node counts as active.
 - `ops_solana_exporter_light_mode`, `ops_solana_exporter_nodekeys`, `ops_solana_exporter_votekeys`: switch light mode off and name validators to track them.
 - `ops_solana_exporter_instance`: a second instance on the same host needs its own name and port.
+- `ops_solana_exporter_user` and `ops_solana_exporter_group`: the owner of the project, root by default. A name that does not exist yet becomes a system account with no login shell, and the container runs as that account.
+- `ops_solana_exporter_previous_dirs`: earlier project directories. The role stops the project there and removes them.
 
 `ansible-doc -t role mindrunner.solana.ops_solana_exporter` lists the variables.
 

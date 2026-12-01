@@ -1,4 +1,10 @@
 ---
+- name: Create the service account
+  ansible.builtin.include_tasks: account.yaml
+
+- name: Clear the earlier project directories
+  ansible.builtin.include_tasks: previous.yaml
+
 - name: Create the project directory
   ansible.builtin.file:
     path: "{{ ops_solana_exporter_dir }}"
@@ -7,6 +13,14 @@
     group: "{{ ops_solana_exporter_group }}"
     mode: "0755"
   register: _ops_solana_exporter_dir
+
+- name: Give the moved project directory to its owner
+  ansible.builtin.file:
+    path: "{{ ops_solana_exporter_dir }}"
+    owner: "{{ ops_solana_exporter_user }}"
+    group: "{{ ops_solana_exporter_group }}"
+    recurse: true
+  when: _ops_solana_exporter_moved is not skipped
 
 # The RPC URL can carry an access token, so the file is not world-readable
 # and its content is kept out of the play output.

@@ -13,3 +13,4 @@ ops_solana_exporter_active_identities: []
 ops_solana_exporter_dir: "/opt/{{ ops_solana_exporter_instance }}"
 ops_solana_exporter_user: root
 ops_solana_exporter_group: root
+ops_solana_exporter_previous_dirs: []

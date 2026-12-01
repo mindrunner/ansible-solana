@@ -4,6 +4,10 @@ services:
     image: {{ ops_solana_exporter_image }}
     restart: always
     network_mode: host
+{% set _account = (_ops_solana_exporter_ids.ansible_facts | default({})).getent_passwd | default({}) %}
+{% if _account.get(ops_solana_exporter_user) %}
+    user: "{{ _account[ops_solana_exporter_user][1] }}:{{ _account[ops_solana_exporter_user][2] }}"
+{% endif %}
     command:
       - -rpc-url
       - "{{ ops_solana_exporter_rpc_url }}"

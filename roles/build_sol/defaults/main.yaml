@@ -5,7 +5,7 @@ build_sol_user: "{{ solana_user | default('sol') }}"
 build_sol_bin_dir: "/home/{{ build_sol_user }}/.local/bin"
 
 # The account that builds. It gets the build scripts.
-build_sol_build_user: ubuntu
+build_sol_build_user: build
 build_sol_build_bin_dir: "/home/{{ build_sol_build_user }}/.local/bin"
 
 build_sol_storage_mode: remote

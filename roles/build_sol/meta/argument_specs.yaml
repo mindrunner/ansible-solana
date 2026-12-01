@@ -19,8 +19,11 @@ argument_specs:
         description: Directory of mod-install.
       build_sol_build_user:
         type: str
-        default: ubuntu
-        description: Account that runs the builds. It gets the build scripts.
+        default: build
+        description:
+          - Account that runs the builds. It gets the build scripts.
+          - If it does not exist yet, the role creates it as a system account with a group of the same name, a home directory below C(/home) and no login shell.
+          - An existing account is left as it is.
       build_sol_build_bin_dir:
         type: path
         default: "/home/{{ build_sol_build_user }}/.local/bin"

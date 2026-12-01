@@ -57,8 +57,21 @@ argument_specs:
       ops_solana_exporter_user:
         type: str
         default: root
-        description: Owner of the project directory and the Compose file.
+        description:
+          - Owner of the project directory and the Compose file. The container runs as this account, unless it is root.
+          - A user other than root that does not exist yet gets a system account, with C(ops_solana_exporter_dir) as home directory and no login shell.
+          - An existing account is left as it is.
       ops_solana_exporter_group:
         type: str
         default: root
-        description: Group of the project directory and the Compose file.
+        description:
+          - Group of the project directory and the Compose file.
+          - A group other than root that does not exist yet is created as a system group.
+      ops_solana_exporter_previous_dirs:
+        type: list
+        elements: path
+        default: []
+        description:
+          - Project directories of earlier installs, such as C(/home/sol/docker/solana-exporter).
+          - The role stops the Compose project in each of them.
+          - The first one that exists moves to C(ops_solana_exporter_dir) if that does not exist yet. The others are removed.
