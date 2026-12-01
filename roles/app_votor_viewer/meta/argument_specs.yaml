@@ -26,8 +26,21 @@ argument_specs:
       app_votor_viewer_user:
         type: str
         default: root
-        description: Owner of the project directory and its files.
+        description:
+          - Owner of the project directory and its files.
+          - A user other than root that does not exist yet gets a system account, with C(app_votor_viewer_dir) as home directory and no login shell.
+          - An existing account is left as it is.
       app_votor_viewer_group:
         type: str
         default: root
-        description: Group of the project directory and its files.
+        description:
+          - Group of the project directory and its files.
+          - A group other than root that does not exist yet is created as a system group.
+      app_votor_viewer_previous_dirs:
+        type: list
+        elements: path
+        default: []
+        description:
+          - Project directories of earlier installs, such as C(/home/sol/docker/votor-viewer).
+          - The role stops the Compose project in each of them.
+          - The first one that exists moves to C(app_votor_viewer_dir) if that does not exist yet. The others are removed.

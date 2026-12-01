@@ -14,7 +14,7 @@ Add the collection to your `requirements.yaml` and pin a tag:
 collections:
   - name: git+https://github.com/mindrunner/ansible-solana.git
     type: git
-    version: v0.3.0
+    version: v0.4.0
 ```
 
 ```sh

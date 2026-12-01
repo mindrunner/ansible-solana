@@ -6,3 +6,4 @@ app_solana_explorer_env: {}
 app_solana_explorer_dir: "/opt/{{ app_solana_explorer_instance }}"
 app_solana_explorer_user: root
 app_solana_explorer_group: root
+app_solana_explorer_previous_dirs: []

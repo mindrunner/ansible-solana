@@ -6,3 +6,4 @@ app_votor_viewer_port: 8088
 app_votor_viewer_dir: "/opt/{{ app_votor_viewer_instance }}"
 app_votor_viewer_user: root
 app_votor_viewer_group: root
+app_votor_viewer_previous_dirs: []

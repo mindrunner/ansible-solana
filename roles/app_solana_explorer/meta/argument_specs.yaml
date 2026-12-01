@@ -34,8 +34,21 @@ argument_specs:
       app_solana_explorer_user:
         type: str
         default: root
-        description: Owner of the project directory and the Compose file.
+        description:
+          - Owner of the project directory and the Compose file.
+          - A user other than root that does not exist yet gets a system account, with C(app_solana_explorer_dir) as home directory and no login shell.
+          - An existing account is left as it is.
       app_solana_explorer_group:
         type: str
         default: root
-        description: Group of the project directory and the Compose file.
+        description:
+          - Group of the project directory and the Compose file.
+          - A group other than root that does not exist yet is created as a system group.
+      app_solana_explorer_previous_dirs:
+        type: list
+        elements: path
+        default: []
+        description:
+          - Project directories of earlier installs, such as C(/home/sol/docker/solana-explorer).
+          - The role stops the Compose project in each of them.
+          - The first one that exists moves to C(app_solana_explorer_dir) if that does not exist yet. The others are removed.

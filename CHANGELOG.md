@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.0 (2026-12-01)
+
+- `app_solana_explorer`, `app_votor_viewer`: a user or group other than root that does not exist yet is created as a system account with no login shell. `*_previous_dirs` lists project directories of earlier installs; the role stops their Compose project, moves the first one to the new project directory if that does not exist yet and removes the others. Existing accounts are left as they are.
+
 ## 0.3.0 (2026-12-01)
 
 - `build_sol`: the build account is `build` by default instead of `ubuntu`. If `build_sol_build_user` does not exist yet, the role creates it as a system account with a group of the same name, a home directory and no login shell. Existing accounts are left as they are.

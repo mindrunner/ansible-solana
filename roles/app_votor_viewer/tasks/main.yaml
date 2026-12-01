@@ -1,4 +1,10 @@
 ---
+- name: Create the service account
+  ansible.builtin.include_tasks: account.yaml
+
+- name: Clear the earlier project directories
+  ansible.builtin.include_tasks: previous.yaml
+
 - name: Create the project directory
   ansible.builtin.file:
     path: "{{ app_votor_viewer_dir }}/html"
@@ -7,6 +13,14 @@
     group: "{{ app_votor_viewer_group }}"
     mode: "0755"
   register: _app_votor_viewer_dir
+
+- name: Give the moved project directory to its owner
+  ansible.builtin.file:
+    path: "{{ app_votor_viewer_dir }}"
+    owner: "{{ app_votor_viewer_user }}"
+    group: "{{ app_votor_viewer_group }}"
+    recurse: true
+  when: _app_votor_viewer_moved is not skipped
 
 - name: Copy the page
   ansible.builtin.copy:

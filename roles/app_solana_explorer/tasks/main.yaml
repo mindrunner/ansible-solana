@@ -1,4 +1,10 @@
 ---
+- name: Create the service account
+  ansible.builtin.include_tasks: account.yaml
+
+- name: Clear the earlier project directories
+  ansible.builtin.include_tasks: previous.yaml
+
 - name: Create the project directory
   ansible.builtin.file:
     path: "{{ app_solana_explorer_dir }}"
@@ -7,6 +13,14 @@
     group: "{{ app_solana_explorer_group }}"
     mode: "0755"
   register: _app_solana_explorer_dir
+
+- name: Give the moved project directory to its owner
+  ansible.builtin.file:
+    path: "{{ app_solana_explorer_dir }}"
+    owner: "{{ app_solana_explorer_user }}"
+    group: "{{ app_solana_explorer_group }}"
+    recurse: true
+  when: _app_solana_explorer_moved is not skipped
 
 - name: Write the Compose file
   ansible.builtin.template:
