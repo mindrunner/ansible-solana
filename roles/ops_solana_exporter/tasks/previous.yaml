@@ -1,0 +1,48 @@
+---
+# Project directories of earlier installs. Their project is stopped. The first
+# one that exists moves to ops_solana_exporter_dir if that does not exist yet.
+# The others are removed.
+- name: Look for the earlier project directories
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop: "{{ ops_solana_exporter_previous_dirs | reject('equalto', ops_solana_exporter_dir) | list }}"
+  register: _ops_solana_exporter_previous
+
+- name: Look for the Compose files in the earlier project directories
+  ansible.builtin.stat:
+    path: "{{ item }}/docker-compose.yaml"
+  loop: "{{ _ops_solana_exporter_previous.results | selectattr('stat.exists') | map(attribute='item') | list }}"
+  register: _ops_solana_exporter_previous_compose
+
+- name: Look for the project directory
+  ansible.builtin.stat:
+    path: "{{ ops_solana_exporter_dir }}"
+  register: _ops_solana_exporter_dir_before
+
+- name: Stop the projects in the earlier directories
+  community.docker.docker_compose_v2:
+    project_src: "{{ item }}"
+    files:
+      - docker-compose.yaml
+    state: absent
+  loop: "{{ _ops_solana_exporter_previous_compose.results | selectattr('stat.exists') | map(attribute='item') | list }}"
+
+- name: Move the earlier project directory here
+  ansible.builtin.command:
+    cmd: "mv -T -- {{ _ops_solana_exporter_previous_found[0] | quote }} {{ ops_solana_exporter_dir | quote }}"
+  vars:
+    _ops_solana_exporter_previous_found: "{{ _ops_solana_exporter_previous.results | selectattr('stat.exists') | map(attribute='item') | list }}"
+  when:
+    - _ops_solana_exporter_previous_found | length > 0
+    - not _ops_solana_exporter_dir_before.stat.exists
+  register: _ops_solana_exporter_moved
+  changed_when: true
+
+- name: Remove the earlier project directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop: >-
+    {{ _ops_solana_exporter_previous.results | selectattr('stat.exists') | map(attribute='item') | list
+       | difference([_ops_solana_exporter_previous.results | selectattr('stat.exists') | map(attribute='item') | first]
+                    if _ops_solana_exporter_moved is changed else []) }}

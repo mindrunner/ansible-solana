@@ -11,7 +11,9 @@ argument_specs:
         type: str
         default: "{{ solana_user | default('sol') }}"
         description:
-          - Account that owns the DoubleZero keypair and runs the C(doublezero) command line tool. The role does not create it.
+          - Account that owns the DoubleZero keypair and runs the C(doublezero) command line tool.
+          - If it does not exist yet, the role creates it as a system account with a home directory below C(/home) and no login shell.
+          - An existing account is left as it is.
           - The default is the shared variable C(solana_user), or C(sol).
       app_doublezero_group:
         type: str

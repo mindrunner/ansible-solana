@@ -2,9 +2,12 @@
 - name: Install the DoubleZero client
   ansible.builtin.include_tasks: install.yaml
 
+- name: Create the account of the command line tool
+  ansible.builtin.include_tasks: account.yaml
+
 # The rest of the role runs the doublezero command line tool as the service
-# account, which also needs setfacl. A dry run on a host that has neither yet
-# cannot simulate any of that.
+# account, which also needs setfacl. A dry run on a host that has not got the
+# tools or the account yet cannot simulate any of that.
 - name: Look for the tools the rest of the role needs
   ansible.builtin.stat:
     path: "{{ item }}"
@@ -18,7 +21,9 @@
   ansible.builtin.meta: end_role
   when:
     - ansible_check_mode
-    - _app_doublezero_tools.results | rejectattr('stat.exists') | length > 0
+    - >-
+      _app_doublezero_tools.results | rejectattr('stat.exists') | length > 0
+      or _app_doublezero_account.ansible_facts.getent_passwd[app_doublezero_user] is none
 
 - name: Set up the DoubleZero keypair
   ansible.builtin.include_tasks: keypair.yaml

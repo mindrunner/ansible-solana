@@ -12,7 +12,7 @@ Runs on Ubuntu 24.04 and 26.04 and on Debian 13. Builds take a large host: an Ag
 
 - `build_sol_download_url`: base URL of the artifact store. mod-install downloads from it, and a Firedancer build fetches its Agave base from it. `build_sol_download_user` and `build_sol_download_password` if it needs authentication.
 - `build_sol_storage_mode`: `remote` uploads a build to `build_sol_upload_url` with HTTP PUT, `local` keeps it in `build_sol_local_storage_dir`.
-- `build_sol_build_user`: the account that builds, `ubuntu` by default. `solana_user` is the account the node runs under, a shared variable of this collection.
+- `build_sol_build_user`: the account that builds, `build` by default. The role creates it as a system account with no login shell if it does not exist; run the build scripts with `become_user`. `solana_user` is the account the node runs under, a shared variable of this collection.
 - `build_sol_agave_flavors` and `build_sol_firedancer_flavors`: the forks the scripts know. The defaults are the upstream repositories. A flavor is a clone URL, a tag scheme and an artifact name, so a fork such as Jito's needs no change to the scripts:
 
   ```yaml

@@ -1,0 +1,37 @@
+---
+# A user other than root gets a system account of its own, with a group of the
+# same name and no login shell. An account that exists already is left as it is.
+- name: Create the group of the service
+  ansible.builtin.group:
+    name: "{{ ops_solana_exporter_group }}"
+    system: true
+  when: ops_solana_exporter_group != 'root'
+
+- name: Look for the service account
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ ops_solana_exporter_user }}"
+    fail_key: false
+  register: _ops_solana_exporter_account
+  when: ops_solana_exporter_user != 'root'
+
+- name: Create the service account
+  ansible.builtin.user:
+    name: "{{ ops_solana_exporter_user }}"
+    group: "{{ ops_solana_exporter_group }}"
+    system: true
+    shell: /usr/sbin/nologin
+    home: "{{ ops_solana_exporter_dir }}"
+    create_home: false
+  when:
+    - ops_solana_exporter_user != 'root'
+    - _ops_solana_exporter_account.ansible_facts.getent_passwd[ops_solana_exporter_user] is none
+
+# The container runs as the owner of the project, unless that is root.
+- name: Read the IDs of the service account
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ ops_solana_exporter_user }}"
+    fail_key: false
+  register: _ops_solana_exporter_ids
+  when: ops_solana_exporter_user != 'root'
