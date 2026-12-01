@@ -23,13 +23,6 @@
     mode: "0644"
   notify: Restart doublezerod
 
-- name: Set the environment of the command line tool
-  ansible.builtin.command:
-    cmd: doublezero config set --env {{ app_doublezero_env }}
-  become: true
-  become_user: "{{ app_doublezero_user }}"
-  changed_when: false
-
 - name: Enable and start doublezerod
   ansible.builtin.systemd_service:
     name: doublezerod

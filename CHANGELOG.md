@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.2 (2026-12-01)
+
+- `app_doublezero`: the command line tool runs with `DOUBLEZERO_CONFIG_FILE` set to `cli/config.yml` in `app_doublezero_config_dir`, and the role sets the keypair path in that configuration. The account needs no home directory, so the account of the daemon, `doublezero`, can own the keypair and run the tool. With the default directory nothing changes. The README said the role does not create the account; it does since 0.3.0.
+
 ## 0.4.1 (2026-12-01)
 
 - `firedancer_dist`: `firedancer_dist_snapshot_server_enabled` renders `[snapshots.server]` with `firedancer_dist_snapshot_server_listen_address` and `firedancer_dist_snapshot_server_port` (8902), so the node serves its snapshots to other nodes. Firedancer starts the server only together with snapshot production. `firedancer_dist_snapzp_tile_count` and `firedancer_dist_snapsv_tile_count` set the compressor and server tile counts; Firedancer's default of six compressor tiles does not fit a small host with a fixed affinity.

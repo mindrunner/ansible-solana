@@ -14,6 +14,7 @@ argument_specs:
           - Account that owns the DoubleZero keypair and runs the C(doublezero) command line tool.
           - If it does not exist yet, the role creates it as a system account with a home directory below C(/home) and no login shell.
           - An existing account is left as it is.
+          - It can be the account of the daemon, C(doublezero). That account has no home directory, so set O(app_doublezero_config_dir) as well.
           - The default is the shared variable C(solana_user), or C(sol).
       app_doublezero_group:
         type: str
@@ -23,8 +24,9 @@ argument_specs:
         type: path
         default: "/home/{{ app_doublezero_user }}/.config/doublezero"
         description:
-          - Directory C(.config/doublezero) in the home of O(app_doublezero_user). The keypair goes there as C(id.json).
-          - Set it if the home of the account is not under C(/home).
+          - Directory for the keypair, C(id.json), and the configuration of the command line tool, C(cli/config.yml). The role creates it.
+          - The default is C(.config/doublezero) in the home of O(app_doublezero_user), where the tool looks without the role.
+          - Set it if the home of the account is not under C(/home), or if the account has none, such as the account of the daemon.
       app_doublezero_env:
         type: str
         default: "{{ solana_cluster | default('mainnet-beta') }}"
