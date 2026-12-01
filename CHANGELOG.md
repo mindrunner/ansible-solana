@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 (2026-12-01)
 
 - `build_sol`: the build account is `build` by default instead of `ubuntu`. If `build_sol_build_user` does not exist yet, the role creates it as a system account with a group of the same name, a home directory and no login shell. Existing accounts are left as they are.
 - `ops_solana_exporter`: a user other than root that does not exist yet is created as a system account with no login shell, and the container runs as the owner of the project unless that is root. `ops_solana_exporter_previous_dirs` lists project directories of earlier installs; the role stops their Compose project, moves the first one to the new project directory if that does not exist yet and removes the others.
