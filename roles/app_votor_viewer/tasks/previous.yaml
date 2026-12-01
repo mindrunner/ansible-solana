@@ -1,0 +1,48 @@
+---
+# Project directories of earlier installs. Their project is stopped. The first
+# one that exists moves to app_votor_viewer_dir if that does not exist yet.
+# The others are removed.
+- name: Look for the earlier project directories
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop: "{{ app_votor_viewer_previous_dirs | reject('equalto', app_votor_viewer_dir) | list }}"
+  register: _app_votor_viewer_previous
+
+- name: Look for the Compose files in the earlier project directories
+  ansible.builtin.stat:
+    path: "{{ item }}/docker-compose.yaml"
+  loop: "{{ _app_votor_viewer_previous.results | selectattr('stat.exists') | map(attribute='item') | list }}"
+  register: _app_votor_viewer_previous_compose
+
+- name: Look for the project directory
+  ansible.builtin.stat:
+    path: "{{ app_votor_viewer_dir }}"
+  register: _app_votor_viewer_dir_before
+
+- name: Stop the projects in the earlier directories
+  community.docker.docker_compose_v2:
+    project_src: "{{ item }}"
+    files:
+      - docker-compose.yaml
+    state: absent
+  loop: "{{ _app_votor_viewer_previous_compose.results | selectattr('stat.exists') | map(attribute='item') | list }}"
+
+- name: Move the earlier project directory here
+  ansible.builtin.command:
+    cmd: "mv -T -- {{ _app_votor_viewer_previous_found[0] | quote }} {{ app_votor_viewer_dir | quote }}"
+  vars:
+    _app_votor_viewer_previous_found: "{{ _app_votor_viewer_previous.results | selectattr('stat.exists') | map(attribute='item') | list }}"
+  when:
+    - _app_votor_viewer_previous_found | length > 0
+    - not _app_votor_viewer_dir_before.stat.exists
+  register: _app_votor_viewer_moved
+  changed_when: true
+
+- name: Remove the earlier project directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop: >-
+    {{ _app_votor_viewer_previous.results | selectattr('stat.exists') | map(attribute='item') | list
+       | difference([_app_votor_viewer_previous.results | selectattr('stat.exists') | map(attribute='item') | first]
+                    if _app_votor_viewer_moved is changed else []) }}
