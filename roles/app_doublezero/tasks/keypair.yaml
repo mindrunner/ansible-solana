@@ -42,6 +42,15 @@
   no_log: true
   when: app_doublezero_edge_payments_keypair | length > 0
 
+- name: Point the command line tool at the environment and the keypair
+  ansible.builtin.command:
+    cmd: >-
+      doublezero config set --env {{ app_doublezero_env }}
+      --keypair {{ app_doublezero_config_dir }}/id.json
+  become: true
+  become_user: "{{ app_doublezero_user }}"
+  changed_when: false
+
 - name: Read the DoubleZero address
   ansible.builtin.command:
     cmd: doublezero address
