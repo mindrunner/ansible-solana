@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.3 (2026-12-03)
+
+- `app_doublezero`: the access pass commands (`passport find-validator`, `prepare-validator-access`, `request-validator-access`) go through `app_doublezero_solana_rpc_url` (default `solana_rpc_url`) instead of the public endpoint of the cluster. The role passes the URL in `SOLANA_URL_OR_MONIKER`, so it stays off the command line, and the DoubleZero environment with `--env app_doublezero_env`. The access pass fails early when the URL is empty.
+- `ops_solana_exporter`: the default of `ops_solana_exporter_rpc_url` is built from `solana_rpc_bind_address` and `solana_rpc_port`. With both unset it stays `http://127.0.0.1:8899`.
+- `docs/shared-variables.md` lists `app_doublezero` as a reader of `solana_rpc_url` and `ops_solana_exporter` as a reader of `solana_rpc_bind_address` and `solana_rpc_port`.
+- The collection archive leaves out the lint cache `.ansible/`, `.ansible-lint`, `.gitignore`, `.claude`, `.pytest_cache`, `__pycache__`, `.venv*` and built archives.
+- The README installs the collection from Ansible Galaxy and lists the roles.
+- A tag `vX.Y.Z` runs a release workflow: it checks the tag against `galaxy.yml` and `CHANGELOG.md`, runs `tests/check.sh`, publishes the collection to Ansible Galaxy and creates the GitHub release.
+
 ## 0.4.2 (2026-12-01)
 
 - `app_doublezero`: the command line tool runs with `DOUBLEZERO_CONFIG_FILE` set to `cli/config.yml` in `app_doublezero_config_dir`, and the role sets the keypair path in that configuration. The account needs no home directory, so the account of the daemon, `doublezero`, can own the keypair and run the tool. With the default directory nothing changes. The README said the role does not create the account; it does since 0.3.0.
