@@ -23,6 +23,13 @@ documentation: https://github.com/mindrunner/ansible-solana/tree/main/docs
 homepage: https://github.com/mindrunner/ansible-solana
 issues: https://github.com/mindrunner/ansible-solana/issues
 build_ignore:
+  - .ansible
+  - .ansible-lint
+  - .claude
   - .github
-  - .venv
+  - .gitignore
+  - .pytest_cache
+  - .venv*
+  - "*.tar.gz"
+  - __pycache__
   - tests
