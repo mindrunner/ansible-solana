@@ -28,6 +28,7 @@ Nothing has to be set to install the client, but the play fails if there is no D
 - `app_doublezero_role_type`: `rpc` or `validator`. Only a validator gets the two on-chain steps.
 - `app_doublezero_is_primary`: set it on the one host of a failover group that does the on-chain steps.
 - `app_doublezero_primary_validator_id` and `app_doublezero_backup_validator_ids`: the validator identities the access pass is for. The first one defaults to the shared variable `solana_identity_pubkey`.
+- `app_doublezero_solana_rpc_url`: the Solana RPC endpoint of the access pass and the publisher rewards. The default is the shared variable `solana_rpc_url`. The access pass fails without it.
 - `app_doublezero_identity_keypair_path`: the identity keypair on the host, for the on-chain steps. Leave it empty if you set the shared variable `solana_key_fetch_command`. The role then runs that command once for each signing step, and the README of `ops_key_scratch_sweep` describes the command.
 - `app_doublezero_multicast_publish_enabled`: publish to `app_doublezero_multicast_group`.
 - `app_doublezero_publisher_rewards_enabled` and `app_doublezero_rewards_token_owner`: register the wallet that gets the publisher rewards.
