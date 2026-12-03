@@ -28,8 +28,8 @@ Some values are the same for every role on a host. They have collection-wide nam
 | `solana_ledger_dir` | path | `/mnt/ledger` | `agave_dist`, `app_validator_ha`, `firedancer_dist`, `solana_common` | Ledger directory of the node. |
 | `solana_metrics_config` | str | Agave: a local InfluxDB, Firedancer: empty | `agave_dist`, `firedancer_dist` | `SOLANA_METRICS_CONFIG` of the node unit. |
 | `solana_relayer_url` | str | empty | `agave_dist`, `firedancer_dist` | Relayer (TPU) endpoint of a validator. |
-| `solana_rpc_bind_address` | str | `127.0.0.1` | `agave_dist`, `app_validator_ha`, `firedancer_dist`, `ops_agave_watchdog` | Address the RPC port of the node on this host listens on. |
-| `solana_rpc_port` | int | `8899` | `agave_dist`, `app_validator_ha`, `firedancer_dist`, `ops_agave_watchdog` | RPC port of the node on this host. Tools that send transactions use `solana_rpc_url`, never this port. |
+| `solana_rpc_bind_address` | str | `127.0.0.1` | `agave_dist`, `app_validator_ha`, `firedancer_dist`, `ops_agave_watchdog`, `ops_solana_exporter` | Address the RPC port of the node on this host listens on. |
+| `solana_rpc_port` | int | `8899` | `agave_dist`, `app_validator_ha`, `firedancer_dist`, `ops_agave_watchdog`, `ops_solana_exporter` | RPC port of the node on this host. Tools that send transactions use `solana_rpc_url`, never this port. |
 | `solana_rpc_url` | str | empty | `agave_dist`, `app_cm_rs`, `app_doublezero`, `app_iris`, `app_jpool_bond`, `app_marinade_bond`, `app_solana_explorer`, `app_svmgov`, `app_thevault_payment`, `app_validator_ha`, `ops_jito_bam`, `ops_sol_monitor`, `ops_sol_treasury`, `ops_validator_info` | RPC endpoint that tools use to read from the chain and to send transactions, such as `https://rpc.example.com`. |
 | `solana_shred_receiver_addresses` | list of str | `[]` | `agave_dist`, `firedancer_dist` | Extra destinations for the leader's shreds, `host:port`. |
 | `solana_snapshots_dir` | path | `/mnt/snapshots` in the client roles | `agave_dist`, `app_cm_rs`, `firedancer_dist`, `solana_common` | Snapshot directory of the node. |
