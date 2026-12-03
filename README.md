@@ -52,7 +52,7 @@ Or add it to your `requirements.yaml` with a pinned version:
 ```yaml
 collections:
   - name: mindrunner.solana
-    version: 0.4.2
+    version: 0.4.3
 ```
 
 ```sh
@@ -65,7 +65,7 @@ To install a tag straight from GitHub instead:
 collections:
   - name: git+https://github.com/mindrunner/ansible-solana.git
     type: git
-    version: v0.4.2
+    version: v0.4.3
 ```
 
 The collection needs ansible-core 2.19 or newer.
