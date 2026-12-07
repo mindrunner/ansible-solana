@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.6 (2026-12-07)
+
+- `app_cm_rs`: with `app_cm_rs_tailscale_enabled`, `get-snapshot` runs `tailscale wait --timeout <app_cm_rs_tailscale_wait_timeout>` before `cm fetch`. The new variable defaults to `10m`. cm finds its peers only through tailscaled, and right after boot tailscaled has not reached the control server yet, so the fetch failed with no peers and systemd restarted the node unit every one to two seconds until it had. When the wait fails or times out, the script logs one line and runs `cm fetch` anyway. Without the tailnet the script is the same as before.
+
 ## 0.4.5 (2026-12-07)
 
 - `app_doublezero`: the signing key of the repository is read with `uri` and written with `copy`. Before, `get_url` with `force: true` downloaded it, which sends only a HEAD request in check mode and so reported the key as changed on every `--check`. A real run still replaces the key when the repository changes it, and the first run after the update leaves the key file of an earlier run as it is.
