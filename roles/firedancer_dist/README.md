@@ -1,8 +1,10 @@
 # firedancer_dist
 
-Installs the Firedancer validator for the account a node runs under and configures it as an RPC node or as a voting validator. The role installs a build from the artifact store of `build_sol` with its `mod-install` and writes `config.toml`, the start script `run-node.sh`, `fd-init.sh` and `fd-fini.sh` (which `firedancer.service` runs before and after the validator), the operator scripts (`node`, `monitor`, `stop-node.sh`, `version`, `catchup`, `cold-start`, `fd-check.sh`) and the keypairs. It enables the unit and leaves the start to you.
+Installs the Firedancer validator for the account a node runs under and configures it as an RPC node or as a voting validator. The role installs a build from the artifact store of `build_sol` with its `mod-install` and writes `config.toml`, the start script `run-node.sh`, `fd-vote-history-restore.sh`, `fd-init.sh` and `fd-fini.sh` (which `firedancer.service` runs before and after the validator), the operator scripts (`node`, `monitor`, `stop-node.sh`, `version`, `catchup`, `cold-start`, `fd-check.sh`) and the keypairs. It enables the unit and leaves the start to you.
 
 Optional parts, off unless you set them: `[layout]` with fixed tile counts, the `[net.xdp]` settings, core dumps through systemd-coredump, `[tiles.bundle]` and `[tiles.bam]` of Jito builds and their forks, Alpenglow, fd_grpc_geyser and the geyser tile of builds that ship them.
+
+Before each start, `fd-vote-history-restore.sh` renames `vote_history-<unstaked>.bin.bak` back to `vote_history-<unstaked>.bin` in `firedancer_dist_tower_dir` when the node boots under its unstaked identity and only the `.bak` is there. A `set-identity` to the staked key leaves the node in that state, and without the rename Firedancer refuses to boot after a crash or reboot (Firedancer's failover guide, "Restarts"). Files of other identities stay as they are, and the script does nothing when the node boots under the staked identity. A role run that changes the unit or the scripts only reloads systemd; the new start step runs at the next start of `firedancer.service`.
 
 On a host where `solana_client` is not `firedancer` the role removes the Firedancer units, scripts and configuration.
 

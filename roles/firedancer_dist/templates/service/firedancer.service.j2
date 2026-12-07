@@ -28,6 +28,7 @@ Environment="SOLANA_METRICS_CONFIG={{ firedancer_dist_metrics_config }}"
 {% if firedancer_dist_get_snapshot_enabled | bool %}
 ExecStartPre=/usr/sbin/runuser -u {{ firedancer_dist_user }} -- {{ firedancer_dist_get_snapshot_path }}
 {% endif %}
+ExecStartPre=/home/{{ firedancer_dist_user }}/.local/bin/fd-vote-history-restore.sh
 ExecStartPre=/home/{{ firedancer_dist_user }}/.local/bin/fd-init.sh
 ExecStart=/home/{{ firedancer_dist_user }}/.local/bin/run-node.sh
 ExecStopPost=/home/{{ firedancer_dist_user }}/.local/bin/fd-fini.sh

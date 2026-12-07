@@ -1,0 +1,57 @@
+#!/bin/bash
+# Managed by Ansible, do not edit.
+#
+# Puts the vote history file of the unstaked identity back before Firedancer
+# starts. A set-identity away from a key renames vote_history-<key>.bin to
+# vote_history-<key>.bin.bak. When the node boots as that key again, the votor
+# tile finds the .bak but no .bin and refuses to boot (fd_votor_tile.c). The
+# Firedancer failover guide, section "Restarts", says to rename the .bak back
+# first. A node that started under its unstaked key and took the staked
+# identity with set-identity is in that state after every crash or reboot.
+#
+# Acts only when Firedancer boots under the unstaked identity, and only on that
+# identity's files. A rename keeps owner and mode, which the votor tile checks.
+set -euo pipefail
+
+firedancer="{{ firedancer_dist_binary }}"
+config="/home/{{ firedancer_dist_user }}/.config/firedancer/config.toml"
+boot_key="{{ firedancer_dist_identity_key_path }}"
+unstaked_key="/home/{{ firedancer_dist_user }}/.config/agave/unstaked-identity.json"
+vote_history_dir="{{ firedancer_dist_tower_dir }}"
+
+log() {
+  echo "fd-vote-history-restore: $*"
+}
+
+if [[ "$boot_key" != "$unstaked_key" ]]; then
+  log "Firedancer boots under $boot_key, not the unstaked identity; nothing to do"
+  exit 0
+fi
+if [[ ! -f "$unstaked_key" ]]; then
+  log "no unstaked identity at $unstaked_key; nothing to do"
+  exit 0
+fi
+if [[ ! -d "$vote_history_dir" ]]; then
+  log "no vote history directory $vote_history_dir; nothing to do"
+  exit 0
+fi
+
+# The same key loader the validator uses. A failure here must not keep the
+# node from starting, so it only skips the restore.
+pubkey=$("$firedancer" keys pubkey "$unstaked_key" --config "$config" 2>/dev/null | tail -n 1) || pubkey=""
+if [[ ! "$pubkey" =~ ^[1-9A-HJ-NP-Za-km-z]{32,44}$ ]]; then
+  log "could not read the public key of $unstaked_key; vote history left as it is"
+  exit 0
+fi
+
+bin="$vote_history_dir/vote_history-$pubkey.bin"
+bak="$bin.bak"
+
+if [[ -e "$bin" ]]; then
+  log "$bin is there; nothing to do"
+elif [[ -e "$bak" ]]; then
+  mv -n -- "$bak" "$bin"
+  log "renamed $bak to $bin"
+else
+  log "no vote history file for $pubkey; nothing to do"
+fi

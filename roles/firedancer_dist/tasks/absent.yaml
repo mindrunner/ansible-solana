@@ -25,6 +25,7 @@
     state: absent
   loop:
     - fd-init.sh
+    - fd-vote-history-restore.sh
     - fd-fini.sh
     - fd-check.sh
     - fd-grpc-wait.sh
