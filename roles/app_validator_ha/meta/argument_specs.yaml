@@ -173,8 +173,9 @@ argument_specs:
         type: bool
         default: true
         description:
-          - The script looks for the tower file before the switch to active. With Firedancer from 26.10 on it hands the file to
-            C(set-identity). With Agave it adds C(--do-not-require-vote-history) if the file is missing and the binary knows the flag.
+          - The script looks for the tower file before the switch to active. With Firedancer from 26.10 on it copies the file, or its
+            C(.bak) when the file is missing, to a temporary directory and hands the copy to C(set-identity). With Agave it adds
+            C(--do-not-require-vote-history) if the file is missing and the binary knows the flag.
           - V(false) switches the identity without looking at the file.
       app_validator_ha_manager_enabled:
         type: bool

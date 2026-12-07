@@ -4,6 +4,8 @@ Runs a staked Solana validator on several nodes, of which one is active. All nod
 
 Both tools switch the identity through `ha-set-role.sh`, a script of this role that works with Agave and with Firedancer. On the way to active it adds the authorized voter and sets the active identity. On the way to passive it sets the passive identity and removes the authorized voters, and if that fails it restarts the validator, because a node that is down is better than two active nodes.
 
+With Firedancer from 26.10 on, the switch to active passes the vote history of the active identity to `set-identity`. A `set-identity` away from an identity renames its `vote_history-<identity>.bin` to `vote_history-<identity>.bin.bak`, so after a switch to passive and a restart only the `.bak` is left. The script takes the `.bin` and falls back to the `.bak`. Firedancer wants that file outside `[paths.vote_history]`, so the script copies it to a private temporary directory and passes the copy, which is deleted when the script ends, also after a failed `set-identity`. If neither file is there, it switches without one and logs a warning.
+
 `cluster-halt.sh` is optional. When a cluster is halted at an agreed time, it schedules the switch to the passive identity with `at`, and it has helpers for the restart that follows.
 
 ## Requirements

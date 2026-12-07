@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.4 (2026-12-07)
+
+- `app_validator_ha`: with Firedancer from 26.10 on, `ha-set-role.sh active` falls back to `vote_history-<identity>.bin.bak` when `vote_history-<identity>.bin` is missing. A `set-identity` away from an identity leaves only the `.bak`, so a node that was switched to passive and then restarted was promoted without its vote history. The `.bin` still wins when both are there. The script now copies the file to a temporary directory outside `[paths.vote_history]`, as Firedancer's manual failover guide asks, passes the copy with `--vote-history-file` and deletes it when the script ends, also after a failed `set-identity`. The log names the file that was used. Agave is unchanged.
+
 ## 0.4.3 (2026-12-07)
 
 - `firedancer_dist`: `firedancer.service` runs `fd-vote-history-restore.sh` before `fd-init.sh`. When Firedancer boots under the unstaked identity and `vote_history-<unstaked>.bin` is missing while `vote_history-<unstaked>.bin.bak` is there, the script renames the `.bak` back with owner and mode unchanged. A `set-identity` away from the unstaked key leaves that `.bak`, and Firedancer refused to boot as the unstaked key after a crash or reboot until someone renamed it by hand. The script reads the public key with `firedancer keys pubkey`, leaves files of other identities alone and does nothing when the node boots under the staked identity. A role run only reloads systemd and does not restart a running Firedancer.
