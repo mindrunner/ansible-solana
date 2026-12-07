@@ -23,14 +23,23 @@
     group: root
     mode: "0755"
 
-- name: Download the signing key of the DoubleZero repository
-  ansible.builtin.get_url:
+# get_url with force sends only a HEAD in check mode and then reports the key
+# as changed on every run. The GET only reads, and copy compares the content
+# with the file on the host.
+- name: Read the signing key of the DoubleZero repository
+  ansible.builtin.uri:
     url: "https://dl.cloudsmith.io/public/malbeclabs/{{ _app_doublezero_repository }}/gpg.key"
+    return_content: true
+  register: _app_doublezero_key
+  check_mode: false
+
+- name: Write the signing key of the DoubleZero repository
+  ansible.builtin.copy:
+    content: "{{ _app_doublezero_key.content }}"
     dest: /etc/apt/keyrings/doublezero.asc
     owner: root
     group: root
     mode: "0644"
-    force: true
 
 # One file for both environments, so a change of the environment replaces the
 # repository and the host never has the packages of both.

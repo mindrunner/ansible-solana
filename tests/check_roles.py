@@ -46,6 +46,30 @@ def unguarded_units(role):
     return errors
 
 
+def noisy_changes(role):
+    """Tasks that report a change on every run, in check mode too.
+
+    get_url with force sends only a HEAD in check mode and compares the empty
+    response with the file on the host. apt with only update_cache reports a
+    change whenever the lists are older than cache_valid_time. Handlers are
+    left out, because they only run after a real change.
+    """
+    errors = []
+    for path in sorted(role.glob("tasks/*.yaml")):
+        for task, _ in tasks_in(yaml.safe_load(path.read_text())):
+            download = task.get("ansible.builtin.get_url")
+            if isinstance(download, dict) and download.get("force") is True:
+                errors.append(f"{path.relative_to(role)}: '{task.get('name')}' uses get_url with force; "
+                              "read the file with uri (check_mode: false) and write it with copy")
+            apt = task.get("ansible.builtin.apt")
+            refresh_only = isinstance(apt, dict) and (apt.get("update_cache") or "cache_valid_time" in apt) \
+                and not any(key in apt for key in ("name", "pkg", "package", "upgrade", "deb", "autoremove"))
+            if refresh_only and "changed_when" not in task:
+                errors.append(f"{path.relative_to(role)}: '{task.get('name')}' refreshes the apt lists without "
+                              "changed_when: false")
+    return errors
+
+
 def unresolved_passes(role):
     """Variables passed to an included role that read a public variable of this role.
 
@@ -106,6 +130,7 @@ def check(role):
             errors.append(f"{name} has different defaults in argument_specs and defaults/main.yaml")
     errors.extend(unguarded_units(role))
     errors.extend(unresolved_passes(role))
+    errors.extend(noisy_changes(role))
     return errors
 
 
