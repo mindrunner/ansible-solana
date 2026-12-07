@@ -24,7 +24,6 @@
     owner: "{{ agave_dist_user }}"
     group: "{{ agave_dist_user }}"
     mode: "0644"
-    force: true
   when: agave_dist_yellowstone_binary_src | length == 0
 
 - name: Configure the Yellowstone plugin

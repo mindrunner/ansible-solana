@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.5 (2026-12-07)
+
+- `app_doublezero`: the signing key of the repository is read with `uri` and written with `copy`. Before, `get_url` with `force: true` downloaded it, which sends only a HEAD request in check mode and so reported the key as changed on every `--check`. A real run still replaces the key when the repository changes it, and the first run after the update leaves the key file of an earlier run as it is.
+- `agave_dist`: the Yellowstone plugin download no longer sets `force: true`. With the checksum set, `get_url` compares it with the file on the host and downloads only on a mismatch. Before, every `--check` reported the plugin as changed.
+- `tests/check_roles.py` fails on `get_url` with `force: true` and on an `apt` task that only refreshes the lists without `changed_when: false`.
+
 ## 0.4.4 (2026-12-07)
 
 - `app_validator_ha`: with Firedancer from 26.10 on, `ha-set-role.sh active` falls back to `vote_history-<identity>.bin.bak` when `vote_history-<identity>.bin` is missing. A `set-identity` away from an identity leaves only the `.bak`, so a node that was switched to passive and then restarted was promoted without its vote history. The `.bin` still wins when both are there. The script now copies the file to a temporary directory outside `[paths.vote_history]`, as Firedancer's manual failover guide asks, passes the copy with `--vote-history-file` and deletes it when the script ends, also after a failed `set-identity`. The log names the file that was used. Agave is unchanged.
