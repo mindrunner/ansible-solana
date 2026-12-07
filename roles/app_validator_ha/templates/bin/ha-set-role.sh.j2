@@ -100,6 +100,20 @@ tower_file_path() {
     local pubkey="$1"
     echo "$TOWER_DIR/{{ app_validator_ha_tower_file_name | replace('%s', '${pubkey}') }}"
 }
+{% if manage_vote_history and _fd_v26_10 %}
+
+# Firedancer's manual failover guide (book/api/cli.md) wants the file passed
+# with --vote-history-file outside [paths.vote_history], which is TOWER_DIR
+# here. set_active copies the file into a private temporary directory, and
+# the EXIT trap removes it, also when set-identity fails.
+vote_history_dir=""
+
+vote_history_cleanup() {
+    [[ -n "$vote_history_dir" ]] || return 0
+    rm -rf -- "$vote_history_dir" || log "WARN: could not remove the vote history copy in $vote_history_dir"
+    vote_history_dir=""
+}
+{% endif %}
 
 # --- Active transition ---
 
@@ -200,13 +214,35 @@ set_active() {
         fi
     fi
 {% elif _fd_v26_10 %}
-    local tower_file
+    # A set-identity away from the staked key renames its vote_history-<key>.bin
+    # to .bin.bak, so after "passive, then restart" the .bak is the latest file.
+    # The .bin wins when both exist: the failover tool syncs the peer's file to
+    # the .bin, and a validator that stopped without switching away left its
+    # latest votes there.
+    local tower_file vote_history_source="" vote_history_copy
     tower_file="$(tower_file_path "$staked_pubkey")"
     if [[ -f "$tower_file" ]]; then
-        log "Tower/vote-history file present, passing to set-identity: $tower_file"
-        set_identity_args+=("--vote-history-file" "$tower_file")
+        vote_history_source="$tower_file"
+    elif [[ -f "$tower_file.bak" ]]; then
+        vote_history_source="$tower_file.bak"
+    fi
+    if [[ -n "$vote_history_source" ]]; then
+{% if _app_validator_ha_fetch_keys %}
+        trap 'vote_history_cleanup; key_scratch_cleanup' EXIT
+{% else %}
+        trap vote_history_cleanup EXIT
+        trap 'exit 129' HUP
+        trap 'exit 130' INT
+        trap 'exit 143' TERM
+{% endif %}
+        vote_history_dir=$(mktemp -d -t ha-vote-history.XXXXXX)
+        vote_history_copy="$vote_history_dir/$(basename "$tower_file")"
+        cp -- "$vote_history_source" "$vote_history_copy"
+        chmod 0600 "$vote_history_copy"
+        log "Vote history file $vote_history_source found, passing a copy to set-identity: $vote_history_copy"
+        set_identity_args+=("--vote-history-file" "$vote_history_copy")
     else
-        log "WARN: no tower/vote-history file at $tower_file — switching without it (uncontrolled failover; equivocation risk accepted)"
+        log "WARN: no vote history file at $tower_file or $tower_file.bak — switching without it (uncontrolled failover; equivocation risk accepted)"
     fi
 {% endif %}
 {% endif %}
