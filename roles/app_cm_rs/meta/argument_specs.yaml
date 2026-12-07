@@ -70,6 +70,14 @@ argument_specs:
         type: int
         default: 13080
         description: Port the peers found on the tailnet listen on.
+      app_cm_rs_tailscale_wait_timeout:
+        type: str
+        default: 10m
+        description:
+          - With O(app_cm_rs_tailscale_enabled), the wrapper runs C(tailscale wait) for up to this long before C(cm fetch).
+          - Right after boot tailscaled has not reached the control server yet, and cm would find no peers.
+          - A duration such as V(10m) or V(90s); V(0) waits without a limit. After a timeout the wrapper fetches anyway.
+          - The wait counts towards the start timeout of the unit that calls the wrapper.
       app_cm_rs_download_backend:
         type: str
         default: builtin

@@ -1,6 +1,14 @@
 #!/bin/bash
 # Managed by Ansible, do not edit.
 set -euo pipefail
+{% if app_cm_rs_tailscale_enabled %}
+# cm finds its peers through tailscaled. Right after boot it has not reached
+# the control server yet, so wait for it. cm fetch runs after a timeout too.
+TAILSCALE_WAIT_TIMEOUT={{ app_cm_rs_tailscale_wait_timeout | quote }}
+if ! tailscale wait --timeout "$TAILSCALE_WAIT_TIMEOUT"; then
+  echo "get-snapshot: tailscale wait --timeout $TAILSCALE_WAIT_TIMEOUT failed or timed out, fetching anyway" >&2
+fi
+{% endif %}
 if [[ "${1:-}" == "--force" ]]; then
   /usr/local/bin/cm fetch --config /etc/cm/config.toml --force
 else
