@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.6 (2026-12-08)
+
+- `agave_dist`: `stop-node.sh`, the `ExecStop` of `agave.service`, runs `agave-validator exit --force` on every node. Without `--force`, `exit` first waits for a restart window and has no timeout of its own: no leader slot in the next ~10 minutes, not close to the end of the epoch, a new snapshot, a healthy node, and on a validator or producer less than 5 % delinquent stake. On testnet the delinquent stake stays between 5.5 and 10.6 %, so each stop ran the full `TimeoutStopSec=600` and systemd then killed the validator with SIGTERM, which Agave has no handler for. With `--force` the exit request goes out at once, the validator still shuts down through the admin RPC, and the script waits until the process has exited. `TimeoutStopSec` stays at 600 s. To restart inside a leader-free window, run `wait-for-restart-window` before the stop. Updating the role does not restart Agave; the new script applies to the next stop.
+
 ## 0.4.5 (2026-12-07)
 
 - `app_doublezero`: the signing key of the repository is read with `uri` and written with `copy`. Before, `get_url` with `force: true` downloaded it, which sends only a HEAD request in check mode and so reported the key as changed on every `--check`. A real run still replaces the key when the repository changes it, and the first run after the update leaves the key file of an earlier run as it is.
