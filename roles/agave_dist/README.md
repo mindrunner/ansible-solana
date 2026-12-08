@@ -2,6 +2,8 @@
 
 Installs the Agave validator for the account a node runs under and configures it as an RPC node or as a voting validator. The role installs a build from the artifact store of `build_sol` with its `mod-install`, or the release archive of a version. It writes the start script `run-node.sh`, the unit `agave.service`, the operator scripts (`node`, `monitor`, `stop-node.sh`, `version`, `catchup`, `cold-start`, and for a validator `wait-for-restart-window`, `epoch` and `validator-balance`), the keypairs and the Solana CLI configuration. It enables the unit and leaves the first start to you.
 
+`agave.service` stops the validator with `stop-node.sh`, which runs `agave-validator exit --force`: the exit request goes out right away and the script waits until the process is gone. It does not wait for a restart window. To restart in a leader-free window, run `wait-for-restart-window` first.
+
 Optional parts, off unless you set them: the Yellowstone gRPC geyser plugin, the flags of the Jito client (tip programs, block engine, relayer, BAM, shred receivers), Harmonic's scheduler and the searcher and TPU forwarding flags some forks have.
 
 On a host where `solana_client` is `firedancer` the role removes the Agave units and keeps only the CLI configuration, which `firedancer_dist` relies on.
