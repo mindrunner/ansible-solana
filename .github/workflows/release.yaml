@@ -1,0 +1,77 @@
+---
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  TAG: ${{ github.ref_name }}
+
+jobs:
+  check:
+    name: Check the tag and run the tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - run: pip install -r tests/requirements.txt "ansible-core~=2.22.0"
+      - name: Check that the tag, galaxy.yml and CHANGELOG.md agree
+        run: |
+          version=$(python3 -c 'import yaml; print(yaml.safe_load(open("galaxy.yml"))["version"])')
+          if [ "$TAG" != "v$version" ]; then
+            echo "::error::Tag $TAG does not match version $version in galaxy.yml"
+            exit 1
+          fi
+          python3 .github/changelog-section.py "$version" > /dev/null
+      - run: tests/check.sh
+
+  release:
+    name: Publish to Galaxy and create the GitHub release
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - run: pip install "ansible-core~=2.22.0"
+      - name: Build the collection
+        run: |
+          version=$(python3 -c 'import yaml; print(yaml.safe_load(open("galaxy.yml"))["version"])')
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          ansible-galaxy collection build --output-path dist
+      # A re-run after a failed import or a failed release step finds the
+      # version on Galaxy and goes on to the GitHub release.
+      - name: Publish to Galaxy
+        env:
+          GALAXY_API_KEY: ${{ secrets.GALAXY_API_KEY }}
+        run: |
+          url="https://galaxy.ansible.com/api/v3/plugin/ansible/content/published/collections/index/mindrunner/solana/versions/$VERSION/"
+          status=$(curl -sS -o /dev/null -w '%{http_code}' "$url")
+          case "$status" in
+            200) echo "mindrunner.solana $VERSION is already on Galaxy, not publishing it again" ;;
+            404) ansible-galaxy collection publish "dist/mindrunner-solana-$VERSION.tar.gz" --api-key "$GALAXY_API_KEY" ;;
+            *) echo "::error::Galaxy answered $status for $url"; exit 1 ;;
+          esac
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "Release $TAG exists already"
+            exit 0
+          fi
+          python3 .github/changelog-section.py "$VERSION" > notes.md
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --title "$VERSION" --notes-file notes.md
