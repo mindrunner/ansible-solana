@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.0 (2026-12-09)
+
+- `agave_dist`: the start script of a validator no longer passes `--vote-use-quic`, and the variable `agave_dist_vote_use_quic` is gone. Agave 4.5.0 deprecates the flag as a no-op that only applied to the TowerBFT QUIC vote path, and logs a warning when it is set. On 4.3 and 4.4 the flag defaults to `false`, the role's own default, so nodes on those versions vote as before. Inventories that still set `agave_dist_vote_use_quic` can drop it, since nothing reads it any more. The new script applies at the next start of Agave.
+
 ## 0.4.6 (2026-12-08)
 
 - `agave_dist`: `stop-node.sh`, the `ExecStop` of `agave.service`, runs `agave-validator exit --force` on every node. Without `--force`, `exit` first waits for a restart window and has no timeout of its own: no leader slot in the next ~10 minutes, not close to the end of the epoch, a new snapshot, a healthy node, and on a validator or producer less than 5 % delinquent stake. On testnet the delinquent stake stays between 5.5 and 10.6 %, so each stop ran the full `TimeoutStopSec=600` and systemd then killed the validator with SIGTERM, which Agave has no handler for. With `--force` the exit request goes out at once, the validator still shuts down through the admin RPC, and the script waits until the process has exited. `TimeoutStopSec` stays at 600 s. To restart inside a leader-free window, run `wait-for-restart-window` before the stop. Updating the role does not restart Agave; the new script applies to the next stop.

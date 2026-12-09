@@ -237,10 +237,6 @@ argument_specs:
         type: bool
         default: false
         description: Renders C(--no-genesis-fetch).
-      agave_dist_vote_use_quic:
-        type: bool
-        default: false
-        description: C(--vote-use-quic) of a validator.
       agave_dist_disable_multicast_shred_check:
         type: bool
         default: false

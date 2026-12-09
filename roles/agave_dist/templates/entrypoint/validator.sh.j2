@@ -70,7 +70,6 @@ exec agave-validator \
   --authorized-voter ~/.config/agave/staked-identity.json \
 {% endif %}
 {% endif %}
-  --vote-use-quic {{ agave_dist_vote_use_quic | default(false) | lower }} \
 {% elif producer_mode and agave_dist_producer_no_wait_for_vote_to_start_leader | default(true) | bool %}
   --no-wait-for-vote-to-start-leader \
 {% endif %}

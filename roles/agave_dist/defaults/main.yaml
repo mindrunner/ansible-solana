@@ -59,7 +59,6 @@ agave_dist_block_verification_method: unified-scheduler
 agave_dist_no_snapshots: false
 agave_dist_no_snapshot_fetch: true
 agave_dist_no_genesis_fetch: false
-agave_dist_vote_use_quic: false
 agave_dist_disable_multicast_shred_check: false
 agave_dist_get_accounts_state_enabled: false
 agave_dist_maximum_full_snapshots_to_retain: ""
