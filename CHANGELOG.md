@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.2 (2026-12-15)
+
+- `app_votor_viewer`: the default image is `nginx:1.30.9-alpine` instead of 1.30.8. 1.30.9 fixes CVE-2026-137663, CVE-2026-141128, CVE-2026-141132, CVE-2026-141133, CVE-2026-141135 and CVE-2026-141138 (nginx security advisories). Inventories that set `app_votor_viewer_version` keep their own version. The role pulls the new image and recreates the container on the next run.
+
 ## 0.5.1 (2026-12-15)
 
 - `sys_shred_fwd` installs shred-fwd 0.3.0 with the published SHA-256 checksum. The forwarder uses the system default for its receive buffer unless you set `rcvbuf` on the instance. Set `rcvbuf: 16777216` to keep the previous request. It sends UDP packets in batches and polls the kernel once a second for dropped packets.
