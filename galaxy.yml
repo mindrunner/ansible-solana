@@ -1,7 +1,7 @@
 ---
 namespace: mindrunner
 name: solana
-version: 0.5.3
+version: 0.6.0
 readme: README.md
 authors:
   - lukas (mindrunner)
@@ -16,8 +16,8 @@ tags:
   - linux
   - monitoring
 dependencies:
-  community.docker: ">=3.6.0"
-  community.general: ">=1.0.0"
+  community.docker: ">=4.0.0"
+  community.general: ">=10.0.0"
 repository: https://github.com/mindrunner/ansible-solana
 documentation: https://github.com/mindrunner/ansible-solana/tree/main/docs
 homepage: https://github.com/mindrunner/ansible-solana

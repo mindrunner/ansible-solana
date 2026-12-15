@@ -23,7 +23,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - ansible: "2.19"
+          - ansible: "2.20"
             python: "3.12"
           - ansible: "2.22"
             python: "3.13"

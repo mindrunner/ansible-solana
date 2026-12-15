@@ -3,7 +3,7 @@ galaxy_info:
   author: lukas (mindrunner)
   description: Keeps the JPool bond of a Solana validator topped up
   license: Apache-2.0
-  min_ansible_version: "2.19"
+  min_ansible_version: "2.20"
   platforms:
     - name: Ubuntu
       versions:
