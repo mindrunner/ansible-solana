@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.3 (2026-12-16)
+
+- `app_validator_ha` installs solana-validator-ha 0.1.30 (was 0.1.27) with the published SHA-256 checksum. The role run restarts the HA manager. No failover decision changes. 0.1.30 exports two new metrics: `solana_validator_ha_cluster_rpc_consecutive_failures`, the number of polls in a row on which every cluster RPC URL failed, and `solana_validator_ha_cluster_rpc_outage`, which is 1 once that count reaches the leaderless threshold. As long as it is 1, the node cannot see that its active peer is gone and will not take over. It also logs one ERROR line when such an outage starts and one INFO line when it ends. Since 0.1.28 each entry of `app_validator_ha_manager_cluster_rpc_urls` must be an `http` or `https` URL with a hostname, or the manager does not start. Entries can also be `file://` paths to a file that holds the URL on its first line that is not blank or a `#` comment. The recording retention settings of 0.1.28 do not apply, because the role leaves recording off. solana-validator-failover is left at 0.1.28, because 0.2.0 dropped Tower support.
+
 ## 0.5.2 (2026-12-15)
 
 - `app_votor_viewer`: the default image is `nginx:1.30.9-alpine` instead of 1.30.8. 1.30.9 fixes CVE-2026-137663, CVE-2026-141128, CVE-2026-141132, CVE-2026-141133, CVE-2026-141135 and CVE-2026-141138 (nginx security advisories). Inventories that set `app_votor_viewer_version` keep their own version. The role pulls the new image and recreates the container on the next run.
