@@ -16,6 +16,10 @@
       - item.name is match('^[a-z0-9][a-z0-9-]*$')
       - item.listen_port | int > 0 and item.listen_port | int < 65536
       - item.metrics_port | int > 1023 and item.metrics_port | int < 65536
+      - >-
+        item.rcvbuf is not defined or
+        (item.rcvbuf is integer and 1 <= item.rcvbuf <= 2147483647
+        and sys_shred_fwd_version is version('0.3.0', '>='))
       - item.dests | length > 0
       - item.dests | select('match', '^([0-9]{1,3}[.]){3}[0-9]{1,3}:[0-9]{1,5}$') | length == item.dests | length
       - item.iface | default('') is match('^[A-Za-z0-9_.-]{0,15}$')
@@ -25,6 +29,7 @@
       Instance {{ item.name }}: the name is lower case letters, digits and hyphens, the ports are numbers
       (the metrics port above 1023), dests is a list of <IPv4 address>:<port>, iface is an interface name,
       and dst_ip and metrics_bind are addresses.
+      Optional rcvbuf requires shred-fwd 0.3.0 or later and an integer from 1 to 2147483647.
     quiet: true
   loop: "{{ sys_shred_fwd_instances }}"
   loop_control:

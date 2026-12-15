@@ -17,7 +17,7 @@ argument_specs:
         description: V(absent) stops and removes every instance, the binary and the downloaded releases.
       sys_shred_fwd_version:
         type: str
-        default: 0.2.0
+        default: 0.3.0
         description: Release of shred-fwd, without the leading C(v). The units use an option that came with 0.2.0.
       sys_shred_fwd_download_url:
         type: str
@@ -27,7 +27,7 @@ argument_specs:
         description: URL of the release archive of O(sys_shred_fwd_version). The default is the x86_64 build.
       sys_shred_fwd_checksum:
         type: str
-        default: sha256:ece65318e94bf83aef1cb0b4e71aced0c8696f79548ac380aa446da7d40f417c
+        default: sha256:2290a259c01f28140d0a153a41540d6c42b61443a5a90125140ad9b39fedf80d
         description: Checksum of the archive as C(sha256:<hex>).
       sys_shred_fwd_instances:
         type: list
@@ -56,6 +56,9 @@ argument_specs:
             type: int
             required: true
             description: Port of the Prometheus metrics endpoint of this instance. Above 1023, and different for every instance.
+          rcvbuf:
+            type: int
+            description: Requested receive buffer in bytes for shred-fwd 0.3.0 or later. Omit to use the kernel default.
           metrics_bind:
             type: str
             default: 127.0.0.1
