@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.1 (2026-12-15)
+
+- `sys_shred_fwd` installs shred-fwd 0.3.0 with the published SHA-256 checksum. The forwarder uses the system default for its receive buffer unless you set `rcvbuf` on the instance. Set `rcvbuf: 16777216` to keep the previous request. It sends UDP packets in batches and polls the kernel once a second for dropped packets.
+
 ## 0.5.0 (2026-12-09)
 
 - `agave_dist`: the start script of a validator no longer passes `--vote-use-quic`, and the variable `agave_dist_vote_use_quic` is gone. Agave 4.5.0 deprecates the flag as a no-op that only applied to the TowerBFT QUIC vote path, and logs a warning when it is set. On 4.3 and 4.4 the flag defaults to `false`, the role's own default, so nodes on those versions vote as before. Inventories that still set `agave_dist_vote_use_quic` can drop it, since nothing reads it any more. The new script applies at the next start of Agave.

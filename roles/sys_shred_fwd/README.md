@@ -18,7 +18,9 @@ Runs on Ubuntu 24.04 and 26.04 and on Debian 13, on x86_64 with the default down
 
 The receivers in `dests` see the forwarding host as the sender. A destination must not be the captured port on the same host, or the instance captures what it sent and loops.
 
-You can scrape each instance at `http://127.0.0.1:<metrics_port>/metrics`. It reports `shred_fwd_packets_received_total`, `shred_fwd_packets_forwarded_total`, `shred_fwd_packets_dropped_total` and two more.
+From 0.3.0, each instance uses the kernel receive buffer by default. Check `shred_fwd_rcvbuf_bytes` after an upgrade. If your system default is small, set `rcvbuf: 16777216` on the instance to request the same size as 0.2.0. Linux caps the request at `net.core.rmem_max`.
+
+Scrape `http://127.0.0.1:<metrics_port>/metrics`. The forwarder reports kernel drops in `shred_fwd_packets_dropped_total`. Look for queue overflows in `shred_fwd_queue_dropped_total` and failed sends in `shred_fwd_send_errors_total`. See the [full metrics list](https://github.com/mindrunner/shred-fwd/blob/v0.3.0/README.md#metrics) for queue depth and latency.
 
 ## Example
 

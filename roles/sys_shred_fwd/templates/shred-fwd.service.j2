@@ -14,6 +14,9 @@ ExecStart={{ _sys_shred_fwd_binary }} \
 {% if item.dst_ip | default('') | length > 0 %}
   --dst-ip {{ item.dst_ip }} \
 {% endif %}
+{% if item.rcvbuf is defined %}
+  --rcvbuf {{ item.rcvbuf | int }} \
+{% endif %}
 {% for dest in item.dests %}
   --dest {{ dest }} \
 {% endfor %}
