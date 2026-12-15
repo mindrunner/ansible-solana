@@ -20,15 +20,23 @@
   when:
     - not ansible_check_mode
     - not _app_doublezero_access_pass_flag.stat.exists
+  # The passport commands read the Solana endpoint from SOLANA_URL_OR_MONIKER,
+  # their -u option, which keeps an API key in the URL off the command line.
+  # With a URL instead of a moniker they take the DoubleZero environment from
+  # --env.
   environment:
     PATH: "{{ app_doublezero_solana_bin_dir }}:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+    SOLANA_URL_OR_MONIKER: "{{ app_doublezero_solana_rpc_url }}"
   block:
-    - name: Check that the primary validator is set
+    - name: Check the inputs of the access pass
       ansible.builtin.assert:
-        that: app_doublezero_primary_validator_id | length > 0
+        that:
+          - app_doublezero_primary_validator_id | length > 0
+          - app_doublezero_solana_rpc_url | length > 0
         fail_msg: >-
           Set app_doublezero_primary_validator_id or solana_identity_pubkey to the
-          public key of the validator identity the access pass is for.
+          public key of the validator identity the access pass is for, and
+          app_doublezero_solana_rpc_url or solana_rpc_url to the Solana RPC endpoint.
         quiet: true
 
     - name: Stage the identity keypair
@@ -36,7 +44,7 @@
 
     - name: Check that the validator is in gossip
       ansible.builtin.command:
-        cmd: doublezero-solana passport find-validator -u {{ app_doublezero_env }}
+        cmd: doublezero-solana --env {{ app_doublezero_env }} passport find-validator
       become: true
       become_user: "{{ app_doublezero_user }}"
       changed_when: false
@@ -51,7 +59,7 @@
     - name: Prepare the validator access
       ansible.builtin.command:
         cmd: >-
-          doublezero-solana passport prepare-validator-access -u {{ app_doublezero_env }}
+          doublezero-solana --env {{ app_doublezero_env }} passport prepare-validator-access
           --doublezero-address {{ _app_doublezero_address }}
           --primary-validator-id {{ app_doublezero_primary_validator_id }}
           {{ _app_doublezero_backup_ids_arg }}
@@ -79,9 +87,8 @@
     - name: Request the validator access on-chain
       ansible.builtin.command:
         cmd: >-
-          doublezero-solana passport request-validator-access
+          doublezero-solana --env {{ app_doublezero_env }} passport request-validator-access
           -k {{ _app_doublezero_staged_keypair }}
-          -u {{ app_doublezero_env }}
           --primary-validator-id {{ app_doublezero_primary_validator_id }}
           {{ _app_doublezero_backup_ids_arg }}
           --signature {{ _app_doublezero_signature.stdout | trim }}
