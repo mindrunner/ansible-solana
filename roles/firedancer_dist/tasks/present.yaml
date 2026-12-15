@@ -64,12 +64,20 @@
         group: root
         mode: "1777"
 
+    - name: Identify the OS family when the play skipped fact gathering
+      ansible.builtin.setup:
+        gather_subset: ["!all", "!min", os_family]
+        filter: ansible_os_family
+      when: ansible_facts['os_family'] is not defined
+
+    # On Arch Linux the systemd package already includes systemd-coredump.
     - name: Install systemd-coredump
       ansible.builtin.apt:
         name: systemd-coredump
         state: present
         update_cache: true
         cache_valid_time: 3600
+      when: ansible_facts['os_family'] == 'Debian'
 
     - name: Create the coredump configuration directory
       ansible.builtin.file:
@@ -142,6 +150,17 @@
   become: true
   become_user: "{{ firedancer_dist_user }}"
   changed_when: false
+  when: not ansible_check_mode
+
+# A dry run skips mod-install, so the binary may not exist yet.
+- name: Look for the release binary in check mode
+  ansible.builtin.stat:
+    path: "/home/{{ firedancer_dist_user }}/.local/share/solana/install/releases/{{ firedancer_dist_version }}/solana-release/bin/{{ firedancer_dist_binary }}"
+    get_checksum: false
+  register: _firedancer_dist_link_target
+  when:
+    - ansible_check_mode
+    - firedancer_dist_binary != 'firedancer'
 
 - name: Link the binary as firedancer
   ansible.builtin.file:
@@ -150,7 +169,9 @@
     state: link
   become: true
   become_user: "{{ firedancer_dist_user }}"
-  when: firedancer_dist_binary != 'firedancer'
+  when:
+    - firedancer_dist_binary != 'firedancer'
+    - not ansible_check_mode or _firedancer_dist_link_target.stat.exists
 
 - name: Install the unit
   ansible.builtin.template:

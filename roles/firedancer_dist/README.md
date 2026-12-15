@@ -10,7 +10,7 @@ On a host where `solana_client` is not `firedancer` the role removes the Firedan
 
 ## Requirements
 
-Runs on Ubuntu 24.04 and 26.04 and on Debian 13. Run `solana_common` and `build_sol` first. Firedancer needs hugepages and its kernel settings; `fd-init.sh` runs `firedancer configure init all` before every start. `agave_dist` writes the Solana CLI configuration on Firedancer hosts too, so run it on them as well.
+Runs on Ubuntu 24.04 and 26.04, Debian 13 or Arch Linux. Run `solana_common` and `build_sol` first. Firedancer needs hugepages and its kernel settings; `fd-init.sh` runs `firedancer configure init all` before every start. `agave_dist` writes the Solana CLI configuration on Firedancer hosts too, so run it on them as well.
 
 ## Variables
 

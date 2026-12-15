@@ -6,6 +6,7 @@
     owner: "{{ agave_dist_user }}"
     group: "{{ agave_dist_user }}"
     mode: "0755"
+  register: _agave_dist_geyser_dir
 
 - name: Copy the Yellowstone plugin from the controller
   ansible.builtin.copy:
@@ -24,7 +25,9 @@
     owner: "{{ agave_dist_user }}"
     group: "{{ agave_dist_user }}"
     mode: "0644"
-  when: agave_dist_yellowstone_binary_src | length == 0
+  when:
+    - agave_dist_yellowstone_binary_src | length == 0
+    - not ansible_check_mode or _agave_dist_geyser_dir is not changed
 
 - name: Configure the Yellowstone plugin
   ansible.builtin.template:

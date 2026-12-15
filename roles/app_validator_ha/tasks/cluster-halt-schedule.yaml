@@ -14,7 +14,9 @@
   become_user: "{{ app_validator_ha_user }}"
   register: _app_validator_ha_cluster_halt_cancel
   changed_when: "'cancelled 0' not in _app_validator_ha_cluster_halt_cancel.stdout"
-  when: not app_validator_ha_cluster_halt_schedule_enabled | bool
+  when:
+    - not ansible_check_mode
+    - not app_validator_ha_cluster_halt_schedule_enabled | bool
 
 # Times in this format sort like the points in time they stand for.
 - name: Check that the time of the cluster halt is in the future
@@ -42,5 +44,6 @@
   register: _app_validator_ha_cluster_halt_schedule
   changed_when: "'scheduled execute' in _app_validator_ha_cluster_halt_schedule.stdout"
   when:
+    - not ansible_check_mode
     - app_validator_ha_cluster_halt_schedule_enabled | bool
     - not _app_validator_ha_cluster_halt_stamp.stat.exists

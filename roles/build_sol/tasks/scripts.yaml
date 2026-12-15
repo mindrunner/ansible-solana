@@ -52,6 +52,7 @@
     state: present
     owner: "{{ build_sol_build_user }}"
     group: "{{ build_sol_build_user }}"
+  when: not ansible_check_mode or _build_sol_build_dir is not changed
 
 - name: Put mod-install on the PATH of the node account
   ansible.builtin.lineinfile:
@@ -61,3 +62,4 @@
     state: present
     owner: "{{ build_sol_user }}"
     group: "{{ build_sol_user }}"
+  when: not ansible_check_mode or _build_sol_node_dir is not changed

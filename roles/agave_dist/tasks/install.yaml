@@ -11,7 +11,9 @@
   become: true
   become_user: "{{ agave_dist_user }}"
   changed_when: true
-  when: agave_dist_artifact | length > 0
+  when:
+    - agave_dist_artifact | length > 0
+    - not ansible_check_mode
 
 - name: Install the release archive
   when: agave_dist_artifact | length == 0

@@ -7,7 +7,7 @@ argument_specs:
       - Installs mod-install for the account the node runs under.
       - A build goes into an artifact store, a directory on the host or a WebDAV server.
       - mod-install downloads a build from the store and makes it the active release.
-      - Installs the packages a build needs and rustup for both accounts.
+      - Installs rustup for both accounts. On Arch Linux the role installs the tools for prebuilt releases.
     options:
       build_sol_user:
         type: str
@@ -76,7 +76,7 @@ argument_specs:
       build_sol_packages_enabled:
         type: bool
         default: true
-        description: Installs O(build_sol_packages). Only on Debian and Ubuntu.
+        description: Installs O(build_sol_packages) on Debian and Ubuntu. On Arch Linux it installs the tools for mod-install.
       build_sol_packages:
         type: list
         elements: str
@@ -97,7 +97,7 @@ argument_specs:
           - libgrpc-dev
           - libgrpc++-dev
           - protobuf-compiler-grpc
-        description: Packages a build needs.
+        description: Packages a build needs on Debian and Ubuntu.
       build_sol_rustup_version:
         type: str
         default: "1.29.3"
