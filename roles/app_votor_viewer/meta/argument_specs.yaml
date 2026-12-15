@@ -5,7 +5,7 @@ argument_specs:
     options:
       app_votor_viewer_version:
         type: str
-        default: 1.30.8-alpine
+        default: 1.30.9-alpine
         description: Tag of the nginx image.
       app_votor_viewer_image:
         type: str
