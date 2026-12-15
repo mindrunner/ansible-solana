@@ -17,9 +17,9 @@ argument_specs:
         description: Name of the Compose service. Give each instance its own name if you apply the role more than once on a host.
       ops_solana_exporter_rpc_url:
         type: str
-        default: http://127.0.0.1:8899
+        default: "http://{{ solana_rpc_bind_address | default('127.0.0.1') }}:{{ solana_rpc_port | default(8899) }}"
         description:
-          - RPC URL the exporter queries. The default is the node on the same host.
+          - RPC URL the exporter queries. The default is the node on the same host, built from the shared C(solana_rpc_bind_address) and C(solana_rpc_port).
           - The URL becomes a command line argument of the exporter, which every user on the host can read. The exporter has no other way to take it.
       ops_solana_exporter_listen_address:
         type: str
