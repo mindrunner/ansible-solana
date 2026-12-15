@@ -1,0 +1,27 @@
+# Managed by Ansible, do not edit.
+pkgname={{ item.name | quote }}
+pkgver={{ item.version | quote }}
+pkgrel={{ item.release }}
+pkgdesc='{{ item.upstream }} from the DoubleZero testnet repository'
+arch=(x86_64)
+url='https://doublezero.xyz'
+license=('Apache-2.0')
+provides=("{{ item.upstream }}=$pkgver")
+conflicts=('{{ item.upstream }}')
+{% if item.upstream == 'doublezero' %}
+depends=('systemd' 'doublezero-solana-bin')
+{% endif %}
+options=('!strip' '!debug')
+_deb="{{ item.upstream }}_${pkgver}_linux_amd64.deb"
+source=("https://dl.cloudsmith.io/public/malbeclabs/doublezero-testnet/deb/ubuntu/pool/any-version/main/d/do/{{ item.upstream }}_${pkgver}-1/$_deb")
+sha256sums=('{{ item.sha256 }}')
+noextract=("$_deb")
+
+package() {
+    bsdtar -xOf "$srcdir/$_deb" data.tar.gz | bsdtar -xf - -C "$pkgdir" ./usr
+{% if item.upstream == 'doublezero' %}
+    # The upstream unit runs as doublezero. Debian creates this account in postinst.
+    install -d "$pkgdir/usr/lib/sysusers.d"
+    echo 'u doublezero - "DoubleZero network daemon" /nonexistent' > "$pkgdir/usr/lib/sysusers.d/doublezero.conf"
+{% endif %}
+}

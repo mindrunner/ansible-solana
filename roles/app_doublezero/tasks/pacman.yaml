@@ -1,0 +1,118 @@
+---
+- name: Check that the Arch packages match the requested environment
+  ansible.builtin.assert:
+    that:
+      - app_doublezero_env == 'testnet'
+      - ansible_facts['architecture'] == 'x86_64'
+      - app_doublezero_version | length == 0
+      - app_doublezero_solana_version | length == 0
+    fail_msg: Arch packages support x86_64 testnet only. Leave both apt version pins empty.
+    quiet: true
+
+- name: Install setfacl and the optional multicast tool
+  community.general.pacman:
+    name: "{{ ['acl'] + (['jq'] if app_doublezero_multicast_publish_enabled else []) }}"
+    state: present
+  retries: 3
+  delay: 5
+
+- name: Read installed Arch package versions
+  ansible.builtin.package_facts:
+    manager: pacman
+
+- name: Compare each recipe with the installed version
+  ansible.builtin.command:
+    argv:
+      - vercmp
+      - "{{ item.version }}-{{ item.release }}"
+      - "{{ ansible_facts.packages[item.name][0].version | default('0') }}"
+  loop: "{{ _app_doublezero_arch_packages }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: _app_doublezero_versions
+  when: app_doublezero_upgrade_enabled or item.name not in ansible_facts.packages
+  changed_when: false
+  check_mode: false
+
+- name: Build and install missing packages and requested upgrades
+  vars:
+    _app_doublezero_builds: >-
+      {{ _app_doublezero_versions.results | rejectattr('skipped', 'defined')
+         | selectattr('stdout', 'equalto', '1') | map(attribute='item') | list }}
+  when: _app_doublezero_builds | length > 0
+  block:
+    - name: Report the packages to install in check mode
+      ansible.builtin.debug:
+        msg: "{{ _app_doublezero_builds | map(attribute='name') | list }}"
+      changed_when: true
+      when: ansible_check_mode
+
+    - name: Install the tools makepkg needs for prebuilt binaries
+      community.general.pacman:
+        name: [binutils, fakeroot, file]
+        state: present
+      retries: 3
+      delay: 5
+
+    - name: Build the Arch packages and install them together
+      when: not ansible_check_mode
+      block:
+        - name: Create a private directory for this transaction
+          ansible.builtin.tempfile:
+            state: directory
+            prefix: doublezero-
+          register: _app_doublezero_transaction
+
+        # makepkg runs as a transient account in a private /tmp. Only the package
+        # leaves that directory. pacman checks dependencies in the joint transaction.
+        - name: Build each package with its SHA-256 check
+          ansible.builtin.shell:
+            cmd: |
+              systemd-run --quiet --collect --wait --pipe -p DynamicUser=yes -p PrivateTmp=yes --working-directory=/tmp \
+                bash -ec '
+                  cat > PKGBUILD
+                  PKGDEST="$PWD" PKGEXT=.pkg.tar makepkg --nodeps --noconfirm >&2
+                  cat ./*.pkg.tar
+                ' > {{ (_app_doublezero_transaction.path ~ '/' ~ item.name) | quote }}
+            stdin: "{{ lookup('ansible.builtin.template', 'PKGBUILD.j2') }}"
+          loop: "{{ _app_doublezero_builds }}"
+          loop_control:
+            label: "{{ item.name }}"
+          changed_when: true
+          register: _app_doublezero_build
+          retries: 3
+          delay: 5
+          until: _app_doublezero_build is succeeded
+
+        # community.general.pacman checks each archive separately, so it rejects
+        # the daemon when its CLI dependency is part of the same first install.
+        - name: Install the packages in one transaction
+          ansible.builtin.command:
+            chdir: "{{ _app_doublezero_transaction.path }}"
+            argv: "{{ ['pacman', '--upgrade', '--noconfirm', '--needed'] + (_app_doublezero_builds | map(attribute='name') | list) }}"
+          changed_when: true
+
+        # A later keypair failure would discard a pending handler. The next run
+        # sees the new package version and would never restart the old process.
+        - name: Restart the upgraded daemon before configuring the client
+          when:
+            - "'doublezero-testnet-bin' in ansible_facts.packages"
+            - "'doublezero-testnet-bin' in _app_doublezero_builds | map(attribute='name')"
+          block:
+            - name: Read the daemon state after the package upgrade
+              ansible.builtin.systemd_service:
+                name: doublezerod
+              register: _app_doublezero_upgraded_unit
+
+            - name: Restart doublezerod only if it was running
+              ansible.builtin.systemd_service:
+                name: doublezerod
+                state: restarted
+                daemon_reload: true
+              when: _app_doublezero_upgraded_unit.status.ActiveState in ['active', 'activating']
+      always:
+        - name: Remove the transaction directory
+          ansible.builtin.file:
+            path: "{{ _app_doublezero_transaction.path }}"
+            state: absent
+          when: _app_doublezero_transaction.path is defined
