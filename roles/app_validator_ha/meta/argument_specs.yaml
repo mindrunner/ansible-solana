@@ -203,7 +203,7 @@ argument_specs:
           - The HA manager then sees no active peer and promotes the node on its own. Never set it on a node that has a real peer somewhere.
       app_validator_ha_manager_version:
         type: str
-        default: "0.1.30"
+        default: "0.1.32"
         description: Release of solana-validator-ha, without the leading C(v).
       app_validator_ha_manager_download_url:
         type: str
@@ -213,7 +213,7 @@ argument_specs:
         description: URL of the gzipped binary of O(app_validator_ha_manager_version). The default is the x86_64 build.
       app_validator_ha_manager_checksum:
         type: str
-        default: sha256:b59a504d681eb405c1065485ed9ab0a252bba3fc78a2bd2f4ddfd026db2b123e
+        default: sha256:941614f81a19e9fb3dd5f32c0756e4f488185fcc33d3297cf97a5662e5faa817
         description: Checksum of the file behind O(app_validator_ha_manager_download_url), as C(sha256:<hex>).
       app_validator_ha_manager_config_dir:
         type: path
