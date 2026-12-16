@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.0 (2026-12-16)
+
+- The role `app_votor_viewer` is gone. A playbook that still calls `mindrunner.solana.app_votor_viewer` fails on this version, so drop it from the playbook and its `app_votor_viewer_*` variables from the inventory before you update. The role never removed what it set up. On a host that ran it, stop the Compose project in `app_votor_viewer_dir` (default `/opt/votor-viewer`) and remove the `nginx` image it pulled, then delete the directory and the reverse proxy site in front of it. The role created `app_votor_viewer_user` and its group only when they did not exist yet, so delete them only if the role created them.
+
 ## 0.7.0 (2026-12-16)
 
 - The collection needs ansible-core 2.22 or newer, the current stable line. `meta/runtime.yml` and the `min_ansible_version` of every role say 2.22, and CI tests ansible-core 2.22 only.
