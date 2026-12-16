@@ -3,7 +3,7 @@ argument_specs:
   main:
     short_description: Installs the DoubleZero client and connects the host to the DoubleZero network
     description:
-      - Installs the packages C(doublezero) and C(doublezero-solana) from the vendor's apt repository and sets up C(doublezerod).
+      - Installs the DoubleZero client and Solana CLI with apt or pacman and sets up C(doublezerod).
       - Every way to connect is off by default. You switch on IBRL, multicast publishing or the Edge subscriber setup.
       - On the primary validator the role can request the validator access pass and register the publisher rewards on-chain.
     options:
@@ -33,6 +33,7 @@ argument_specs:
         description:
           - DoubleZero environment, such as V(mainnet-beta) or V(testnet). The daemon and the command line tool are set to it.
           - With V(testnet) the packages come from the vendor's testnet repository, with any other value from the main one.
+          - Arch Linux supports only V(testnet) on x86_64. Leave both apt version pins empty on Arch.
           - The access pass commands also get it as the Solana cluster (C(-u)).
           - The default is the shared variable C(solana_cluster), or V(mainnet-beta).
       app_doublezero_version:
@@ -51,7 +52,7 @@ argument_specs:
         type: bool
         default: false
         description:
-          - If V(true), every run upgrades the two packages to the newest versions in the repository.
+          - If V(true), upgrade to the newest packages in the apt repository or the versions in the Arch recipes.
           - A package with a pinned version is left alone.
       app_doublezero_keypair:
         type: str

@@ -1,0 +1,13 @@
+---
+# Only versions with a reviewed testnet archive can be built on Arch.
+_app_doublezero_arch_packages:
+  - name: doublezero-solana-bin
+    upstream: doublezero-solana
+    version: "0.6.3"
+    release: 1
+    sha256: f93a6f2f75b5e8bb57bcca39a3820e31b2befc48f959bfbec5d5d74b468a2754
+  - name: doublezero-testnet-bin
+    upstream: doublezero
+    version: "0.52.0"
+    release: 1
+    sha256: dc6b2c5ebd205d9da0aa61b5e0112f2c82c71dcb7dad0d3285cfde7cf428ddeb

@@ -1,6 +1,7 @@
 ---
 - name: Install the DoubleZero client
-  ansible.builtin.include_tasks: install.yaml
+  ansible.builtin.include_tasks:
+    file: "{{ 'pacman.yaml' if ansible_facts['os_family'] == 'Archlinux' else 'install.yaml' }}"
 
 - name: Create the account of the command line tool
   ansible.builtin.include_tasks: account.yaml

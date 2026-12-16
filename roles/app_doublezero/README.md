@@ -1,12 +1,14 @@
 # app_doublezero
 
-Installs the DoubleZero client from the vendor's apt repository, sets `doublezerod` to one environment and puts the DoubleZero keypair in place. Every way to connect is off by default. You switch on IBRL, multicast publishing or the Edge subscriber setup.
+Installs the DoubleZero client, sets `doublezerod` to one environment and puts the DoubleZero keypair in place. Every way to connect is off by default. You switch on IBRL, multicast publishing or the Edge subscriber setup.
 
 On the primary validator the role can also request the validator access pass and register the wallet for the publisher rewards. Both are on-chain transactions signed with the identity keypair of the validator.
 
 ## Requirements
 
-Runs on Ubuntu 24.04 and 26.04 and on Debian 13. The role installs with apt, so it only works on the Debian family. The host has to reach `dl.cloudsmith.io`.
+On Ubuntu 24.04 and 26.04 and Debian 13 the role uses the vendor's apt repository. The host has to reach `dl.cloudsmith.io`.
+
+On x86_64 Arch Linux, set `app_doublezero_env: testnet` and leave both apt version pins empty. The role runs `makepkg` under a temporary systemd account. It checks the SHA-256 of each vendor package and repacks the binaries and unit for pacman. The `doublezero-testnet-bin` package uses systemd-sysusers to add the daemon account.
 
 - If the account in `app_doublezero_user` does not exist, the role creates it as a system account. The account of the daemon, `doublezero`, works too. Its home is `/nonexistent`, so set `app_doublezero_config_dir` as well, for example to `/var/lib/doublezero`.
 - The access pass step signs with the `solana` command line tool, which has to be in `app_doublezero_solana_bin_dir`.
@@ -20,7 +22,7 @@ The firewall rules are off by default. If you leave them off, open this yourself
 
 ## Variables
 
-Nothing has to be set to install the client, but the play fails if there is no DoubleZero keypair on the host.
+Supply a DoubleZero keypair if you have none on the host.
 
 - `app_doublezero_keypair`: the content of the DoubleZero keypair file. Leave it empty if `id.json` is already in `app_doublezero_config_dir`.
 - `app_doublezero_env`: the DoubleZero environment. The default is the shared variable `solana_cluster`, or `mainnet-beta`. Set it if the name of your cluster and the DoubleZero environment differ.
@@ -33,8 +35,8 @@ Nothing has to be set to install the client, but the play fails if there is no D
 - `app_doublezero_publisher_rewards_enabled` and `app_doublezero_rewards_token_owner`: register the wallet that gets the publisher rewards.
 - `app_doublezero_edge_subscriber_enabled`: enable the reconciler for Edge feeds. Buying and funding a seat is not part of the role.
 - `app_doublezero_firewall_enabled`: add the ufw rules listed above.
-- `app_doublezero_version` and `app_doublezero_solana_version`: pin the two packages. Without them the first run installs the newest packages in the repository and later runs never upgrade.
-- `app_doublezero_upgrade_enabled`: every run upgrades the packages to the newest versions in the repository. The package restarts `doublezerod` when its version changes.
+- `app_doublezero_version` and `app_doublezero_solana_version`: pin the two apt packages. By default the first run installs missing packages and keeps installed versions.
+- `app_doublezero_upgrade_enabled`: upgrade unpinned packages. On Arch, the role upgrades to the versions in [vars/main.yaml](vars/main.yaml) when they are newer. Update each version and its SHA-256 together. If `doublezerod` is running, the role restarts it immediately after upgrading the daemon package. Upgrading the CLI alone leaves it running.
 
 The role requests the access pass once. It then leaves the file `.passport_created` in the configuration directory and requests no new pass when you change the validator IDs.
 
