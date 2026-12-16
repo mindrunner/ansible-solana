@@ -21,7 +21,8 @@
 # is still bounded by the payer reserve.
 #
 # Sizing follows Marinade's Select rule (docs, "Marinade Select": 1 SOL bond per
-# 2,000 SOL staked): required = Select stake / STAKE_PER_BOND_SOL, at least
+# 2,000 SOL staked; Marinade's announcement of 2026-12-15: at least 6 SOL from
+# epoch 1122): required = Select stake / STAKE_PER_BOND_SOL, at least
 # MIN_REQUIRED. Below TRIGGER_RATIO x required the bond is topped up to
 # TARGET_RATIO x required, at most MAX_TOPUP per run (a wrong stake read can
 # cost at most that). The Select stake comes from Marinade's institutional API.

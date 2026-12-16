@@ -19,7 +19,7 @@ The script refuses an RPC URL that names a local endpoint or one of the public S
 - `app_marinade_bond_payer_keypair`: the content of its keypair file, from your vault. Or put the file at `app_marinade_bond_payer_keypair_path` yourself.
 - `app_marinade_bond_textfile_dir` and `app_marinade_bond_textfile_group`: where the metrics go. The directory is required.
 - `solana_rpc_url` and `solana_vote_account`: shared variables of this collection, both required. With `solana_identity_pubkey` set, the role refuses a payer that is the identity.
-- `app_marinade_bond_trigger_ratio`, `app_marinade_bond_target_ratio`, `app_marinade_bond_max_topup_sol`, `app_marinade_bond_payer_reserve_sol`: how the bond is sized. With the defaults the bond is 1 SOL for every 2,000 SOL of Select stake and at least 5 SOL. A run tops it up to twice that when it falls below 1.5 times that, with at most 10 SOL.
+- `app_marinade_bond_trigger_ratio`, `app_marinade_bond_target_ratio`, `app_marinade_bond_max_topup_sol`, `app_marinade_bond_payer_reserve_sol`: how the bond is sized. With the defaults the bond is 1 SOL for every 2,000 SOL of Select stake and at least 6 SOL. A run tops it up to twice that when it falls below 1.5 times that, with at most 10 SOL.
 - `app_marinade_bond_state`: `absent` takes everything off the host again, the payer keypair included.
 
 `ansible-doc -t role mindrunner.solana.app_marinade_bond` lists the variables.
