@@ -34,11 +34,11 @@ app_validator_ha_manager_enabled: true
 app_validator_ha_manager_service_enabled: true
 app_validator_ha_manager_service_state: "{{ 'started' if app_validator_ha_manager_service_enabled | bool else 'stopped' }}"
 app_validator_ha_manager_unreachable_peer_enabled: false
-app_validator_ha_manager_version: "0.1.30"
+app_validator_ha_manager_version: "0.1.32"
 app_validator_ha_manager_download_url: >-
   https://github.com/SOL-Strategies/solana-validator-ha/releases/download/v{{ app_validator_ha_manager_version
   }}/solana-validator-ha-{{ app_validator_ha_manager_version }}-linux-amd64.gz
-app_validator_ha_manager_checksum: sha256:b59a504d681eb405c1065485ed9ab0a252bba3fc78a2bd2f4ddfd026db2b123e
+app_validator_ha_manager_checksum: sha256:941614f81a19e9fb3dd5f32c0756e4f488185fcc33d3297cf97a5662e5faa817
 app_validator_ha_manager_config_dir: "{{ app_validator_ha_home }}/.config/solana-validator-ha"
 app_validator_ha_manager_rpc_url: "http://localhost:{{ app_validator_ha_rpc_port }}"
 app_validator_ha_manager_cluster_rpc_urls: []

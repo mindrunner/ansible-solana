@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.1 (2026-12-16)
+
+- `app_validator_ha` installs solana-validator-ha 0.1.32 (was 0.1.30) with the published SHA-256 checksum. The role run restarts the HA manager. Since 0.1.31 the manager supports Alpenglow clusters only: it no longer detects the consensus phase, drops the TowerBFT delinquency path and the Alpenglow warm-up and genesis checks, and no longer exports `solana_validator_ha_consensus_phase`, `solana_validator_ha_alpenglow_genesis_slot` and `solana_validator_ha_local_alpenglow_genesis_match`. The config the role writes contains no key that 0.1.31 deprecated. A failed activation is now recorded as `activation_failed` with the end of the command's stderr. 0.1.32 updates klauspost/compress to 1.20.2 and Go to 1.27.5.
+
 ## 0.8.0 (2026-12-16)
 
 - The role `app_votor_viewer` is gone. A playbook that still calls `mindrunner.solana.app_votor_viewer` fails on this version, so drop it from the playbook and its `app_votor_viewer_*` variables from the inventory before you update. The role never removed what it set up. On a host that ran it, stop the Compose project in `app_votor_viewer_dir` (default `/opt/votor-viewer`) and remove the `nginx` image it pulled, then delete the directory and the reverse proxy site in front of it. The role created `app_votor_viewer_user` and its group only when they did not exist yet, so delete them only if the role created them.
