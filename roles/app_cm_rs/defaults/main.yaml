@@ -1,8 +1,8 @@
 ---
 app_cm_rs_snapshot_dir: "{{ solana_snapshots_dir }}"
-app_cm_rs_version: v0.3.0
+app_cm_rs_version: v0.4.0
 app_cm_rs_download_url: "https://github.com/mindrunner/cm-rs/releases/download/{{ app_cm_rs_version }}/cm-x86_64-linux"
-app_cm_rs_checksum: sha256:aa2aa4bf0e7fc76c044c3b7ba0e621353ef68229ca3edd0b7d672c7238f75c59
+app_cm_rs_checksum: sha256:d740a2505afef014c216a6797dc6375b06a644f05c940a51575250b5e3c71019
 app_cm_rs_user: "{{ solana_user | default('sol') }}"
 app_cm_rs_group: "{{ app_cm_rs_user }}"
 app_cm_rs_cluster_name: "{{ solana_cluster | default('') }}"

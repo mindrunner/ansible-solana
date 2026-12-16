@@ -14,7 +14,7 @@ argument_specs:
           - The default is the shared variable C(solana_snapshots_dir), which has to be set then.
       app_cm_rs_version:
         type: str
-        default: v0.3.0
+        default: v0.4.0
         description: Release of cm that the default download URL points to.
       app_cm_rs_download_url:
         type: str
@@ -22,7 +22,7 @@ argument_specs:
         description: URL of the cm binary. The default is the x86_64 build of O(app_cm_rs_version).
       app_cm_rs_checksum:
         type: str
-        default: sha256:aa2aa4bf0e7fc76c044c3b7ba0e621353ef68229ca3edd0b7d672c7238f75c59
+        default: sha256:d740a2505afef014c216a6797dc6375b06a644f05c940a51575250b5e3c71019
         description: Checksum of the binary as C(sha256:<hex>). It has to match O(app_cm_rs_download_url).
       app_cm_rs_user:
         type: str

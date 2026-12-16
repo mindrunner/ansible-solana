@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.1 (2026-12-16)
+
+- `app_cm_rs` installs cm-rs 0.4.0 (was 0.3.0) with the published SHA-256 checksum, and the role run restarts cm. 0.3.0 was built from a Cargo.lock with 32 RustSec vulnerabilities; 0.4.0 has none. Two things change for people who run it. Durations of a day or longer ("1d", "1w") and a bare "0" are rejected; the role's defaults (15s, 30s, 5m) are fine. The counters `cm_peer_errors_total_total` and `cm_download_bytes_total_total` are now `cm_peer_errors_total` and `cm_download_bytes_total`. Inventories that set `app_cm_rs_version` keep their own version and must set `app_cm_rs_checksum` to match it, or the download fails.
+
 ## 0.6.0 (2026-12-16)
 
 - The collection needs ansible-core 2.20 or newer. ansible-core 2.19 went end of life on 2026-11-30. `meta/runtime.yml` and the `min_ansible_version` of every role say 2.20, and CI tests ansible-core 2.20 and 2.22.
