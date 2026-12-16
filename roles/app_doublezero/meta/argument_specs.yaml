@@ -33,7 +33,7 @@ argument_specs:
         description:
           - DoubleZero environment, such as V(mainnet-beta) or V(testnet). The daemon and the command line tool are set to it.
           - With V(testnet) the packages come from the vendor's testnet repository, with any other value from the main one.
-          - The access pass commands also get it as the Solana cluster (C(-u)).
+          - The access pass commands also get it as their DoubleZero environment (C(--env)).
           - The default is the shared variable C(solana_cluster), or V(mainnet-beta).
       app_doublezero_version:
         type: str
@@ -126,8 +126,8 @@ argument_specs:
         type: str
         default: "{{ solana_rpc_url | default('') }}"
         description:
-          - Solana RPC endpoint for reading and setting the publisher rewards. The default is the shared C(solana_rpc_url).
-          - Without it C(doublezero-solana) uses the public mainnet endpoint, which rate-limits.
+          - Solana RPC endpoint for the access pass and for reading and setting the publisher rewards. The default is the shared C(solana_rpc_url).
+          - The access pass needs it. Without it the publisher rewards commands use the public mainnet endpoint, which rate-limits.
       app_doublezero_rewards_token_mint:
         type: str
         default: J6pQQ3FAcJQeWPPGppWRb4nM8jU3wLyYbRrLh7feMfvd
