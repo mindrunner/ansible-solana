@@ -12,4 +12,7 @@ galaxy_info:
     - name: Debian
       versions:
         - trixie
+    - name: ArchLinux
+      versions:
+        - all
 dependencies: []

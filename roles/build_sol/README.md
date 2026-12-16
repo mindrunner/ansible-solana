@@ -2,11 +2,13 @@
 
 Installs scripts that build Agave and Firedancer from source and a script that installs a build on a node. `build-agave` and `build-firedancer` clone a release, build it for the CPU of the host and put the result into an artifact store: a directory on the host or a WebDAV server. `mod-install` downloads a build from the store into `~/.local/share/solana/install/releases/` of the node account and makes it the active release. The client roles `agave_dist` and `firedancer_dist` call it.
 
-The role installs the packages a build needs and rustup for both accounts. The artifact store credentials go into netrc files with mode `0600` in `~/.config/build_sol/`, so they are neither in the scripts nor on a command line.
+The role installs rustup for both accounts. The artifact store credentials go into netrc files with mode `0600` in `~/.config/build_sol/`, so they are neither in the scripts nor on a command line.
 
 ## Requirements
 
-Runs on Ubuntu 24.04 and 26.04 and on Debian 13. Builds take a large host: an Agave build needs about 64 GB of memory and a lot of time. The build account needs `sudo`, because Firedancer's `deps.sh` installs packages.
+On Arch Linux, install prebuilt releases only. `mod-install` asks rustc for the CPU model, downloads the archive with `aria2` and unpacks it with `tar` and `gzip`. Ansible uses `acl` to run tasks as the node account. Set `build_sol_packages_enabled: false` if you provide these packages yourself.
+
+To build from source, use Ubuntu 24.04 or 26.04, or Debian 13. The role installs the build dependencies there. Builds take a large host: an Agave build needs about 64 GB of memory and a lot of time. The build account needs `sudo`, because Firedancer's `deps.sh` installs packages.
 
 ## Variables
 

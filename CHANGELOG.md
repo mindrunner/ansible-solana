@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.0 (2026-12-16)
+
+- On Arch Linux, `agave_dist` and `firedancer_dist` can now install prebuilt releases from your artifact store. Run `build_sol` first to install the tools `mod-install` needs. Use Debian or Ubuntu to build from source. Firedancer uses the `systemd-coredump` that Arch ships with systemd.
+- `app_doublezero` can now install DoubleZero on x86_64 Arch Linux for testnet only. Set `app_doublezero_env: testnet`. Leave `app_doublezero_version` and `app_doublezero_solana_version` empty. The role checks the SHA-256 hashes of the vendor's Debian packages before it repacks them for pacman with `makepkg`.
+
 ## 0.8.2 (2026-12-16)
 
 - `app_marinade_bond` requires a bond of at least 6 SOL (was 5), the Marinade Select minimum from epoch 1122. With the default ratios a run now tops up below 9 SOL to 12 SOL (at most 10 SOL per run) when the Select stake is under 12,000 SOL. Above that the 1 SOL per 2,000 SOL rule still sets the requirement, as before.

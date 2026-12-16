@@ -10,7 +10,7 @@ On a host where `solana_client` is `firedancer` the role removes the Agave units
 
 ## Requirements
 
-Runs on Ubuntu 24.04 and 26.04 and on Debian 13. Run `solana_common` first for the account, the directories and the limits, and `build_sol` when you install from the artifact store. The unit calls a snapshot fetch command before the start (`agave_dist_get_snapshot_enabled`), for example the one `app_cm_rs` installs. The firewall part needs ufw and `community.general`.
+Runs on Ubuntu 24.04 and 26.04, Debian 13 or Arch Linux. Run `solana_common` first for the account, the directories and the limits, and `build_sol` when you install from the artifact store. The unit calls a snapshot fetch command before the start (`agave_dist_get_snapshot_enabled`), for example the one `app_cm_rs` installs. The firewall part needs ufw and `community.general`.
 
 ## Variables
 

@@ -50,6 +50,16 @@
   become: true
   become_user: "{{ app_validator_ha_user }}"
   changed_when: false
+  when: not ansible_check_mode
+
+# A dry run of solana_common leaves the node account to be created.
+- name: Look for the node account in check mode
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ app_validator_ha_user }}"
+    fail_key: false
+  register: _app_validator_ha_account
+  when: ansible_check_mode
 
 # The script calls sudo systemctl. Ansible gives the task a terminal, so
 # with a password prompt sudo would wait on it for ever.
@@ -66,6 +76,7 @@
   changed_when: false
   failed_when: false
   check_mode: false
+  when: not ansible_check_mode or _app_validator_ha_account.ansible_facts.getent_passwd[app_validator_ha_user] is not none
 
 - name: Check that the account can run sudo systemctl without a password
   ansible.builtin.assert:
@@ -75,6 +86,7 @@
       and the cluster halt script needs that. Add a sudoers rule for the account,
       or set app_validator_ha_cluster_halt_enabled to false.
     quiet: true
+  when: _app_validator_ha_sudo is not skipped
 
 # During a cluster restart the stamp stays: it keeps the HA manager down
 # until the cluster is back.
@@ -89,5 +101,6 @@
   register: _app_validator_ha_cluster_halt_reset
   changed_when: "'removed stamp file' in _app_validator_ha_cluster_halt_reset.stdout"
   when:
+    - not ansible_check_mode
     - not app_validator_ha_cluster_halt_schedule_enabled | bool
     - not app_validator_ha_cluster_restart | bool
