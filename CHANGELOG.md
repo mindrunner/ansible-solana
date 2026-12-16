@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.2 (2026-12-16)
+
+- `app_marinade_bond` requires a bond of at least 6 SOL (was 5), the Marinade Select minimum from epoch 1122. With the default ratios a run now tops up below 9 SOL to 12 SOL (at most 10 SOL per run) when the Select stake is under 12,000 SOL. Above that the 1 SOL per 2,000 SOL rule still sets the requirement, as before.
+
 ## 0.8.1 (2026-12-16)
 
 - `app_validator_ha` installs solana-validator-ha 0.1.32 (was 0.1.30) with the published SHA-256 checksum. The role run restarts the HA manager. Since 0.1.31 the manager supports Alpenglow clusters only: it no longer detects the consensus phase, drops the TowerBFT delinquency path and the Alpenglow warm-up and genesis checks, and no longer exports `solana_validator_ha_consensus_phase`, `solana_validator_ha_alpenglow_genesis_slot` and `solana_validator_ha_local_alpenglow_genesis_match`. The config the role writes contains no key that 0.1.31 deprecated. A failed activation is now recorded as `activation_failed` with the end of the command's stderr. 0.1.32 updates klauspost/compress to 1.20.2 and Go to 1.27.5.

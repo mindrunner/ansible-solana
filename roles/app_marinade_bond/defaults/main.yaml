@@ -20,7 +20,7 @@ app_marinade_bond_payer_keypair_path: /etc/validator-bonds/payer.json
 
 app_marinade_bond_select_api_url: https://institutional-staking.marinade.finance/v1/validators/epoch
 app_marinade_bond_stake_per_bond_sol: 2000
-app_marinade_bond_min_required_sol: 5
+app_marinade_bond_min_required_sol: 6
 app_marinade_bond_trigger_ratio: 1.5
 app_marinade_bond_target_ratio: 2
 app_marinade_bond_max_topup_sol: 10

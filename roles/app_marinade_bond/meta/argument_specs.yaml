@@ -98,7 +98,7 @@ argument_specs:
         description: The bond the run requires is the Select stake divided by this number, in SOL.
       app_marinade_bond_min_required_sol:
         type: float
-        default: 5
+        default: 6
         description: The requirement never counts as less than this many SOL.
       app_marinade_bond_trigger_ratio:
         type: float
