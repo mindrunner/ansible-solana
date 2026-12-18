@@ -275,6 +275,12 @@ export CARGO_NET_GIT_FETCH_WITH_CLI=true
 
 "$SCRIPT_DIR/ensure-rust-toolchain" "$REPO_DIR"
 
+# Agave 4.3.0 leaves the SPL CLI version blank. The latest CLI needs newer
+# Rust than 4.3.0 pins. Use the CLI that Agave 4.3.2 pins for the same Rust.
+if [[ "$FLAVOR" == vanilla && "$VERSION_TAG" == v4.3.0 ]]; then
+  sed -i 's/^splTokenCliVersion=$/splTokenCliVersion=5.6.1/' scripts/spl-token-cli-version.sh
+fi
+
 # Build agave with performance optimizations
 echo "Starting optimized build (this will take significantly longer)..."
 CI_COMMIT=$(git rev-parse HEAD)
