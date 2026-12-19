@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.1 (2026-12-19)
+
+- `ops_sol_treasury` locks in `/run/treasury-pipeline/` instead of `/run/lock`. On Arch Linux `/run/lock` is root-owned with mode 0755, so the pipeline, which runs as the Solana user, failed at once with "Permission denied". The role makes the directory for `ops_sol_treasury_user` and installs `/etc/tmpfiles.d/treasury-pipeline.conf` so it comes back after a reboot. A timer run and a run started by hand lock the same file. `state: absent` removes both. The role's metadata lists Arch Linux.
+
 ## 0.9.0 (2026-12-16)
 
 - On Arch Linux, `agave_dist` and `firedancer_dist` can now install prebuilt releases from your artifact store. Run `build_sol` first to install the tools `mod-install` needs. Use Debian or Ubuntu to build from source. Firedancer uses the `systemd-coredump` that Arch ships with systemd.
