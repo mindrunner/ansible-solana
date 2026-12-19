@@ -60,7 +60,7 @@ ORPHAN_LOOKBACK_DAYS={{ app_marinade_bond_orphan_lookback_days | quote }}
 METRICS_FILE={{ _app_marinade_bond_metrics_file | quote }}
 DRY_RUN="${DRY_RUN:-0}"
 
-LOCKFILE="/run/lock/validator-bonds-maintain.lock"
+LOCKFILE={{ (_app_marinade_bond_lock_dir ~ '/validator-bonds-maintain.lock') | quote }}
 exec 9>"$LOCKFILE"
 flock -n 9 || { echo "Another run in progress, exiting"; exit 0; }
 
