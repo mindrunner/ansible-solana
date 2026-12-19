@@ -23,6 +23,8 @@
     - "{{ _app_marinade_bond_script }}"
     - "{{ app_marinade_bond_payer_keypair_path }}"
     - "{{ _app_marinade_bond_config_dir }}"
+    - /etc/tmpfiles.d/validator-bonds-maintain.conf
+    - "{{ _app_marinade_bond_lock_dir }}"
   notify: Reload systemd after the Marinade bond removal
 
 - name: Remove the metrics file

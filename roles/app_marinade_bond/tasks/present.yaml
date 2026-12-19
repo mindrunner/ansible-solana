@@ -52,6 +52,26 @@
     group: "{{ app_marinade_bond_group }}"
     mode: "0750"
 
+# tmpfiles.d makes the lock directory again after a reboot (/run is a
+# tmpfs); the file task makes it now.
+- name: Install the tmpfiles.d entry of the lock directory
+  ansible.builtin.copy:
+    content: |
+      # Managed by Ansible, do not edit.
+      d {{ _app_marinade_bond_lock_dir }} 0750 {{ app_marinade_bond_user }} {{ app_marinade_bond_group }} -
+    dest: /etc/tmpfiles.d/validator-bonds-maintain.conf
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Create the lock directory
+  ansible.builtin.file:
+    path: "{{ _app_marinade_bond_lock_dir }}"
+    state: directory
+    owner: "{{ app_marinade_bond_user }}"
+    group: "{{ app_marinade_bond_group }}"
+    mode: "0750"
+
 - name: Write the payer keypair
   ansible.builtin.copy:
     content: "{{ app_marinade_bond_payer_keypair }}"

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.2 (2026-12-19)
+
+- `app_marinade_bond` locks in `/run/validator-bonds-maintain/` instead of `/run/lock`. On Arch Linux `/run/lock` is root-owned with mode 0755, so the script, which runs as `app_marinade_bond_user`, would fail at once with "Permission denied". The role makes the directory for that user and installs `/etc/tmpfiles.d/validator-bonds-maintain.conf` so it comes back after a reboot. A timer run and a run started by hand lock the same file. `state: absent` removes both.
+
 ## 0.9.1 (2026-12-19)
 
 - `ops_sol_treasury` locks in `/run/treasury-pipeline/` instead of `/run/lock`. On Arch Linux `/run/lock` is root-owned with mode 0755, so the pipeline, which runs as the Solana user, failed at once with "Permission denied". The role makes the directory for `ops_sol_treasury_user` and installs `/etc/tmpfiles.d/treasury-pipeline.conf` so it comes back after a reboot. A timer run and a run started by hand lock the same file. `state: absent` removes both. The role's metadata lists Arch Linux.

@@ -1,4 +1,7 @@
 ---
 _app_marinade_bond_config_dir: /etc/validator-bonds
 _app_marinade_bond_script: /usr/local/bin/validator-bonds-maintain.sh
+# The lock of the script. /run/lock is root-only (0755) on Arch Linux, so
+# the role makes a directory of its own that the service user can write.
+_app_marinade_bond_lock_dir: /run/validator-bonds-maintain
 _app_marinade_bond_metrics_file: "{{ app_marinade_bond_textfile_dir }}/validator_bonds.prom"
