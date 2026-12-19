@@ -314,13 +314,37 @@ if [[ -f config/extra/with-openssl.mk && ! -f opt/lib/libssl.a ]]; then
   echo "Error: deps.sh did not install OpenSSL (opt/lib/libssl.a missing); the bundle and event tiles need it" >&2
   exit 1
 fi
+{% if build_sol_arch_firedancer_debian13 | bool and ansible_facts['os_family'] == 'Archlinux' %}
+# The Arch glibc fortify wrapper for inet_pton needs GLIBC_2.42.
+# Use Debian's headers with the build's normal hardening flags.
+TRIXIE="$TMPDIR/trixie"
+(
+  mkdir "$TRIXIE"
+  cd "$TRIXIE"
+  mkdir -p etc/apt/{sources.list.d,preferences.d,apt.conf.d} \
+    var/lib/apt/lists/partial var/cache/apt/archives/partial var/log/apt
+  echo 'deb [signed-by=/usr/share/keyrings/debian-archive-keyring.gpg] https://deb.debian.org/debian trixie main' > etc/apt/sources.list
+  APT=(apt-get -o Dir="$TRIXIE" -o Dir::State::status=/dev/null -o Acquire::Retries=3 -o Acquire::Languages=none)
+  "${APT[@]}" update --error-on=any
+  "${APT[@]}" download libc6-dev linux-libc-dev
+  for deb in ./*.deb; do
+    dpkg-deb --extract "$deb" .
+  done
+)
+export C_INCLUDE_PATH="$TRIXIE/usr/include/x86_64-linux-gnu:$TRIXIE/usr/include"
+{% endif %}
 CC="$MAKE_CC" make -j BUILDDIR="native/${MAKE_CC}" "$MAKE_TARGET"
 
 mkdir -p "$RELEASE_DIR/$TAG"
 
-echo "Downloading agave base binaries: $BASE_TAG"
-curl --fail --netrc-file "$DOWNLOAD_NETRC" -o "$TMPDIR/${BASE_TAG}.tgz" "$REMOTE_BASE_URL/${BASE_TAG}.tgz"
-tar -xzf "$TMPDIR/${BASE_TAG}.tgz" -C "$RELEASE_DIR/$TAG/"
+if [[ "$STORAGE_MODE" == "local" ]]; then
+  BASE_ARCHIVE="$LOCAL_DEST/${BASE_TAG}.tgz"
+else
+  echo "Downloading agave base binaries: $BASE_TAG"
+  BASE_ARCHIVE="$TMPDIR/${BASE_TAG}.tgz"
+  curl --fail --netrc-file "$DOWNLOAD_NETRC" -o "$BASE_ARCHIVE" "$REMOTE_BASE_URL/${BASE_TAG}.tgz"
+fi
+tar -xzf "$BASE_ARCHIVE" -C "$RELEASE_DIR/$TAG/"
 
 echo "Copying binaries to release..."
 FD_BINARY="${FD_BUILD_DIR}/${MAIN_BINARY}"

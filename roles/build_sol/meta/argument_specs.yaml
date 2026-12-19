@@ -7,7 +7,7 @@ argument_specs:
       - Installs mod-install for the account the node runs under.
       - A build goes into an artifact store, a directory on the host or a WebDAV server.
       - mod-install downloads a build from the store and makes it the active release.
-      - Installs rustup for both accounts. On Arch Linux the role installs the tools for prebuilt releases.
+      - Installs rustup for both accounts.
     options:
       build_sol_user:
         type: str
@@ -36,7 +36,7 @@ argument_specs:
           - remote
         description:
           - Where a build goes. V(local) puts it into O(build_sol_local_storage_dir), V(remote) uploads it to O(build_sol_upload_url).
-          - mod-install and the Agave base of a Firedancer build always come from O(build_sol_download_url).
+          - Firedancer reads its Agave base from the selected store. C(mod-install) always uses O(build_sol_download_url).
       build_sol_local_storage_dir:
         type: path
         default: /var/lib/solana/artifacts
@@ -77,6 +77,14 @@ argument_specs:
         type: bool
         default: true
         description: Installs O(build_sol_packages) on Debian and Ubuntu. On Arch Linux it installs the tools for mod-install.
+      build_sol_arch_build_enabled:
+        type: bool
+        default: false
+        description: Install the packages for building from source on Arch Linux when O(build_sol_packages_enabled) is true.
+      build_sol_arch_firedancer_debian13:
+        type: bool
+        default: false
+        description: Build Firedancer on Arch Linux with Debian 13 headers for use on Debian 13 hosts.
       build_sol_packages:
         type: list
         elements: str
