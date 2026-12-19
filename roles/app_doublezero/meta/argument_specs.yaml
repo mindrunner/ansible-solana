@@ -32,8 +32,8 @@ argument_specs:
         default: "{{ solana_cluster | default('mainnet-beta') }}"
         description:
           - DoubleZero environment, such as V(mainnet-beta) or V(testnet). The daemon and the command line tool are set to it.
-          - With V(testnet) the packages come from the vendor's testnet repository, with any other value from the main one.
-          - Arch Linux supports only V(testnet) on x86_64. Leave both apt version pins empty on Arch.
+          - With apt and V(testnet) the packages come from the vendor's testnet repository, with any other value from the main one.
+          - Arch Linux supports V(mainnet-beta) and V(testnet) on x86_64. Leave both apt version pins empty on Arch.
           - The access pass commands also get it as the Solana cluster (C(-u)).
           - The default is the shared variable C(solana_cluster), or V(mainnet-beta).
       app_doublezero_version:

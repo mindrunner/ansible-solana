@@ -8,7 +8,9 @@ On the primary validator the role can also request the validator access pass and
 
 On Ubuntu 24.04 and 26.04 and Debian 13 the role uses the vendor's apt repository. The host has to reach `dl.cloudsmith.io`.
 
-On x86_64 Arch Linux, set `app_doublezero_env: testnet` and leave both apt version pins empty. The role runs `makepkg` under a temporary systemd account. It checks the SHA-256 of each vendor package and repacks the binaries and unit for pacman. The `doublezero-testnet-bin` package uses systemd-sysusers to add the daemon account.
+On x86_64 Arch Linux, set `app_doublezero_env` to `mainnet-beta` or `testnet`. Leave both apt version pins empty. The role runs `makepkg` under a temporary systemd account. It checks each vendor archive against its SHA-256 and repacks the binaries and service unit for pacman. Both networks use the same Solana CLI. Each has its own daemon package, which creates the service account through systemd-sysusers.
+
+The role stops if the other network's daemon package is installed. Disconnect from that network and remove its daemon package before switching.
 
 - If the account in `app_doublezero_user` does not exist, the role creates it as a system account. The account of the daemon, `doublezero`, works too. Its home is `/nonexistent`, so set `app_doublezero_config_dir` as well, for example to `/var/lib/doublezero`.
 - The access pass step signs with the `solana` command line tool, which has to be in `app_doublezero_solana_bin_dir`.
@@ -36,7 +38,7 @@ Supply a DoubleZero keypair if you have none on the host.
 - `app_doublezero_edge_subscriber_enabled`: enable the reconciler for Edge feeds. Buying and funding a seat is not part of the role.
 - `app_doublezero_firewall_enabled`: add the ufw rules listed above.
 - `app_doublezero_version` and `app_doublezero_solana_version`: pin the two apt packages. By default the first run installs missing packages and keeps installed versions.
-- `app_doublezero_upgrade_enabled`: upgrade unpinned packages. On Arch, the role upgrades to the versions in [vars/main.yaml](vars/main.yaml) when they are newer. Update each version and its SHA-256 together. If `doublezerod` is running, the role restarts it immediately after upgrading the daemon package. Upgrading the CLI alone leaves it running.
+- `app_doublezero_upgrade_enabled`: upgrade unpinned packages. On Arch, the role upgrades to the versions in [vars/main.yaml](vars/main.yaml) when they are newer. When changing a version, update the archive path and SHA-256 too. If `doublezerod` is running, the role restarts it immediately after upgrading the daemon package. Upgrading the CLI alone leaves it running.
 
 The role requests the access pass once. It then leaves the file `.passport_created` in the configuration directory and requests no new pass when you change the validator IDs.
 

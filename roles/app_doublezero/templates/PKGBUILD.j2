@@ -2,7 +2,7 @@
 pkgname={{ item.name | quote }}
 pkgver={{ item.version | quote }}
 pkgrel={{ item.release }}
-pkgdesc='{{ item.upstream }} from the DoubleZero testnet repository'
+pkgdesc='{{ item.upstream }} from the DoubleZero repository'
 arch=(x86_64)
 url='https://doublezero.xyz'
 license=('Apache-2.0')
@@ -12,8 +12,8 @@ conflicts=('{{ item.upstream }}')
 depends=('systemd' 'doublezero-solana-bin')
 {% endif %}
 options=('!strip' '!debug')
-_deb="{{ item.upstream }}_${pkgver}_linux_amd64.deb"
-source=("https://dl.cloudsmith.io/public/malbeclabs/doublezero-testnet/deb/ubuntu/pool/any-version/main/d/do/{{ item.upstream }}_${pkgver}-1/$_deb")
+_deb={{ item.path | basename | quote }}
+source=("https://dl.cloudsmith.io/public/malbeclabs/{{ item.path }}")
 sha256sums=('{{ item.sha256 }}')
 noextract=("$_deb")
 

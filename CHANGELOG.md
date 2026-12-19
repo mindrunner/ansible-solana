@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.0 (2026-12-19)
+
+- `app_doublezero` now installs and upgrades the mainnet-beta client on x86_64 Arch Linux. The mainnet and testnet packages use separate daemon archives. Both fetch the same Solana CLI from the main repository because the testnet URL for CLI 0.6.3 returns HTTP 404.
+
 ## 0.9.3 (2026-12-19)
 
 - `ops_validator_info` publishes on clusters whose RPC has no `getProgramAccounts`, such as the Agave 5.0 builds of the Alpenglow cluster. `solana validator-info publish` asks for that method to find the existing info account and stopped with "Method not found". The script now probes the method first. Where it is there, nothing changes. Where it is missing, the CLI talks to a local proxy (`/usr/local/libexec/validator-info-rpc`) that answers `getProgramAccounts` with an empty list and passes every other call on, and the script hands the CLI the info account with `--info-pubkey`, so a run updates the account instead of creating another one. The address comes from the new variable `ops_validator_info_account`, or else from `/var/lib/validator-info/account`, which the script writes after each publish. Without either it creates a new account and logs the address to record. A recorded account that is not on chain stops the run. The role's metadata lists Arch Linux.
