@@ -1,13 +1,26 @@
 ---
-# Only versions with a reviewed testnet archive can be built on Arch.
-_app_doublezero_arch_packages:
-  - name: doublezero-solana-bin
-    upstream: doublezero-solana
-    version: "0.6.3"
+# The Solana CLI is identical on both networks. Only the main repository
+# still carries this release. The daemon archives differ even at the same version.
+_app_doublezero_arch_cli:
+  name: doublezero-solana-bin
+  upstream: doublezero-solana
+  version: "0.6.3"
+  release: 1
+  path: doublezero/deb/ubuntu/pool/any-version/main/d/do/doublezero-solana_0.6.3-1/doublezero-solana_0.6.3_linux_amd64.deb
+  sha256: f93a6f2f75b5e8bb57bcca39a3820e31b2befc48f959bfbec5d5d74b468a2754
+_app_doublezero_arch_daemons:
+  mainnet-beta:
+    name: doublezero-mainnet-beta-bin
+    upstream: doublezero
+    version: "0.53.0"
     release: 1
-    sha256: f93a6f2f75b5e8bb57bcca39a3820e31b2befc48f959bfbec5d5d74b468a2754
-  - name: doublezero-testnet-bin
+    path: doublezero/deb/ubuntu/pool/any-version/main/d/do/doublezero_0.53.0-1/doublezero-mainnet-beta_0.53.0_amd64.deb
+    sha256: a5795ec742b7f0bf42b453d339514d4b168957dd8b3ac817ca7ebd7c4124028b
+  testnet:
+    name: doublezero-testnet-bin
     upstream: doublezero
     version: "0.52.0"
     release: 1
+    path: doublezero-testnet/deb/ubuntu/pool/any-version/main/d/do/doublezero_0.52.0-1/doublezero_0.52.0_linux_amd64.deb
     sha256: dc6b2c5ebd205d9da0aa61b5e0112f2c82c71dcb7dad0d3285cfde7cf428ddeb
+_app_doublezero_arch_daemon: "{{ _app_doublezero_arch_daemons[app_doublezero_env] }}"

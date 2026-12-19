@@ -2,11 +2,11 @@
 - name: Check that the Arch packages match the requested environment
   ansible.builtin.assert:
     that:
-      - app_doublezero_env == 'testnet'
+      - app_doublezero_env in _app_doublezero_arch_daemons
       - ansible_facts['architecture'] == 'x86_64'
       - app_doublezero_version | length == 0
       - app_doublezero_solana_version | length == 0
-    fail_msg: Arch packages support x86_64 testnet only. Leave both apt version pins empty.
+    fail_msg: Arch packages support mainnet-beta and testnet on x86_64. Leave both apt version pins empty.
     quiet: true
 
 - name: Install setfacl and the optional multicast tool
@@ -20,13 +20,26 @@
   ansible.builtin.package_facts:
     manager: pacman
 
+- name: Reject a daemon from another DoubleZero network
+  ansible.builtin.assert:
+    that:
+      - item.value.name not in ansible_facts.packages
+    fail_msg: >-
+      {{ item.value.name }} is installed. Disconnect and remove it before
+      switching to {{ app_doublezero_env }}.
+    quiet: true
+  loop: "{{ _app_doublezero_arch_daemons | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  when: item.key != app_doublezero_env
+
 - name: Compare each recipe with the installed version
   ansible.builtin.command:
     argv:
       - vercmp
       - "{{ item.version }}-{{ item.release }}"
       - "{{ ansible_facts.packages[item.name][0].version | default('0') }}"
-  loop: "{{ _app_doublezero_arch_packages }}"
+  loop: "{{ [_app_doublezero_arch_cli, _app_doublezero_arch_daemon] }}"
   loop_control:
     label: "{{ item.name }}"
   register: _app_doublezero_versions
@@ -96,8 +109,8 @@
         # sees the new package version and would never restart the old process.
         - name: Restart the upgraded daemon before configuring the client
           when:
-            - "'doublezero-testnet-bin' in ansible_facts.packages"
-            - "'doublezero-testnet-bin' in _app_doublezero_builds | map(attribute='name')"
+            - _app_doublezero_arch_daemon.name in ansible_facts.packages
+            - _app_doublezero_arch_daemon.name in _app_doublezero_builds | map(attribute='name')
           block:
             - name: Read the daemon state after the package upgrade
               ansible.builtin.systemd_service:
