@@ -173,6 +173,26 @@
     group: "{{ ops_sol_treasury_group }}"
     mode: "0750"
 
+# tmpfiles.d makes the lock directory again after a reboot (/run is a
+# tmpfs); the file task makes it now.
+- name: Install the tmpfiles.d entry of the lock directory
+  ansible.builtin.copy:
+    content: |
+      # Managed by Ansible, do not edit.
+      d {{ _ops_sol_treasury_lock_dir }} 0750 {{ ops_sol_treasury_user }} {{ ops_sol_treasury_group }} -
+    dest: /etc/tmpfiles.d/treasury-pipeline.conf
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Create the lock directory
+  ansible.builtin.file:
+    path: "{{ _ops_sol_treasury_lock_dir }}"
+    state: directory
+    owner: "{{ ops_sol_treasury_user }}"
+    group: "{{ ops_sol_treasury_group }}"
+    mode: "0750"
+
 - name: Write the Solana CLI configuration
   ansible.builtin.template:
     src: cli.yml.j2

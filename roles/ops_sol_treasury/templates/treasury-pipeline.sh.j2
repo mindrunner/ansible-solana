@@ -36,7 +36,7 @@ WITHDRAWER_KEY_NAME={{ ops_sol_treasury_withdrawer_key_name | quote }}
 TOPUP_KEY_NAME={{ ops_sol_treasury_topup_key_name | quote }}
 VOTE_STAKE_FUNDING_KEY_NAME={{ ops_sol_treasury_vote_stake_funding_key_name | quote }}
 STAKE_POOL_FUNDING_KEY_NAME={{ ops_sol_treasury_stake_pool_funding_key_name | quote }}
-LOCKFILE="/run/lock/treasury-pipeline.lock"
+LOCKFILE={{ (_ops_sol_treasury_lock_dir ~ '/treasury-pipeline.lock') | quote }}
 FEE_BUFFER="0.01"
 
 declare -a WALLETS_NAME WALLETS_ADDR WALLETS_THRESH WALLETS_AMT
