@@ -13,8 +13,8 @@
 # identity's files. A rename keeps owner and mode, which the votor tile checks.
 set -euo pipefail
 
-firedancer="{{ firedancer_dist_binary }}"
-config="/home/{{ firedancer_dist_user }}/.config/firedancer/config.toml"
+firedancer="/usr/local/libexec/firedancer/firedancer"
+config="/etc/firedancer/config.toml"
 boot_key="{{ firedancer_dist_identity_key_path }}"
 unstaked_key="/home/{{ firedancer_dist_user }}/.config/agave/unstaked-identity.json"
 vote_history_dir="{{ firedancer_dist_tower_dir }}"

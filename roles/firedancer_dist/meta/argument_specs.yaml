@@ -26,8 +26,26 @@ argument_specs:
         description:
           - Build in the artifact store, such as C(v1.0.0-firedancer-znver5). The default is the shared variable C(solana_firedancer_version).
           - Required when the role is present.
+      firedancer_dist_cpu_arch:
+        type: str
+        default: ''
+        description: CPU suffix of the artifact, such as C(znver5). Required for installation.
+      firedancer_dist_download_url:
+        type: str
+        default: ''
+        description: Base URL of the trusted artifact store. Required for installation.
+      firedancer_dist_download_user:
+        type: str
+        default: ''
+        description: Account for downloading release archives.
+      firedancer_dist_download_password:
+        type: str
+        default: ''
+        no_log: true
+        description: Password for downloading release archives.
       firedancer_dist_binary:
         type: str
+        choices: [firedancer, firedancer-dev]
         default: firedancer
         description: Binary of the build. Anything but C(firedancer) is linked as C(firedancer).
       firedancer_dist_validator_mode:
