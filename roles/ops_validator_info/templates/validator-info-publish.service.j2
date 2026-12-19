@@ -7,4 +7,10 @@ Wants=network-online.target
 [Service]
 Type=oneshot
 User={{ ops_validator_info_user }}
+# account: the info account of the last publish through the shim.
+StateDirectory=validator-info
+StateDirectoryMode=0750
+# shim.port: the port of the RPC shim, gone when the run ends.
+RuntimeDirectory=validator-info
+RuntimeDirectoryMode=0700
 ExecStart=/usr/local/bin/validator-info.sh
