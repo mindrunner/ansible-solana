@@ -1,15 +1,9 @@
 #!/bin/bash
 # Managed by Ansible, do not edit.
-SERVICE_NAME="firedancer"
 
-if [[ "$1" == "stop" || "$1" == "restart" ]]; then
-    read -p "Are you sure you want to $1 the $SERVICE_NAME service? (yes/no): " confirmation
-    if [[ "$confirmation" == "yes" ]]; then
-        sudo systemctl "$1" "$SERVICE_NAME"
-        echo "$SERVICE_NAME service has been $1ed."
-    else
-        echo "Operation canceled by the user."
-    fi
-else
-    sudo systemctl "$1" "$SERVICE_NAME"
+if [[ $# == 1 && "$1" == status ]]; then
+    exec systemctl --no-pager status firedancer.service
 fi
+echo "Usage: node status" >&2
+echo "For a Firedancer restart, reboot the passive host with the reboot playbook." >&2
+exit 2
