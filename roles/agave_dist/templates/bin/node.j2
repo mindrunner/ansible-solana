@@ -1,15 +1,28 @@
 #!/bin/bash
 # Managed by Ansible, do not edit.
-SERVICE_NAME="agave"
+set -euo pipefail
 
-if [[ "$1" == "stop" || "$1" == "restart" ]]; then
-    read -p "Are you sure you want to $1 the $SERVICE_NAME service? (yes/no): " confirmation
-    if [[ "$confirmation" == "yes" ]]; then
-        sudo systemctl "$1" "$SERVICE_NAME"
-        echo "$SERVICE_NAME service has been $1ed."
-    else
-        echo "Operation canceled by the user."
-    fi
-else
-    sudo systemctl "$1" "$SERVICE_NAME"
-fi
+usage() {
+    echo "Usage: node {status|start|stop|restart}" >&2
+    exit 2
+}
+
+[[ $# == 1 ]] || usage
+case "$1" in
+    status)
+        exec systemctl --no-pager status agave.service
+        ;;
+    start)
+        ;;
+    stop|restart)
+        read -r -p "Are you sure you want to $1 the agave service? (yes/no): " confirmation
+        if [[ "$confirmation" != yes ]]; then
+            echo "Operation canceled by the user." >&2
+            exit 1
+        fi
+        ;;
+    *)
+        usage
+        ;;
+esac
+exec sudo -n /usr/bin/systemctl "$1" agave.service

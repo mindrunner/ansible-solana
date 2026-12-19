@@ -1,6 +1,8 @@
 # firedancer_dist
 
-Ansible downloads one release archive for the target CPU. Only root can change the service scripts, the configuration or the Firedancer binary that the service runs. The node account unpacks the CLI tools and restores its vote history. The role enables the service and leaves the first start to the operator.
+Ansible downloads one release archive for the target CPU. Only root can change the service scripts, the configuration or the Firedancer binary that the service runs. The node account unpacks the CLI tools and restores its vote history.
+
+The role enables the service. Use the reboot playbook for the first start and for restarts. On a validator, check that the host is passive before you reboot it. The `node` command only accepts `node status`. Both `cold-start` and `stop-node.sh` refuse to stop Firedancer.
 
 Optional parts, off unless you set them: `[layout]` with fixed tile counts, the `[net.xdp]` settings, core dumps through systemd-coredump, `[tiles.bundle]` and `[tiles.bam]` of Jito builds and their forks, Alpenglow, fd_grpc_geyser and the geyser tile of builds that ship them.
 
