@@ -7,6 +7,10 @@ firedancer_dist_version: "{{ solana_firedancer_version | default('') }}"
 # Name of the binary in the build. A build of the firedancer-dev target sets
 # firedancer-dev; the role links it as firedancer.
 firedancer_dist_binary: firedancer
+firedancer_dist_cpu_arch: ""
+firedancer_dist_download_url: ""
+firedancer_dist_download_user: ""
+firedancer_dist_download_password: ""
 
 firedancer_dist_validator_mode: "{{ solana_validator_mode | default(false) }}"
 firedancer_dist_ledger_dir: "{{ solana_ledger_dir | default('/mnt/ledger') }}"

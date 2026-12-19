@@ -102,21 +102,48 @@
           ExternalSizeMax={{ firedancer_dist_core_dump_process_size_max }}
           MaxUse={{ firedancer_dist_core_dump_max_use }}
 
-- name: Write the configuration
+- name: Create the protected service directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop: [/etc/firedancer, /usr/local/libexec/firedancer]
+
+- name: Install the protected release and the node tools
+  ansible.builtin.include_tasks: install.yaml
+  when: not ansible_check_mode
+
+- name: Write the service configuration
   ansible.builtin.template:
     src: config/firedancer.config.toml.j2
-    dest: "/home/{{ firedancer_dist_user }}/.config/firedancer/config.toml"
-    owner: "{{ firedancer_dist_user }}"
+    dest: /etc/firedancer/config.toml
+    owner: root
     group: "{{ firedancer_dist_user }}"
-    mode: "0644"
+    mode: "0640"
 
-- name: Install the start script
+- name: Point the node tools at the service configuration
+  ansible.builtin.file:
+    src: /etc/firedancer/config.toml
+    dest: "/home/{{ firedancer_dist_user }}/.config/firedancer/config.toml"
+    state: link
+    force: true
+  become: true
+  become_user: "{{ firedancer_dist_user }}"
+
+- name: Install protected service scripts
   ansible.builtin.template:
-    src: entrypoint/firedancer-validator.sh.j2
-    dest: "/home/{{ firedancer_dist_user }}/.local/bin/run-node.sh"
-    owner: "{{ firedancer_dist_user }}"
-    group: "{{ firedancer_dist_user }}"
+    src: "{{ item.src }}"
+    dest: "/usr/local/libexec/firedancer/{{ item.name }}"
+    owner: root
+    group: root
     mode: "0755"
+  loop:
+    - {src: entrypoint/firedancer-validator.sh.j2, name: run-node.sh}
+    - {src: bin/fd-init.sh.j2, name: fd-init.sh}
+    - {src: bin/fd-fini.sh.j2, name: fd-fini.sh}
+    - {src: bin/fd-vote-history-restore.sh.j2, name: fd-vote-history-restore.sh}
 
 # Same names as the scripts of agave_dist, so operators type the same command
 # on both clients.
@@ -127,7 +154,7 @@
     owner: "{{ firedancer_dist_user }}"
     group: "{{ firedancer_dist_user }}"
     mode: "0755"
-  loop: [fd-init.sh, fd-vote-history-restore.sh, fd-fini.sh, fd-check.sh, node, stop-node.sh, monitor, version, catchup, cold-start]
+  loop: [fd-check.sh, node, stop-node.sh, monitor, version, catchup, cold-start]
 
 - name: Install the wait script of fd_grpc_geyser
   ansible.builtin.template:
@@ -138,41 +165,6 @@
     mode: "0755"
   when: firedancer_dist_fd_grpc_enabled | bool
 
-# mod-install comes from the role build_sol. It installs the build and makes
-# it the active release; the task reports no change because a restart is
-# up to the operator.
-- name: Install the build from the artifact store
-  ansible.builtin.command:
-    argv:
-      - "/home/{{ firedancer_dist_user }}/.local/bin/mod-install"
-      - "{{ firedancer_dist_version }}"
-      - --force
-  become: true
-  become_user: "{{ firedancer_dist_user }}"
-  changed_when: false
-  when: not ansible_check_mode
-
-# A dry run skips mod-install, so the binary may not exist yet.
-- name: Look for the release binary in check mode
-  ansible.builtin.stat:
-    path: "/home/{{ firedancer_dist_user }}/.local/share/solana/install/releases/{{ firedancer_dist_version }}/solana-release/bin/{{ firedancer_dist_binary }}"
-    get_checksum: false
-  register: _firedancer_dist_link_target
-  when:
-    - ansible_check_mode
-    - firedancer_dist_binary != 'firedancer'
-
-- name: Link the binary as firedancer
-  ansible.builtin.file:
-    src: "{{ firedancer_dist_binary }}"
-    dest: "/home/{{ firedancer_dist_user }}/.local/share/solana/install/releases/{{ firedancer_dist_version }}/solana-release/bin/firedancer"
-    state: link
-  become: true
-  become_user: "{{ firedancer_dist_user }}"
-  when:
-    - firedancer_dist_binary != 'firedancer'
-    - not ansible_check_mode or _firedancer_dist_link_target.stat.exists
-
 - name: Install the unit
   ansible.builtin.template:
     src: service/firedancer.service.j2
@@ -181,7 +173,6 @@
     group: root
     mode: "0644"
   register: _firedancer_dist_unit
-  notify: Reload systemd
 
 - name: Install the unit of fd_grpc_geyser
   ansible.builtin.template:
@@ -191,18 +182,19 @@
     group: root
     mode: "0644"
   register: _firedancer_dist_grpc_unit
-  notify: Reload systemd
   when: firedancer_dist_fd_grpc_enabled | bool
 
 - name: Remove the unit of fd_grpc_geyser
   ansible.builtin.file:
     path: /etc/systemd/system/fd-grpc.service
     state: absent
-  notify: Reload systemd
   when: not (firedancer_dist_fd_grpc_enabled | bool)
 
-- name: Reload systemd
-  ansible.builtin.meta: flush_handlers
+# A retry after an interrupted deployment can find the new unit on disk
+# while systemd still points at the scripts we remove below.
+- name: Reload systemd before retiring the old scripts
+  ansible.builtin.systemd_service:
+    daemon_reload: true
 
 # The role does not start the node: a restart is up to the operator.
 - name: Enable the unit
@@ -218,3 +210,11 @@
   when:
     - firedancer_dist_fd_grpc_enabled | bool
     - not ansible_check_mode or not (_firedancer_dist_grpc_unit is changed)
+
+- name: Retire the old service scripts after systemd has loaded the new paths
+  ansible.builtin.file:
+    path: "/home/{{ firedancer_dist_user }}/.local/bin/{{ item }}"
+    state: absent
+  become: true
+  become_user: "{{ firedancer_dist_user }}"
+  loop: [fd-init.sh, fd-vote-history-restore.sh, fd-fini.sh, run-node.sh]
