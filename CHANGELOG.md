@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.12.0 (2026-12-20)
+
+- `agave_dist` sets mode `0600` on the CLI configuration. `epoch` and `validator-balance` now read that file instead of passing the RPC URL on the command line. Set `agave_dist_websocket_url` to supply a separate WebSocket URL.
+
 ## 0.11.0 (2026-12-20)
 
 - `ops_validator_info` uses the Solana CLI directly again. The RPC must support `getProgramAccounts`. Remove `ops_validator_info_account` from inventory. The role removes the proxy and its local files.

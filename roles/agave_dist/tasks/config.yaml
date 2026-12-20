@@ -26,7 +26,17 @@
     group: "{{ agave_dist_user }}"
     mode: "0755"
   loop: [wait-for-restart-window, epoch, validator-balance]
+  no_log: true
+  diff: false
   when: agave_dist_validator_mode | bool
+
+# Older versions wrote the RPC URL directly into these scripts.
+- name: Remove stale validator RPC scripts on non-voting nodes
+  ansible.builtin.file:
+    path: "/home/{{ agave_dist_user }}/.local/bin/{{ item }}"
+    state: absent
+  loop: [epoch, validator-balance]
+  when: not (agave_dist_validator_mode | bool)
 
 - name: Remove the Yellowstone plugin
   ansible.builtin.file:
