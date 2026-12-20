@@ -5,14 +5,7 @@ set -euo pipefail
 
 SOLANA={{ (ops_validator_info_solana_bin_dir ~ '/solana') | quote }}
 CONFIG={{ (ops_validator_info_config_dir ~ '/cli.yml') | quote }}
-URL_FILE={{ (ops_validator_info_config_dir ~ '/rpc-url') | quote }}
-HELPER=/usr/local/libexec/validator-info-rpc
 NAME={{ ops_validator_info_name | quote }}
-# The info account of this identity, recorded in the inventory. Only used when
-# the RPC has no getProgramAccounts.
-CONFIGURED_ACCOUNT={{ ops_validator_info_account | quote }}
-CONFIG_PROGRAM=Config1111111111111111111111111111111111111
-STATE_FILE="${STATE_DIRECTORY:-/var/lib/validator-info}/account"
 
 log() {
     echo "$(date '+%Y-%m-%d %H:%M:%S') [validator-info] $*"
@@ -48,91 +41,5 @@ args+=(-d {{ ops_validator_info_description | quote }})
 args+=(-i {{ ops_validator_info_icon | quote }})
 {% endif %}
 
-helper() {
-    "$HELPER" --url-file "$URL_FILE" "$@"
-}
-
-set +e
-helper probe
-probe=$?
-set -e
-case "$probe" in
-    0)
-        # The RPC finds an existing info account itself.
-        "$SOLANA" "${args[@]}"
-        log "Done"
-        exit 0
-        ;;
-    3) log "The RPC has no getProgramAccounts, publishing through the local shim" ;;
-    *)
-        log "FATAL: could not ask the RPC for getProgramAccounts"
-        exit 1
-        ;;
-esac
-
-# Without getProgramAccounts the CLI cannot find the info account that already
-# exists and would create a second one on every run. Tell it the account.
-account="$CONFIGURED_ACCOUNT"
-if [[ -z "$account" && -s "$STATE_FILE" ]]; then
-    account=$(<"$STATE_FILE")
-    log "Using the info account from $STATE_FILE: $account"
-fi
-if [[ -n "$account" ]]; then
-    owner=$(helper owner "$account")
-    if [[ "$owner" != "$CONFIG_PROGRAM" ]]; then
-        log "FATAL: info account $account does not exist on this cluster (owner: '${owner:-none}')."
-        log "FATAL: if the cluster was restarted from a new genesis, empty ops_validator_info_account and remove $STATE_FILE so that a new account is created."
-        exit 1
-    fi
-    args+=(--info-pubkey "$account")
-else
-    log "WARN: no info account is known for this identity, creating a new one"
-fi
-
-port_file="${RUNTIME_DIRECTORY:?run the script through validator-info-publish.service}/shim.port"
-rm -f -- "$port_file"
-# Not through helper(): $! has to be the PID of the helper itself.
-"$HELPER" --url-file "$URL_FILE" shim "$port_file" &
-shim_pid=$!
-stop_shim() {
-    kill "$shim_pid" 2>/dev/null || true
-}
-{% if ops_validator_info_key_fetch_command | length > 0 %}
-trap 'stop_shim; key_scratch_cleanup' EXIT
-{% else %}
-trap stop_shim EXIT
-{% endif %}
-for _ in $(seq 50); do
-    [[ -s "$port_file" ]] && break
-    kill -0 "$shim_pid" 2>/dev/null || { log "FATAL: the RPC shim did not start"; exit 1; }
-    sleep 0.2
-done
-[[ -s "$port_file" ]] || { log "FATAL: the RPC shim did not start in time"; exit 1; }
-port=$(<"$port_file")
-
-if ! output=$("$SOLANA" --url "http://127.0.0.1:$port" "${args[@]}"); then
-    echo "$output"
-    log "FATAL: the publish failed"
-    exit 1
-fi
-echo "$output"
-published=$(sed -n 's/^Success! Validator info published at: \([1-9A-HJ-NP-Za-km-z]\{32,44\}\)$/\1/p' <<<"$output")
-if [[ -z "$published" ]]; then
-    log "FATAL: the CLI did not name the info account it published to"
-    exit 1
-fi
-if [[ -n "$account" && "$published" != "$account" ]]; then
-    log "FATAL: the CLI published to $published instead of $account"
-    exit 1
-fi
-# Saved before anything else can fail, so that the next run updates this
-# account instead of creating another one.
-echo "$published" >"$STATE_FILE"
-if [[ "$(helper owner "$published")" != "$CONFIG_PROGRAM" ]]; then
-    log "FATAL: info account $published is not on chain after the publish"
-    exit 1
-fi
-if [[ "$published" != "$CONFIGURED_ACCOUNT" ]]; then
-    log "Record the info account in the inventory: ops_validator_info_account: $published"
-fi
+"$SOLANA" "${args[@]}"
 log "Done"

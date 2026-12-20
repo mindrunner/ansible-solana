@@ -31,33 +31,6 @@
   no_log: true
   notify: Publish the validator info
 
-- name: Write the RPC URL for the RPC helper
-  ansible.builtin.copy:
-    content: "{{ ops_validator_info_rpc_url }}\n"
-    dest: "{{ ops_validator_info_config_dir }}/rpc-url"
-    owner: root
-    group: "{{ ops_validator_info_group }}"
-    mode: "0640"
-  no_log: true
-  notify: Publish the validator info
-
-- name: Create the directory of the RPC helper
-  ansible.builtin.file:
-    path: /usr/local/libexec
-    state: directory
-    owner: root
-    group: root
-    mode: "0755"
-
-- name: Install the RPC helper
-  ansible.builtin.copy:
-    src: validator-info-rpc.py
-    dest: /usr/local/libexec/validator-info-rpc
-    owner: root
-    group: root
-    mode: "0755"
-  notify: Publish the validator info
-
 - name: Install the publish script
   ansible.builtin.template:
     src: validator-info.sh.j2
