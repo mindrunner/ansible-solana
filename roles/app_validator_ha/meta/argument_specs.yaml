@@ -183,8 +183,9 @@ argument_specs:
         description: Install solana-validator-ha, the HA manager that promotes a passive node when no member is active.
       app_validator_ha_manager_service_enabled:
         type: bool
-        default: true
+        default: "{{ solana_ha_manager_service_enabled | default(true) }}"
         description:
+          - Set C(solana_ha_manager_service_enabled) so the node's sudo rules follow this setting.
           - Enable the unit of the HA manager, and restart it when its binary or its configuration changes.
           - V(false) installs everything and leaves the unit disabled.
       app_validator_ha_manager_service_state:

@@ -1,5 +1,10 @@
 ---
 solana_common_user: "{{ solana_user | default('sol') }}"
+solana_common_client: "{{ solana_client | default('agave') }}"
+solana_common_unit: "{{ solana_unit | default(solana_common_client ~ '.service') }}"
+solana_common_ha_manager_service_enabled: "{{ solana_ha_manager_service_enabled | default(true) }}"
+solana_common_validator_mode: "{{ solana_validator_mode | default(false) }}"
+solana_common_cluster_restart: "{{ solana_cluster_restart | default(false) }}"
 solana_common_ledger_dir: "{{ solana_ledger_dir | default('/mnt/ledger') }}"
 solana_common_accounts_dirs: "{{ solana_accounts_dirs | default([]) }}"
 solana_common_snapshots_dir: "{{ solana_snapshots_dir | default('') }}"

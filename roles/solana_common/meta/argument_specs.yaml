@@ -11,6 +11,26 @@ argument_specs:
         type: str
         default: "{{ solana_user | default('sol') }}"
         description: Account the client runs under. The default is the shared variable C(solana_user), or C(sol).
+      solana_common_client:
+        type: str
+        default: "{{ solana_client | default('agave') }}"
+        description: Client whose node commands the account can run.
+      solana_common_unit:
+        type: str
+        default: "{{ solana_unit | default(solana_common_client ~ '.service') }}"
+        description: Validator service that HA can stop or kill. Set C(solana_unit) to match the HA role.
+      solana_common_ha_manager_service_enabled:
+        type: bool
+        default: "{{ solana_ha_manager_service_enabled | default(true) }}"
+        description: Allow a validator to enable the HA manager after a halt, except during a cluster restart.
+      solana_common_validator_mode:
+        type: bool
+        default: "{{ solana_validator_mode | default(false) }}"
+        description: Allow the validator emergency stop and cluster halt commands.
+      solana_common_cluster_restart:
+        type: bool
+        default: "{{ solana_cluster_restart | default(false) }}"
+        description: Keep the HA manager disabled during a cluster restart.
       solana_common_ledger_dir:
         type: path
         default: "{{ solana_ledger_dir | default('/mnt/ledger') }}"
