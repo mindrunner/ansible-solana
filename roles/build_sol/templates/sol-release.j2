@@ -16,7 +16,6 @@ UPLOAD_NETRC="/home/{{ build_sol_build_user }}/.config/build_sol/upload.netrc"
 
 # Paths
 SOURCE_DIR="${RELEASE_DIR}/${VERSION}"
-TARGET_FILE="/tmp/${VERSION}.tgz"
 
 [[ -d "$SOURCE_DIR" ]] || {
   echo "Missing source dir: $SOURCE_DIR" >&2
@@ -30,7 +29,10 @@ commit: ${COMMIT}
 target: ${CPU_ARCH}-unknown-linux-gnu
 EOF
 
-# Create tarball
+# Keep concurrent builds separate and respect the caller's TMPDIR.
+ARCHIVE_DIR=$(mktemp -d)
+trap 'rm -rf -- "$ARCHIVE_DIR"' EXIT
+TARGET_FILE="$ARCHIVE_DIR/${VERSION}.tgz"
 echo "Creating tarball: ${TARGET_FILE}"
 tar -czvf "${TARGET_FILE}" -C "${SOURCE_DIR}" .
 
@@ -45,10 +47,8 @@ elif [[ "$STORAGE_MODE" == "remote" ]]; then
     curl --fail --netrc-file "$UPLOAD_NETRC" \
          -T "${TARGET_FILE}" \
          "${UPLOAD_URL}/$(basename "${TARGET_FILE}")"
-    rm "${TARGET_FILE}"
     echo "Upload completed: ${VERSION}"
 else
     echo "Error: Unknown storage mode: $STORAGE_MODE" >&2
-    rm "${TARGET_FILE}"
     exit 1
 fi

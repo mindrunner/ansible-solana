@@ -71,6 +71,39 @@
     - build_sol_packages_enabled | bool
     - ansible_facts['os_family'] == 'Archlinux'
 
+- name: Install build dependencies on Arch Linux
+  ansible.builtin.package:
+    name:
+      - base-devel
+      - clang
+      - cmake
+      - git
+      - grpc
+      - jq
+      - llvm
+      - openssl
+      - protobuf
+      - systemd-libs
+      - unzip
+      - zlib
+    state: present
+  when:
+    - build_sol_packages_enabled | bool
+    - build_sol_arch_build_enabled | bool
+    - ansible_facts['os_family'] == 'Archlinux'
+
+- name: Install tools for downloading Debian 13 headers on Arch Linux
+  ansible.builtin.package:
+    name:
+      - apt
+      - debian-archive-keyring
+    state: present
+  when:
+    - build_sol_packages_enabled | bool
+    - build_sol_arch_build_enabled | bool
+    - build_sol_arch_firedancer_debian13 | bool
+    - ansible_facts['os_family'] == 'Archlinux'
+
 # The build scripts pick the toolchain a repository pins with rustup, and
 # mod-install asks rustc for the CPU of the host.
 - name: Check which accounts need rustup

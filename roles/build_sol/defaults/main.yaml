@@ -21,6 +21,8 @@ build_sol_github_pat_enabled: false
 build_sol_github_pat: ""
 
 build_sol_packages_enabled: true
+build_sol_arch_build_enabled: false
+build_sol_arch_firedancer_debian13: false
 build_sol_packages:
   - git
   - curl
