@@ -14,8 +14,3 @@
   ansible.builtin.file:
     path: "{{ ops_validator_info_config_dir }}"
     state: absent
-
-- name: Remove the RPC helper
-  ansible.builtin.file:
-    path: /usr/local/libexec/validator-info-rpc
-    state: absent

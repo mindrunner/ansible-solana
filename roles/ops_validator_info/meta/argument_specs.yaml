@@ -12,9 +12,7 @@ argument_specs:
         choices:
           - present
           - absent
-        description: >-
-          V(absent) removes the script, the RPC helper, the unit and the configuration directory. The info stays
-          on-chain, and C(/var/lib/validator-info/account) stays so a later V(present) updates the same account.
+        description: V(absent) removes the script, the unit and the configuration directory. The info stays on-chain.
       ops_validator_info_name:
         type: str
         default: ""
@@ -31,19 +29,6 @@ argument_specs:
         type: str
         default: ""
         description: URL of the validator's icon.
-      ops_validator_info_account:
-        type: str
-        default: ""
-        description:
-          - Address of the validator info account of this identity.
-          - >-
-            Only used when the RPC has no C(getProgramAccounts) (Agave 5.0). The CLI then cannot find the
-            existing account, so the script passes this address with C(--info-pubkey) and stops when the
-            account is not on chain.
-          - >-
-            Empty means the address from the last publish on this host (C(/var/lib/validator-info/account))
-            is used, or a new account is created. The script logs the address to record here, so that a
-            reinstalled host or the other host of a failover pair updates the same account.
       ops_validator_info_user:
         type: str
         default: "{{ solana_user | default('sol') }}"
@@ -51,7 +36,7 @@ argument_specs:
       ops_validator_info_group:
         type: str
         default: "{{ ops_validator_info_user }}"
-        description: Group that may read the configuration files, which hold the RPC URL.
+        description: Group that may read the configuration file, which holds the RPC URL.
       ops_validator_info_unit:
         type: str
         default: "{{ solana_unit }}"
@@ -84,4 +69,4 @@ argument_specs:
       ops_validator_info_config_dir:
         type: path
         default: /etc/validator-info
-        description: Directory of the Solana CLI configuration file and of the file C(rpc-url), both of which hold the RPC URL.
+        description: Directory of the Solana CLI configuration file that holds the RPC URL.

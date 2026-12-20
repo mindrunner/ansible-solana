@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.0 (2026-12-20)
+
+- `ops_validator_info` uses the Solana CLI directly again. The RPC must support `getProgramAccounts`. Remove `ops_validator_info_account` from inventory. The role removes the proxy and its local files.
+
 ## 0.10.0 (2026-12-19)
 
 - `app_doublezero` now installs and upgrades the mainnet-beta client on x86_64 Arch Linux. The mainnet and testnet packages use separate daemon archives. Both fetch the same Solana CLI from the main repository because the testnet URL for CLI 0.6.3 returns HTTP 404.
