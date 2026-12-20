@@ -1,0 +1,24 @@
+# Managed by Ansible. Older processes can still have an admin group.
+{% set user = solana_common_user %}
+{% set unit = solana_common_unit %}
+{{ user }} ALL=(ALL:ALL) !ALL
+{{ user }} ALL=(root) NOPASSWD: /usr/sbin/ufw status verbose
+{% if solana_common_client == 'agave' %}
+{{ user }} ALL=(root) NOPASSWD: /usr/bin/systemctl start agave.service
+{{ user }} ALL=(root) NOPASSWD: /usr/bin/systemctl stop agave.service
+{{ user }} ALL=(root) NOPASSWD: /usr/bin/systemctl restart agave.service
+{% else %}
+{{ user }} ALL=(root) NOPASSWD: /usr/local/libexec/firedancer/firedancer watch --config /etc/firedancer/config.toml
+{% endif %}
+{% if solana_common_validator_mode | bool %}
+{% if solana_common_client != 'agave' or unit != 'agave.service' %}
+{{ user }} ALL=(root) NOPASSWD: /usr/bin/systemctl stop {{ unit }}
+{% endif %}
+{{ user }} ALL=(root) NOPASSWD: /usr/bin/systemctl kill {{ unit }}
+{{ user }} ALL=(root) NOPASSWD: /usr/bin/systemctl kill -s SIGKILL {{ unit }}
+{{ user }} ALL=(root) NOPASSWD: /usr/bin/systemctl stop solana-validator-ha.service
+{{ user }} ALL=(root) NOPASSWD: /usr/bin/systemctl disable solana-validator-ha.service
+{% if solana_common_ha_manager_service_enabled | bool and not solana_common_cluster_restart | bool %}
+{{ user }} ALL=(root) NOPASSWD: /usr/bin/systemctl enable solana-validator-ha.service
+{% endif %}
+{% endif %}
