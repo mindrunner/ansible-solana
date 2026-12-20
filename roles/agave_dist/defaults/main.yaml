@@ -15,6 +15,7 @@ agave_dist_snapshots_dir: "{{ solana_snapshots_dir | default('/mnt/snapshots') }
 agave_dist_accounts_dirs: "{{ solana_accounts_dirs | default([]) }}"
 agave_dist_cluster: "{{ solana_cluster | default('mainnet-beta') }}"
 agave_dist_rpc_url: "{{ solana_rpc_url | default('') }}"
+agave_dist_websocket_url: ""
 
 agave_dist_entrypoints: "{{ solana_entrypoints | default([]) }}"
 agave_dist_genesis_config: "{{ solana_genesis_config | default({}) }}"

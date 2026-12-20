@@ -65,6 +65,10 @@ argument_specs:
         description:
           - RPC endpoint of C(epoch), C(validator-balance) and the CLI configuration. The default is the shared variable C(solana_rpc_url).
           - Required for the CLI configuration.
+      agave_dist_websocket_url:
+        type: str
+        default: ""
+        description: Explicit WebSocket URL for the CLI. Leave empty to let the CLI derive it from the RPC endpoint.
       agave_dist_entrypoints:
         type: list
         elements: str

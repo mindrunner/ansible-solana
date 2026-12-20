@@ -3,8 +3,11 @@
 
 set -euo pipefail
 
-# Premium RPC only, never the local validator. See AGENTS.md.
-RPC_URL="{{ agave_dist_rpc_url | mandatory }}"
+config="/home/{{ agave_dist_user }}/.config/solana/cli/config.yml"
+if [[ ! -r "$config" || ! -s "$config" ]]; then
+  printf 'Missing, empty or unreadable Solana CLI config: %s\n' "$config" >&2
+  exit 1
+fi
 
 declare -A ADDRESSES=(
   [Id]="{{ agave_dist_identity_pubkey }}"
@@ -25,7 +28,7 @@ echo -e "${BOLD}${CYAN}Solana Account Balances:${RESET}"
 
 for LABEL in "${!ADDRESSES[@]}"; do
   ADDRESS="${ADDRESSES[$LABEL]}"
-  BALANCE_RAW=$(solana balance "$ADDRESS" --url "$RPC_URL")
+  BALANCE_RAW=$(solana --config "$config" balance "$ADDRESS")
   BALANCE=$(echo "$BALANCE_RAW" | awk '{ print $1 }')
   UNIT=$(echo "$BALANCE_RAW" | awk '{ print $2 }')
   printf "  %s%-10s%s : %12s %s\n" "$BOLD" "$LABEL" "$RESET" "$BALANCE" "$UNIT"

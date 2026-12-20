@@ -3,23 +3,22 @@
 
 set -euo pipefail
 
-declare -A clusters=(
-  ["{{ agave_dist_cluster | default('mainnet-beta') }}"]="{{ agave_dist_rpc_url | mandatory }}"
-)
-
-declare -A results
+config="/home/{{ agave_dist_user }}/.config/solana/cli/config.yml"
+if [[ ! -r "$config" || ! -s "$config" ]]; then
+  printf 'Missing, empty or unreadable Solana CLI config: %s\n' "$config" >&2
+  exit 1
+fi
+cluster_name="{{ agave_dist_cluster | default('mainnet-beta') }}"
 
 calculate_time_remaining() {
-  local rpc_url=$1
-  local cluster_name=$2
   local epoch_info
   local epoch
   local time_remaining
 
-  epoch_info=$(solana epoch-info --url "$rpc_url" 2>/dev/null || true)
+  epoch_info=$(solana --config "$config" epoch-info 2>/dev/null || true)
 
   if [[ -z "$epoch_info" ]]; then
-    results["$cluster_name"]="{\"error\":\"Failed to fetch epoch info\"}"
+    result="{\"error\":\"Failed to fetch epoch info\"}"
     return
   fi
 
@@ -27,19 +26,12 @@ calculate_time_remaining() {
   time_remaining=$(awk -F '[()]' '/Epoch Completed Time/ {print $2; exit}' <<< "$epoch_info")
 
   if [[ -z "$time_remaining" || -z "$epoch" ]]; then
-    results["$cluster_name"]="{\"error\":\"Failed to parse epoch info\"}"
+    result="{\"error\":\"Failed to parse epoch info\"}"
     return
   fi
 
-  results["$cluster_name"]="{\"epoch\":$epoch,\"time_remaining\":\"$time_remaining\"}"
+  result="{\"epoch\":$epoch,\"time_remaining\":\"$time_remaining\"}"
 }
 
-for cluster_name in "${!clusters[@]}"; do
-  calculate_time_remaining "${clusters[$cluster_name]}" "$cluster_name"
-done
-
-echo "{"
-for cluster_name in "${!results[@]}"; do
-  echo "  \"$cluster_name\": ${results[$cluster_name]},"
-done | sed '$ s/,$//'
-echo "}"
+calculate_time_remaining
+printf '{"%s": %s}\n' "$cluster_name" "$result"

@@ -17,6 +17,7 @@ Runs on Ubuntu 24.04 and 26.04, Debian 13 or Arch Linux. Run `solana_common` fir
 - `agave_dist_version` and either `agave_dist_artifact` (a build in the artifact store) or `agave_dist_checksum` (for the release archive).
 - `solana_entrypoints` and `solana_genesis_config`, shared variables of this collection, for the cluster. `agave_dist_known_validators` for the known validators.
 - `solana_rpc_url`: the RPC endpoint the scripts and the CLI use. Never the node's own RPC.
+- Set `agave_dist_websocket_url` if the WebSocket endpoint needs an explicit URL. The CLI configuration belongs to the node user (mode `0600`). Run `epoch` and `validator-balance` as that user. Both read the same file.
 - For a validator: `solana_validator_mode: true`, `solana_identity_pubkey`, `solana_vote_account` and the keypairs `solana_identity_keypair` and `solana_unstaked_identity_keypair`, or `solana_key_fetch_command` when a key service holds the staked identity.
 
 The shared variables (`solana_*`) are listed in `docs/shared-variables.md`. Each has an `agave_dist_` variable that overrides it for this role. `ansible-doc -t role mindrunner.solana.agave_dist` lists all variables.
