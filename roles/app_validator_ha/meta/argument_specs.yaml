@@ -456,7 +456,7 @@ argument_specs:
         default: false
         description:
           - Install C(cluster-halt.sh) and the C(at) package, for a cluster that is stopped at an agreed time.
-          - The account needs C(sudo) without a password for C(systemctl).
+          - The account needs C(sudo) without a password for the specific C(systemctl) commands in the role README.
       app_validator_ha_cluster_halt_schedule_enabled:
         type: bool
         default: false
