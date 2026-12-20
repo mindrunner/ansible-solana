@@ -1,6 +1,6 @@
 # firedancer_dist
 
-Installs the Firedancer validator for the account a node runs under and configures it as an RPC node or as a voting validator. The role installs a build from the artifact store of `build_sol` with its `mod-install` and writes `config.toml`, the start script `run-node.sh`, `fd-vote-history-restore.sh`, `fd-init.sh` and `fd-fini.sh` (which `firedancer.service` runs before and after the validator), the operator scripts (`node`, `monitor`, `stop-node.sh`, `version`, `catchup`, `cold-start`, `fd-check.sh`) and the keypairs. It enables the unit and leaves the start to you.
+Ansible downloads one release archive for the target CPU. Only root can change the service scripts, the configuration or the Firedancer binary that the service runs. The node account unpacks the CLI tools and restores its vote history. The role enables the service and leaves the first start to the operator.
 
 Optional parts, off unless you set them: `[layout]` with fixed tile counts, the `[net.xdp]` settings, core dumps through systemd-coredump, `[tiles.bundle]` and `[tiles.bam]` of Jito builds and their forks, Alpenglow, fd_grpc_geyser and the geyser tile of builds that ship them.
 
@@ -13,6 +13,9 @@ On a host where `solana_client` is not `firedancer` the role removes the Firedan
 Runs on Ubuntu 24.04 and 26.04, Debian 13 or Arch Linux. Run `solana_common` and `build_sol` first. Firedancer needs hugepages and its kernel settings; `fd-init.sh` runs `firedancer configure init all` before every start. `agave_dist` writes the Solana CLI configuration on Firedancer hosts too, so run it on them as well.
 
 ## Variables
+
+- Set `firedancer_dist_cpu_arch` to the artifact suffix for this host. The installer appends it once.
+- Set `firedancer_dist_download_url` to the trusted artifact store. Use `firedancer_dist_download_user` and `firedancer_dist_download_password` if it requires authentication. The archive supplies code that runs as root. Use HTTPS or an authenticated private network.
 
 - `solana_firedancer_version`, a shared variable of this collection: the build in the artifact store, such as `v1.0.0-firedancer-znver5`.
 - `solana_entrypoints`, `solana_genesis_config` and `firedancer_dist_max_accounts` (from the upstream network profile) for the cluster.
@@ -43,4 +46,7 @@ The shared variables (`solana_*`) are listed in `docs/shared-variables.md`. Each
         build_sol_download_url: https://artifacts.example.com/sol
     - role: mindrunner.solana.agave_dist
     - role: mindrunner.solana.firedancer_dist
+      vars:
+        firedancer_dist_cpu_arch: znver5
+        firedancer_dist_download_url: https://artifacts.example.com/sol
 ```

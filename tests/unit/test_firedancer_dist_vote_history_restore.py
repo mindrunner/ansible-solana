@@ -50,8 +50,8 @@ def run(host, boot_key=None, binary=None):
     source = TEMPLATE.read_text()
     # The script derives the home directory from the user; point it at the test home.
     source = source.replace("/home/{{ firedancer_dist_user }}", str(host["home"] / host["user"]))
+    source = source.replace("/usr/local/libexec/firedancer/firedancer", str(binary or host["stub"]))
     script = jinja2.Template(source, keep_trailing_newline=True).render(
-        firedancer_dist_binary=str(binary or host["stub"]),
         firedancer_dist_user=host["user"],
         firedancer_dist_identity_key_path=str(boot_key or unstaked),
         firedancer_dist_tower_dir=str(host["votes"]),

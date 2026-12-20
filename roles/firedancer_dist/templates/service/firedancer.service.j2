@@ -20,18 +20,18 @@ User=root
 Group=root
 AmbientCapabilities=CAP_NET_RAW
 TimeoutStartSec=infinity
-WorkingDirectory=/home/{{ firedancer_dist_user }}/
-Environment="PATH=/usr/sbin:/bin:/usr/bin:/home/{{ firedancer_dist_user }}/.local/bin:/home/{{ firedancer_dist_user }}/.local/share/solana/install/active_release/bin"
+WorkingDirectory=/usr/local/libexec/firedancer
+Environment="PATH=/usr/sbin:/usr/bin:/sbin:/bin"
 {% if firedancer_dist_metrics_config | length > 0 %}
 Environment="SOLANA_METRICS_CONFIG={{ firedancer_dist_metrics_config }}"
 {% endif %}
 {% if firedancer_dist_get_snapshot_enabled | bool %}
-ExecStartPre=/usr/sbin/runuser -u {{ firedancer_dist_user }} -- {{ firedancer_dist_get_snapshot_path }}
+ExecStartPre=/usr/sbin/runuser -u {{ firedancer_dist_user }} -- /usr/bin/env PATH=/usr/bin:/bin:/home/{{ firedancer_dist_user }}/.local/bin:/home/{{ firedancer_dist_user }}/.local/share/solana/install/active_release/bin {{ firedancer_dist_get_snapshot_path }}
 {% endif %}
-ExecStartPre=/home/{{ firedancer_dist_user }}/.local/bin/fd-vote-history-restore.sh
-ExecStartPre=/home/{{ firedancer_dist_user }}/.local/bin/fd-init.sh
-ExecStart=/home/{{ firedancer_dist_user }}/.local/bin/run-node.sh
-ExecStopPost=/home/{{ firedancer_dist_user }}/.local/bin/fd-fini.sh
+ExecStartPre=/usr/sbin/runuser -u {{ firedancer_dist_user }} -- /usr/local/libexec/firedancer/fd-vote-history-restore.sh
+ExecStartPre=/usr/local/libexec/firedancer/fd-init.sh
+ExecStart=/usr/local/libexec/firedancer/run-node.sh
+ExecStopPost=/usr/local/libexec/firedancer/fd-fini.sh
 
 [Install]
 WantedBy=multi-user.target
