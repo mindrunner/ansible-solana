@@ -1,0 +1,101 @@
+---
+# Download once. Only the node account unpacks the full CLI distribution.
+- name: Pick the artifact for the inventory CPU
+  ansible.builtin.set_fact:
+    _firedancer_dist_artifact: >-
+      {{ firedancer_dist_version if firedancer_dist_version.endswith('-' ~ firedancer_dist_cpu_arch)
+         else firedancer_dist_version ~ '-' ~ firedancer_dist_cpu_arch }}
+    _firedancer_dist_release: "/home/{{ firedancer_dist_user }}/.local/share/solana/install/releases/{{ firedancer_dist_version }}"
+
+- name: Create a private staging directory
+  ansible.builtin.tempfile:
+    state: directory
+    path: /var/tmp
+    prefix: firedancer-
+  register: _firedancer_dist_stage
+  changed_when: false
+
+- name: Install the release
+  block:
+    - name: Fetch the artifact with the inventory credentials
+      ansible.builtin.get_url:
+        url: "{{ firedancer_dist_download_url }}/{{ _firedancer_dist_artifact }}.tgz"
+        dest: "{{ _firedancer_dist_stage.path }}/release.tgz"
+        url_username: "{{ firedancer_dist_download_user | default(omit, true) }}"
+        url_password: "{{ firedancer_dist_download_password | default(omit, true) }}"
+        use_netrc: false
+        use_proxy: false
+        unredirected_headers: [Authorization]
+        timeout: 120
+        owner: root
+        group: "{{ firedancer_dist_user }}"
+        mode: "0640"
+      no_log: true
+      changed_when: false
+      register: _firedancer_dist_download
+      until: _firedancer_dist_download is succeeded
+      retries: 3
+      delay: 5
+
+    - name: Extract the service executable without following archive links
+      ansible.builtin.script:
+        cmd: >-
+          extract-binary.py {{ _firedancer_dist_stage.path }}/release.tgz
+          {{ firedancer_dist_binary }} {{ _firedancer_dist_stage.path }}/binary
+        executable: /usr/bin/python3
+      changed_when: false
+
+    - name: Let the node account read the archive
+      ansible.builtin.file:
+        path: "{{ _firedancer_dist_stage.path }}"
+        state: directory
+        owner: root
+        group: "{{ firedancer_dist_user }}"
+        mode: "0710"
+      changed_when: false
+
+    - name: Install the node tools without root privileges
+      become: true
+      become_user: "{{ firedancer_dist_user }}"
+      block:
+        - name: Create the release directory for the node tools
+          ansible.builtin.file:
+            path: "{{ _firedancer_dist_release }}"
+            state: directory
+            mode: "0755"
+
+        - name: Unpack the node tools
+          ansible.builtin.unarchive:
+            src: "{{ _firedancer_dist_stage.path }}/release.tgz"
+            remote_src: true
+            dest: "{{ _firedancer_dist_release }}"
+
+        - name: Link the development binary for the node tools
+          ansible.builtin.file:
+            src: "{{ firedancer_dist_binary }}"
+            dest: "{{ _firedancer_dist_release }}/solana-release/bin/firedancer"
+            state: link
+            force: true
+          when: firedancer_dist_binary != 'firedancer'
+
+        - name: Select the release for the node tools
+          ansible.builtin.file:
+            src: "{{ _firedancer_dist_release }}/solana-release"
+            dest: "/home/{{ firedancer_dist_user }}/.local/share/solana/install/active_release"
+            state: link
+
+    - name: Install the protected service executable
+      ansible.builtin.copy:
+        remote_src: true
+        src: "{{ _firedancer_dist_stage.path }}/binary"
+        dest: /usr/local/libexec/firedancer/firedancer
+        owner: root
+        group: root
+        mode: preserve
+
+  always:
+    - name: Remove the staged release
+      ansible.builtin.file:
+        path: "{{ _firedancer_dist_stage.path }}"
+        state: absent
+      changed_when: false

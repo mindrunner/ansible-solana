@@ -2,12 +2,15 @@
 - name: Check the install source and the network profile
   ansible.builtin.assert:
     that:
-      - firedancer_dist_version | length > 0
+      - firedancer_dist_version is match('^[a-zA-Z0-9][a-zA-Z0-9_.+-]*$')
+      - firedancer_dist_cpu_arch is match('^[a-zA-Z0-9][a-zA-Z0-9_-]*$')
+      - firedancer_dist_download_url is match('^https?://[^/]+')
+      - firedancer_dist_binary in ['firedancer', 'firedancer-dev']
       - firedancer_dist_entrypoints | length > 0
       - firedancer_dist_genesis_config.expected_genesis_hash | default('') | length > 0
       - firedancer_dist_max_accounts | int > 0
     fail_msg: >-
-      Set firedancer_dist_version (a build from the artifact store of build_sol),
+      Set firedancer_dist_version, firedancer_dist_cpu_arch, firedancer_dist_download_url,
       solana_entrypoints, solana_genesis_config and firedancer_dist_max_accounts
       (accounts.max_accounts of the upstream network profile).
     quiet: true
