@@ -12,5 +12,7 @@
     state: restarted
   when:
     - app_validator_ha_manager_service_enabled | bool
+    - not _app_validator_ha_cluster_halt_stamp.stat.exists
+    - not app_validator_ha_cluster_restart | bool
     - _app_validator_ha_manager_peers | length > 0 or _app_validator_ha_manager_unit_file.stat.exists
     - not ansible_check_mode or _app_validator_ha_manager_unit_file.stat.exists
