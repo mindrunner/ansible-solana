@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.13.0 (2026-12-26)
+
+- Set `ops_solana_exporter_rpc_url_file` to `true` with an image that supports `-rpc-url-file`. Compose recreates the container when Ansible replaces the file. The default still uses `-rpc-url`.
+
 ## 0.12.0 (2026-12-20)
 
 - `agave_dist` sets mode `0600` on the CLI configuration. `epoch` and `validator-balance` now read that file instead of passing the RPC URL on the command line. Set `agave_dist_websocket_url` to supply a separate WebSocket URL.

@@ -1,4 +1,10 @@
 ---
+- name: Check that the exporter image supports a private RPC file
+  ansible.builtin.assert:
+    that: ops_solana_exporter_image != 'ghcr.io/asymmetric-research/solana-exporter:v3.2.0'
+    fail_msg: Choose an exporter image with -rpc-url-file support.
+  when: ops_solana_exporter_rpc_url_file
+
 - name: Create the service account
   ansible.builtin.include_tasks: account.yaml
 
@@ -22,6 +28,35 @@
     recurse: true
   when: _ops_solana_exporter_moved is not skipped
 
+- name: Write the private RPC URL
+  ansible.builtin.copy:
+    content: "{{ ops_solana_exporter_rpc_url }}\n"
+    dest: "{{ ops_solana_exporter_dir }}/rpc-url"
+    owner: "{{ ops_solana_exporter_user }}"
+    group: "{{ ops_solana_exporter_group }}"
+    mode: "0600"
+  register: _ops_solana_exporter_rpc_copy
+  when: ops_solana_exporter_rpc_url_file
+  no_log: true
+  diff: false
+
+- name: Read the file identity for Compose
+  ansible.builtin.stat:
+    path: "{{ ops_solana_exporter_dir }}/rpc-url"
+    get_checksum: false
+    get_mime: false
+  register: _ops_solana_exporter_rpc_file
+  when: ops_solana_exporter_rpc_url_file
+
+- name: Report that replacing the RPC file will recreate the exporter
+  ansible.builtin.debug:
+    msg: Compose will recreate the exporter to mount the new RPC file.
+  when:
+    - ansible_check_mode
+    - ops_solana_exporter_rpc_url_file
+    - _ops_solana_exporter_rpc_copy is changed
+  changed_when: true
+
 # The RPC URL can carry an access token, so the file is not world-readable
 # and its content is kept out of the play output.
 - name: Write the Compose file
@@ -32,6 +67,7 @@
     group: "{{ ops_solana_exporter_group }}"
     mode: "0600"
   no_log: true
+  diff: false
 
 # In check mode the project directory of a first install is not created, and
 # Compose has nothing to read.
@@ -40,3 +76,11 @@
     project_src: "{{ ops_solana_exporter_dir }}"
     state: present
   when: not (ansible_check_mode and _ops_solana_exporter_dir is changed)
+
+- name: Remove the private RPC file after switching back to a URL argument
+  ansible.builtin.file:
+    path: "{{ ops_solana_exporter_dir }}/rpc-url"
+    state: absent
+  when: not ops_solana_exporter_rpc_url_file
+  no_log: true
+  diff: false
