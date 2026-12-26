@@ -1,6 +1,6 @@
 # ops_node_tools
 
-Installs two short scripts for the account a Solana node runs under. `fw-show` prints the ufw rules with `sudo ufw status verbose`. `pk` prints the public key of a keypair file, by default `~/.config/solana/id.json`. The role also links `watch` to `monitor`, the status view that `agave_dist` and `firedancer_dist` install, so the same command works on both clients.
+Installs two short scripts for the account a Solana node runs under. `fw-show` prints the firewall rules with `sudo -n /usr/sbin/ufw status verbose`. If sudo needs a password, the script fails without prompting you. `pk` prints the public key of a keypair file, by default `~/.config/solana/id.json`. The role also links `watch` to `monitor`, the status view that `agave_dist` and `firedancer_dist` install, so the same command works on both clients.
 
 ## Requirements
 
