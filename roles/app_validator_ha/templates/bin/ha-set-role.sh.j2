@@ -299,16 +299,20 @@ set_passive() {
 
     # Switch to unstaked identity and remove authorized voters
     if ! set_identity "$UNSTAKED_IDENTITY"; then
-        log "ERROR: set-identity to passive failed, force-restarting $SERVICE_NAME"
-        # Rather be hard down than risk dual leaders
-        if systemctl restart "$SERVICE_NAME" 2>&1; then
-            log "Service restarted successfully"
-        elif systemctl stop "$SERVICE_NAME" 2>&1; then
-            log "WARN: Restart failed, service stopped"
-        else
-            log "FATAL: Could not restart or stop $SERVICE_NAME"
+        # A restart could bring the same identity back. Stop the unit and
+        # report failure to the caller even if the emergency stop succeeds.
+        log "ERROR: set-identity to passive failed, stopping $SERVICE_NAME"
+        if ! /usr/bin/sudo -n /usr/bin/systemctl stop "$SERVICE_NAME"; then
+            log "FATAL: could not stop $SERVICE_NAME, active identity may still be in use"
             exit 1
         fi
+        local state
+        state=$(/usr/bin/systemctl is-active "$SERVICE_NAME" || true)
+        case "$state" in
+            inactive|failed) log "Emergency stop confirmed for $SERVICE_NAME" ;;
+            *) log "FATAL: could not confirm $SERVICE_NAME stopped (state: $state)" ;;
+        esac
+        exit 1
     else
         log "Successfully switched to passive: $unstaked_pubkey"
     fi

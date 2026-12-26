@@ -2,7 +2,7 @@
 
 Runs a staked Solana validator on several nodes, of which one is active. All nodes share the active identity, plus one passive identity per node. The role installs pinned releases of two tools: [solana-validator-ha](https://github.com/SOL-Strategies/solana-validator-ha), which promotes a passive node when no node is active, and [solana-validator-failover](https://github.com/SOL-Strategies/solana-validator-failover), which hands the identity over on your command.
 
-Both tools switch the identity through `ha-set-role.sh`, a script of this role that works with Agave and with Firedancer. On the way to active it adds the authorized voter and sets the active identity. On the way to passive it sets the passive identity and removes the authorized voters, and if that fails it restarts the validator, because a node that is down is better than two active nodes.
+Both tools switch the identity through `ha-set-role.sh`, a script of this role that works with Agave and with Firedancer. On the way to active it adds the authorized voter and sets the active identity. On the way to passive it sets the passive identity and removes the authorized voters. If `set-identity` fails on the way to passive, the script requests an emergency stop and returns an error even if the validator stops. It never restarts the validator during that switch. If a cluster halt leaves a pending stamp, check that the validator holds the passive identity and the HA manager is stopped and disabled before you run `cluster-halt.sh reset`. Automatic reset refuses to clear a pending stamp.
 
 With Firedancer from 26.10 on, the switch to active passes the vote history of the active identity to `set-identity`. A `set-identity` away from an identity renames its `vote_history-<identity>.bin` to `vote_history-<identity>.bin.bak`, so after a switch to passive and a restart only the `.bak` is left. The script takes the `.bin` and falls back to the `.bak`. Firedancer wants that file outside `[paths.vote_history]`, so the script copies it to a private temporary directory and passes the copy, which is deleted when the script ends, also after a failed `set-identity`. If neither file is there, it switches without one and logs a warning.
 
@@ -17,7 +17,7 @@ Runs on Ubuntu 24.04 and 26.04, on Debian 13 and on Arch Linux, on x86_64 with t
 - `curl` and `jq` have to be on the host.
 - Every node of `app_validator_ha_members` is a host of your inventory with `ansible_host` set to its IPv4 address. The inventory names have to resolve between the nodes, because the failover tool connects to them, and the nodes have to reach each other on UDP port 9898.
 - With a key fetch command the active identity is never stored on a host. It is in a scratch directory on `/dev/shm` for the length of one switch. Run `ops_key_scratch_sweep` on the host too, which knows the scratch prefix of this role, `solana-keys`.
-- The cluster halt helper calls `sudo systemctl`, so the account needs sudo without a password for `systemctl`. It also needs `agave-ledger-tool`.
+- The account needs passwordless access to `/usr/bin/systemctl stop <validator-unit>` for emergency stops. Cluster halt also needs `agave-ledger-tool`, plus `kill` and `kill -s SIGKILL` on the validator unit. For an installed HA manager it needs `stop` and `disable`. It only needs `enable` when the role will re-enable that manager. The preflight uses `sudo -n -l` to check the exact commands. A listed command may still require authentication, so the script runs each with `sudo -n`.
 
 ## Variables
 

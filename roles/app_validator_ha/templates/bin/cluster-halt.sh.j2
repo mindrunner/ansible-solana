@@ -13,6 +13,7 @@ HA_SERVICE="{{ _app_validator_ha_manager_unit }}"
 LEDGER_DIR="{{ app_validator_ha_ledger_dir }}"
 VALIDATOR_SERVICE="{{ app_validator_ha_unit }}"
 VALIDATOR_BIN="{{ _app_validator_ha_validator_bin }}"
+PENDING_NOTICE="verify passive identity and confirm HA is stopped and disabled before manual reset"
 
 export HOME="${SOL_HOME}"
 export PATH="${SOL_BIN}:${LOCAL_BIN}:/usr/local/bin:/usr/bin:/bin"
@@ -32,6 +33,12 @@ require_cmd() {
     fi
 }
 
+is_cluster_halt_job() {
+    # The script contains the job's environment. Discard all output and
+    # drain the pipe so an early match cannot cause SIGPIPE under pipefail.
+    at -c "$1" 2>/dev/null | awk 'index($0, "cluster-halt.sh execute") { found=1 } END { exit !found }'
+}
+
 cancel_at_jobs() {
     local removed=0
     if ! command -v atq >/dev/null 2>&1; then
@@ -39,12 +46,30 @@ cancel_at_jobs() {
     fi
     while read -r job _rest; do
         [[ -z "${job}" ]] && continue
-        if at -c "${job}" 2>/dev/null | grep -q 'cluster-halt.sh execute'; then
+        if is_cluster_halt_job "$job"; then
             atrm "${job}" 2>/dev/null || true
             removed=$((removed + 1))
         fi
     done < <(atq 2>/dev/null || true)
     echo "${removed}"
+}
+
+# List exact commands without running them. A listed command may still
+# require authentication, so every real operation also uses sudo -n.
+check_permission() {
+    if ! /usr/bin/sudo -n -l /usr/bin/systemctl "$@" >/dev/null; then
+        echo "cannot list sudo permission for systemctl $*" >&2
+        return 1
+    fi
+}
+
+manager_state() {
+    local state
+    state=$(/usr/bin/systemctl show --property=LoadState --value "$HA_SERVICE" || true)
+    case "$state" in
+        loaded|not-found) echo "$state" ;;
+        *) echo "cannot determine state of $HA_SERVICE ($state)" >&2; return 1 ;;
+    esac
 }
 
 cmd_preflight() {
@@ -65,6 +90,8 @@ cmd_preflight() {
         agave-ledger-tool \
         solana-keygen \
         systemctl \
+        flock \
+        awk \
         at \
         atq \
         atrm \
@@ -73,6 +100,27 @@ cmd_preflight() {
             failed=1
         fi
     done
+
+    check_permission stop "$VALIDATOR_SERVICE"
+    check_permission kill "$VALIDATOR_SERVICE"
+    check_permission kill -s SIGKILL "$VALIDATOR_SERVICE"
+    local state
+    state=$(manager_state)
+{% set manage_unit = app_validator_ha_manager_enabled | bool and _app_validator_ha_manager_peers | length > 0 %}
+{% set enable_unit = manage_unit and app_validator_ha_manager_service_enabled | bool and not app_validator_ha_cluster_restart | bool %}
+{% if manage_unit %}
+    check_permission stop "$HA_SERVICE"
+    check_permission disable "$HA_SERVICE"
+{% if enable_unit %}
+    check_permission enable "$HA_SERVICE"
+{% endif %}
+{% else %}
+    # A previous installation can leave a manager behind.
+    if [[ "$state" == loaded ]]; then
+        check_permission stop "$HA_SERVICE"
+        check_permission disable "$HA_SERVICE"
+    fi
+{% endif %}
 
     local usage_line
     usage_line="$(env -i HOME="${SOL_HOME}" PATH=/usr/bin:/bin "${HA_SET_ROLE}" 2>&1 | head -1 || true)"
@@ -90,22 +138,23 @@ cmd_preflight() {
 
 cmd_status() {
     echo "stamp: ${STAMP_PATH}"
-    if [[ -f "${STAMP_PATH}" ]]; then
+    if [[ -s "$STAMP_PATH" ]]; then
+        echo "halt pending: $PENDING_NOTICE"
+    elif [[ -f "${STAMP_PATH}" ]]; then
         echo "halt executed: yes ($(stat -c '%y' "${STAMP_PATH}"))"
     else
         echo "halt executed: no"
     fi
 
     if command -v atq >/dev/null 2>&1; then
-        local found=0
-        while read -r job _rest; do
+        local found=0 job scheduled _rest
+        while read -r job scheduled _rest; do
             [[ -z "${job}" ]] && continue
-            if at -c "${job}" 2>/dev/null | grep -q 'cluster-halt.sh execute'; then
+            if is_cluster_halt_job "$job"; then
                 found=1
-                echo "scheduled job: ${job}"
-                at -c "${job}" 2>/dev/null | tail -n +2
+                printf 'scheduled job: %s %s\n' "$job" "$scheduled"
             fi
-        done < <(atq 2>/dev/null || true)
+        done < <(atq -o '%Y-%m-%dT%H:%M:%S%z' 2>/dev/null || true)
         if [[ "${found}" -eq 0 ]]; then
             echo "scheduled job: none"
         fi
@@ -152,57 +201,79 @@ cmd_schedule() {
 }
 
 cmd_execute() {
-    if [[ -f "${STAMP_PATH}" ]]; then
+    # A reset may be enabling the manager. Wait for it before stopping HA.
+    mkdir -p "$(dirname "$STAMP_PATH")"
+    exec 9>>"$STAMP_PATH.lock"
+    flock 9
+    if [[ -s "$STAMP_PATH" ]]; then
+        echo "incomplete halt: $PENDING_NOTICE" >&2
+        return 1
+    fi
+    if [[ -f "$STAMP_PATH" ]]; then
         log "stamp already present, skipping execute"
         echo "halt already executed (stamp present)"
         return 0
     fi
 
+    # Keep a pending stamp until both HA shutdown and demotion succeed.
+    (set -o noclobber; echo pending > "$STAMP_PATH")
     log "starting cluster halt execute"
-
-    if systemctl is-active --quiet "${HA_SERVICE}" 2>/dev/null; then
-        log "stopping ${HA_SERVICE}"
-        sudo systemctl stop "${HA_SERVICE}"
-    fi
-    if systemctl is-enabled --quiet "${HA_SERVICE}" 2>/dev/null; then
-        log "disabling ${HA_SERVICE}"
-        sudo systemctl disable "${HA_SERVICE}"
+    local state manager_failed=0
+    state=$(manager_state) || manager_failed=1
+    if [[ "$state" != not-found ]]; then
+        log "stopping and disabling $HA_SERVICE"
+        /usr/bin/sudo -n /usr/bin/systemctl stop "$HA_SERVICE" || manager_failed=1
+        /usr/bin/sudo -n /usr/bin/systemctl disable "$HA_SERVICE" || manager_failed=1
     fi
 
-    log "switching to passive identity via ${HA_SET_ROLE}"
-    "${HA_SET_ROLE}" passive
-
-    mkdir -p "$(dirname "${STAMP_PATH}")"
-    touch "${STAMP_PATH}"
+    log "switching to passive identity via $HA_SET_ROLE"
+    "$HA_SET_ROLE" passive
+    if (( manager_failed )); then
+        log "ERROR: could not confirm HA shutdown, $PENDING_NOTICE"
+        return 1
+    fi
+    local done_stamp
+    done_stamp=$(mktemp "$STAMP_PATH.XXXXXX")
+    mv -fT -- "$done_stamp" "$STAMP_PATH"
     log "cluster halt execute complete"
     echo "cluster halt execute complete"
 }
 
 cmd_reset() {
-    if [[ -f "${STAMP_PATH}" ]]; then
-        rm -f "${STAMP_PATH}"
+    # Never wait for a running halt and then clear the stamp it just wrote.
+    exec 9>>"$STAMP_PATH.lock"
+    if ! flock -n 9; then
+        echo "halt or reset in progress" >&2
+        return 1
+    fi
+    if [[ "${1:-}" == --automatic && -s "$STAMP_PATH" ]]; then
+        echo "incomplete halt: $PENDING_NOTICE" >&2
+        return 1
+    fi
+{% if enable_unit %}
+    # On a first install the role creates the manager unit after this step.
+    local state
+    state=$(manager_state)
+    if [[ "$state" == loaded ]]; then
+        /usr/bin/sudo -n /usr/bin/systemctl enable "$HA_SERVICE"
+        log "re-enabled $HA_SERVICE (not started)"
+    elif [[ -e "$STAMP_PATH" ]]; then
+        echo "cannot reset: $HA_SERVICE is missing" >&2
+        return 1
+    fi
+{% else %}
+    log "leaving $HA_SERVICE disabled"
+{% endif %}
+    if [[ -f "$STAMP_PATH" ]]; then
+        rm -f -- "$STAMP_PATH"
         log "removed stamp file"
     fi
-{% if app_validator_ha_cluster_restart | bool %}
-    log "cluster restart in progress: leaving ${HA_SERVICE} disabled until supermajority"
-    echo "reset complete: stamp removed (${HA_SERVICE} left disabled during the cluster restart)"
-    return 0
-{% endif %}
-{% if app_validator_ha_manager_enabled | bool %}
-    sudo systemctl enable "${HA_SERVICE}" 2>/dev/null || true
-    log "re-enabled ${HA_SERVICE} (not started; run playbook to start)"
-    echo "reset complete: stamp removed, ${HA_SERVICE} re-enabled"
-{% else %}
-    # The role does not manage the HA manager on this host, so its unit has to
-    # stay disabled. Enabled here, it would start on the next reboot.
-    log "HA manager is not managed on this host: leaving ${HA_SERVICE} disabled"
-    echo "reset complete: stamp removed (${HA_SERVICE} stays disabled on this host)"
-{% endif %}
+    echo "reset complete"
 }
 
 validator_is_active() {
     local state
-    state="$(systemctl is-active "${VALIDATOR_SERVICE}" 2>/dev/null || true)"
+    state="$(/usr/bin/systemctl is-active "${VALIDATOR_SERVICE}" 2>/dev/null || true)"
     case "${state}" in
         inactive|failed) return 1 ;;
         *) return 0 ;;
@@ -237,28 +308,32 @@ cmd_stop_validator() {
 
     if [[ "${mode}" == "--force" ]]; then
         log "force-stopping ${VALIDATOR_SERVICE}"
-        sudo systemctl kill "${VALIDATOR_SERVICE}" 2>/dev/null || true
+        if ! /usr/bin/sudo -n /usr/bin/systemctl kill "${VALIDATOR_SERVICE}" && validator_is_active; then
+            return 1
+        fi
         sleep 2
         if validator_is_active; then
-            sudo systemctl kill -s SIGKILL "${VALIDATOR_SERVICE}" 2>/dev/null || true
+            if ! /usr/bin/sudo -n /usr/bin/systemctl kill -s SIGKILL "${VALIDATOR_SERVICE}" && validator_is_active; then
+                return 1
+            fi
             wait_validator_stopped 30
         fi
     else
         log "stopping ${VALIDATOR_SERVICE} (timeout ${stop_timeout}s; use stop-validator --force if this hangs)"
-        sudo systemctl stop "${VALIDATOR_SERVICE}" &
+        /usr/bin/sudo -n /usr/bin/systemctl stop "${VALIDATOR_SERVICE}" &
         local stop_pid=$!
-        while validator_is_active && [[ "${waited}" -lt "${stop_timeout}" ]]; do
+        while validator_is_active && kill -0 "$stop_pid" 2>/dev/null && [[ "${waited}" -lt "${stop_timeout}" ]]; do
             sleep 5
             waited=$((waited + 5))
         done
-        if validator_is_active; then
+        if validator_is_active && [[ "$waited" -ge "$stop_timeout" ]]; then
             kill "${stop_pid}" 2>/dev/null || true
             wait "${stop_pid}" 2>/dev/null || true
             echo "ERROR: ${VALIDATOR_SERVICE} still active after ${stop_timeout}s (agave-validator exit often hangs after cluster halt)" >&2
             echo "Retry with: ${CLUSTER_HALT} stop-validator --force" >&2
             return 1
         fi
-        wait "${stop_pid}" 2>/dev/null || true
+        wait "${stop_pid}"
     fi
 
     if validator_is_active; then
@@ -313,7 +388,7 @@ Commands:
   schedule <UTC datetime>   Schedule execute via at (e.g. '2026-06-15 10:00:00')
   cancel                    Remove pending scheduled jobs
   status                    Show stamp file and scheduled jobs
-  preflight                 Verify required binaries and PATH bootstrap
+  preflight                 Check binaries, PATH and sudo policy for each action
   reset                     Remove stamp; re-enable HA unit unless a cluster restart is in progress
   stop-validator [--force]  Stop validator after cluster halt (graceful, or --force)
   find-fork-slot            Highest optimistic slot from local blockstore
@@ -342,7 +417,7 @@ main() {
             cmd_preflight
             ;;
         reset)
-            cmd_reset
+            cmd_reset "$@"
             ;;
         stop-validator)
             cmd_stop_validator "${1:-}"
