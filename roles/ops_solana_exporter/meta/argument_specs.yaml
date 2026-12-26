@@ -20,7 +20,11 @@ argument_specs:
         default: http://127.0.0.1:8899
         description:
           - RPC URL the exporter queries. The default is the node on the same host.
-          - The URL becomes a command line argument of the exporter, which every user on the host can read. The exporter has no other way to take it.
+          - Enable O(ops_solana_exporter_rpc_url_file) for URLs with credentials.
+      ops_solana_exporter_rpc_url_file:
+        type: bool
+        default: false
+        description: Read the URL from a private file. Requires an image with C(-rpc-url-file) support.
       ops_solana_exporter_listen_address:
         type: str
         default: 127.0.0.1

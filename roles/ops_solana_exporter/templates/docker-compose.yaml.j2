@@ -8,9 +8,21 @@ services:
 {% if _account.get(ops_solana_exporter_user) %}
     user: "{{ _account[ops_solana_exporter_user][1] }}:{{ _account[ops_solana_exporter_user][2] }}"
 {% endif %}
+{% if ops_solana_exporter_rpc_url_file %}
+    volumes:
+      - ./rpc-url:/run/rpc-url:ro
+    # Atomic replacement leaves the old inode mounted until Compose recreates the container.
+    labels:
+      rpc-file-id: "{{ _ops_solana_exporter_rpc_file.stat.inode | default(0) }}-{{ _ops_solana_exporter_rpc_file.stat.mtime | default(0) }}"
+{% endif %}
     command:
+{% if ops_solana_exporter_rpc_url_file %}
+      - -rpc-url-file
+      - /run/rpc-url
+{% else %}
       - -rpc-url
       - "{{ ops_solana_exporter_rpc_url }}"
+{% endif %}
       - -listen-address
       - "{{ ops_solana_exporter_listen_address }}:{{ ops_solana_exporter_listen_port }}"
 {% if ops_solana_exporter_light_mode %}

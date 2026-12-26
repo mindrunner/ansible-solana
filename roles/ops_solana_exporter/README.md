@@ -12,7 +12,8 @@ Runs on Ubuntu 24.04 and 26.04, on Debian 13 and on Arch Linux. The host needs D
 
 Nothing has to be set to monitor the local node.
 
-- `ops_solana_exporter_rpc_url`: the RPC endpoint. It ends up on the command line of the exporter, where every user on the host can read it. Mind that if your endpoint has a token in its URL.
+- `ops_solana_exporter_rpc_url`: the RPC endpoint. By default anyone on the host can read it on the command line.
+- `ops_solana_exporter_rpc_url_file`: set this to `true` for URLs with credentials. Choose an image that supports `-rpc-url-file` first. The default v3.2.0 image lacks this flag. The role mounts a private file read-only and recreates the container when the file changes. Use a single `$` for a literal dollar sign in file mode. Compose needs `$$` in argument mode.
 - `ops_solana_exporter_active_identities`: the identity keys with which this node counts as active.
 - `ops_solana_exporter_light_mode`, `ops_solana_exporter_nodekeys`, `ops_solana_exporter_votekeys`: switch light mode off and name validators to track them.
 - `ops_solana_exporter_instance`: a second instance on the same host needs its own name and port.
