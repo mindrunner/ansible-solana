@@ -1,3 +1,4 @@
 #!/bin/bash
 # Managed by Ansible, do not edit.
-sudo systemctl stop firedancer
+echo "Do not stop Firedancer directly. Reboot the passive host with the reboot playbook." >&2
+exit 1
