@@ -19,6 +19,12 @@ _app_validator_ha_manager_rpc_urls: >-
 _app_validator_ha_manager_rpc_url_files: >-
   {{ range(_app_validator_ha_manager_rpc_urls | length)
      | map('regex_replace', '^', app_validator_ha_manager_config_dir ~ '/cluster-rpc-url-') | list }}
+# The entries that go into the configuration as they are, and the URLs that go
+# to a file, each with its path.
+_app_validator_ha_manager_rpc_plain: "^(file://|{{ app_validator_ha_manager_rpc_url | regex_escape }}$)"
+_app_validator_ha_manager_rpc_url_writes: >-
+  {{ _app_validator_ha_manager_rpc_urls | zip(_app_validator_ha_manager_rpc_url_files)
+     | rejectattr(0, 'match', _app_validator_ha_manager_rpc_plain) | list }}
 _app_validator_ha_failover_config: "{{ app_validator_ha_failover_config_dir }}/solana-validator-failover.yaml"
 
 _app_validator_ha_releases:

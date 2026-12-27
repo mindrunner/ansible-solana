@@ -33,22 +33,21 @@
     group: "{{ app_validator_ha_group }}"
     mode: "0755"
 
-# The URLs usually carry an API key. A file:// entry names a file already.
+# The URLs usually carry an API key. A file:// entry names a file already. The
+# RPC of the node itself has no key and stays in the configuration: the HA
+# manager hides the errors of every URL it reads from a file, and the reason
+# why the node is unhealthy would be missing in the journal.
 - name: Write the RPC endpoints of the HA manager
   ansible.builtin.copy:
-    content: "{{ _app_validator_ha_manager_rpc_urls[index] }}\n"
-    dest: "{{ item }}"
+    content: "{{ item[0] }}\n"
+    dest: "{{ item[1] }}"
     owner: "{{ app_validator_ha_user }}"
     group: "{{ app_validator_ha_group }}"
     mode: "0600"
-  loop: "{{ _app_validator_ha_manager_rpc_url_files }}"
-  loop_control:
-    index_var: index
+  loop: "{{ _app_validator_ha_manager_rpc_url_writes }}"
   no_log: true
   diff: false
-  when:
-    - _app_validator_ha_manager_peers | length > 0
-    - _app_validator_ha_manager_rpc_urls[index] is not match('file://')
+  when: _app_validator_ha_manager_peers | length > 0
   notify: Restart the validator HA manager
 
 - name: Write the configuration of the HA manager
@@ -91,7 +90,7 @@
     state: absent
   loop: >-
     {{ _app_validator_ha_manager_rpc_url_found.files | default([]) | map(attribute='path')
-       | reject('in', _app_validator_ha_manager_rpc_url_files) | list }}
+       | reject('in', _app_validator_ha_manager_rpc_url_writes | map('last')) | list }}
   when: _app_validator_ha_manager_peers | length > 0
 
 # After an executed cluster halt and during a cluster restart the HA manager

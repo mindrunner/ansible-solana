@@ -95,6 +95,20 @@ def test_file_entry_is_kept(tmp_path):
     assert not (config_dir / "cluster-rpc-url-0").exists()
 
 
+def test_rpc_of_the_node_stays_in_the_configuration(tmp_path):
+    config_dir, _ = run(tmp_path, [URLS[0], "http://localhost:8899"])
+    entries = yaml.safe_load((config_dir / "solana-validator-ha-config.yaml").read_text())["cluster"]["rpc_urls"]
+    assert entries == [f"file://{config_dir}/cluster-rpc-url-0", "http://localhost:8899"]
+    assert not (config_dir / "cluster-rpc-url-1").exists()
+
+
+@pytest.mark.parametrize("entry", ["http://localhost:8899", "file:///run/secrets/rpc_url"])
+def test_replaced_url_leaves_no_file(tmp_path, entry):
+    run(tmp_path, URLS)
+    config_dir, _ = run(tmp_path, [URLS[0], entry])
+    assert [p.name for p in config_dir.glob("cluster-rpc-url-*")] == ["cluster-rpc-url-0"]
+
+
 def test_changed_url_restarts_the_manager():
     task = named("Write the RPC endpoints of the HA manager")
     assert task["notify"] == "Restart the validator HA manager"

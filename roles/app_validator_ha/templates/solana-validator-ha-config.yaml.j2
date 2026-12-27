@@ -24,7 +24,7 @@ cluster:
   name: {{ app_validator_ha_cluster }}
   rpc_urls:
 {% for url in _app_validator_ha_manager_rpc_urls %}
-    - {{ url if url is match('file://') else 'file://' ~ _app_validator_ha_manager_rpc_url_files[loop.index0] }}
+    - {{ url if url is match(_app_validator_ha_manager_rpc_plain) else 'file://' ~ _app_validator_ha_manager_rpc_url_files[loop.index0] }}
 {% endfor %}
 
 failover:
