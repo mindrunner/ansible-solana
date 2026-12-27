@@ -34,3 +34,9 @@
   ansible.builtin.file:
     path: "/home/{{ firedancer_dist_user }}/.config/firedancer"
     state: absent
+
+- name: Remove the protected Firedancer installation
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop: [/etc/firedancer/config.toml, /usr/local/libexec/firedancer]
