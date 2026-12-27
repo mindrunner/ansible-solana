@@ -31,7 +31,7 @@ app_validator_ha_manage_authorized_voters: true
 app_validator_ha_manage_vote_history: true
 
 app_validator_ha_manager_enabled: true
-app_validator_ha_manager_service_enabled: true
+app_validator_ha_manager_service_enabled: "{{ solana_ha_manager_service_enabled | default(true) }}"
 app_validator_ha_manager_service_state: "{{ 'started' if app_validator_ha_manager_service_enabled | bool else 'stopped' }}"
 app_validator_ha_manager_unreachable_peer_enabled: false
 app_validator_ha_manager_version: "0.1.32"

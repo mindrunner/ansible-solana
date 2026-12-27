@@ -1,4 +1,13 @@
 ---
+- name: Check the service account and client before writing sudoers
+  ansible.builtin.assert:
+    that:
+      - solana_common_user is match('^[a-z_][a-z0-9_-]*\\Z')
+      - solana_common_user not in ['root', 'ops', ansible_user | default('')]
+      - solana_common_client in ['agave', 'firedancer']
+      - solana_common_unit is match('^[a-zA-Z0-9_][a-zA-Z0-9_.@-]{0,246}\\.service\\Z')
+    quiet: true
+
 - name: Create the account
   ansible.builtin.user:
     name: "{{ solana_common_user }}"
@@ -7,6 +16,9 @@
     groups: systemd-journal
     append: true
   register: _solana_common_account
+
+- name: Restrict the node account to the commands its tools use
+  ansible.builtin.import_tasks: sudo.yaml
 
 - name: Remember the home directory
   ansible.builtin.set_fact:

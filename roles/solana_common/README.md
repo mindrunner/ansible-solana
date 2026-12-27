@@ -10,6 +10,16 @@ Runs on Ubuntu 24.04 and 26.04, Debian 13 or Arch Linux. Mount your data disks f
 
 The kernel caps the number of open files of a process at `fs.nr_open`. On Ubuntu 24.04 that is 1048576, below the limit this role sets, and a limit above the cap is not applied at all. Raise `fs.nr_open` to at least the limit, for example with `mindrunner.linux.sys_sysctl`. Ubuntu 26.04 needs nothing.
 
+## Sudo permissions
+
+Install sudo with visudo and the standard sudoers.d include before running the role. Use a dedicated local account. The role removes it from the sudo, wheel and admin groups. An admin primary group stops the run.
+
+The rule in `/etc/sudoers.d/99-solana-node` denies earlier broad grants, including those from groups an older process still holds. Check for later overrides during rollout. Both clients can show UFW status. Each rule fixes the path and arguments. Agave can start, stop and restart its unit. Firedancer can run the monitor with the system configuration. Validators can also stop or kill the client and manage the HA unit during a halt. A cluster restart excludes enabling HA.
+
+If you use a custom validator unit, set `solana_unit` so HA can stop or kill that service. The Agave operator scripts still use `agave.service`. To keep the manager disabled, set `solana_ha_manager_service_enabled: false`. Replace any `app_validator_ha_manager_service_enabled` override with this setting so the sudo policy follows it.
+
+Run `solana_common` before the HA preflight whenever you change those settings, `solana_client`, `solana_validator_mode` or `solana_cluster_restart`. Apply the matching operator scripts and HA changes in the same deployment.
+
 ## Variables
 
 Nothing has to be set.

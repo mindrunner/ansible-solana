@@ -1,0 +1,45 @@
+---
+# A new account doesn't exist yet in check mode. Query by name so we
+# see the current group database even if a process has older credentials.
+- name: Read the node account's groups
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/id
+      - -Gn
+      - "{{ solana_common_user }}"
+  register: _solana_common_groups
+  check_mode: false
+  changed_when: false
+  when: not ansible_check_mode or _solana_common_account.uid is defined
+
+- name: Reject an admin primary group before changing privileges
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/id
+      - -gn
+      - "{{ solana_common_user }}"
+  register: _solana_common_primary
+  check_mode: false
+  changed_when: false
+  failed_when: _solana_common_primary.rc != 0 or _solana_common_primary.stdout in ['sudo', 'wheel', 'admin']
+  when: _solana_common_groups is not skipped
+
+- name: Install the node account's sudo policy before removing admin groups
+  ansible.builtin.template:
+    src: sudoers.j2
+    dest: /etc/sudoers.d/99-solana-node
+    owner: root
+    group: root
+    mode: "0440"
+    validate: visudo -cf %s
+
+- name: Remove only admin groups from the node account
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/gpasswd
+      - -d
+      - "{{ solana_common_user }}"
+      - "{{ item }}"
+  loop: "{{ ['sudo', 'wheel', 'admin'] | select('in', (_solana_common_groups.stdout | default('')).split()) | list }}"
+  register: _solana_common_removal
+  changed_when: _solana_common_removal.rc == 0
