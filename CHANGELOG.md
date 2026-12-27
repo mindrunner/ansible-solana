@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.13.2 (2026-12-27)
+
+- `app_validator_ha` leaves `app_validator_ha_manager_rpc_url` in the configuration of the HA manager when it is also a cluster RPC endpoint. 0.13.1 moved it to a file like the others. solana-validator-ha shortens the errors of every URL it reads from a file to `RPC failure`, so the journal no longer said why the node was unhealthy.
+
 ## 0.13.1 (2026-12-27)
 
 - `app_validator_ha` keeps the cluster RPC URLs of the HA manager out of the journal. solana-validator-ha logs the URLs of its configuration at every start, including the API keys in them. The role now writes each URL to its own file with mode `0600` in `app_validator_ha_manager_config_dir`, and the configuration lists them as `file://` entries, of which only the path is logged. This needs solana-validator-ha 0.1.28 or later, and the role stops with an older `app_validator_ha_manager_version`. The first run restarts the HA manager.
