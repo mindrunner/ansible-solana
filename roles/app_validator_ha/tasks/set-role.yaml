@@ -1,4 +1,10 @@
 ---
+# Ansible needs setfacl to share a module between two unprivileged users.
+- name: Install acl before checking permissions as the validator account
+  ansible.builtin.package:
+    name: acl
+    state: present
+
 - name: Create the directory of the scripts
   ansible.builtin.file:
     path: "{{ app_validator_ha_bin_dir }}"
@@ -14,3 +20,21 @@
     owner: "{{ app_validator_ha_user }}"
     group: "{{ app_validator_ha_group }}"
     mode: "0755"
+
+# Cluster halt checks this operation in its own preflight, including when
+# called directly with tasks_from. A check-mode account may not exist yet.
+- name: Check permission to stop the validator after a failed demotion
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/sudo
+      - -n
+      - -l
+      - /usr/bin/systemctl
+      - stop
+      - "{{ app_validator_ha_unit }}"
+  become: true
+  become_user: "{{ app_validator_ha_user }}"
+  changed_when: false
+  when:
+    - not ansible_check_mode
+    - not app_validator_ha_cluster_halt_enabled | bool
