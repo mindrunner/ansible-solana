@@ -1,0 +1,14 @@
+---
+# The dependencies in galaxy.yml and their own dependencies, from GitHub at a
+# fixed tag, so the checks run while galaxy.ansible.com is down. Install with
+# --no-deps, or ansible-galaxy asks Galaxy for the dependencies.
+collections:
+  - name: git+https://github.com/ansible-collections/community.docker.git
+    type: git
+    version: 5.4.2
+  - name: git+https://github.com/ansible-collections/community.general.git
+    type: git
+    version: 14.1.0
+  - name: git+https://github.com/ansible-collections/community.library_inventory_filtering.git
+    type: git
+    version: 1.1.5
