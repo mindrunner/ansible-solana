@@ -204,7 +204,7 @@ argument_specs:
       app_validator_ha_manager_version:
         type: str
         default: "0.1.32"
-        description: Release of solana-validator-ha, without the leading C(v).
+        description: Release of solana-validator-ha, without the leading C(v). The role needs 0.1.28 or later.
       app_validator_ha_manager_download_url:
         type: str
         default: >-
@@ -231,6 +231,8 @@ argument_specs:
         description:
           - RPC endpoints from which the HA manager reads the gossip state of the cluster. Several endpoints cover the outage of one.
           - Empty means O(app_validator_ha_rpc_url) alone.
+          - The role writes each URL to a file with mode 0600, and the configuration of the HA manager names the files. This
+            keeps the URLs and their API keys out of the journal. A V(file://) entry goes into the configuration as it is.
       app_validator_ha_manager_prometheus_port:
         type: int
         default: 9099

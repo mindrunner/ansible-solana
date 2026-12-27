@@ -1,5 +1,4 @@
 # Managed by Ansible, do not edit.
-{% set cluster_rpc_urls = app_validator_ha_manager_cluster_rpc_urls if (app_validator_ha_manager_cluster_rpc_urls | length > 0) else [app_validator_ha_rpc_url] %}
 log:
   level: {{ app_validator_ha_manager_log_level }}
   format: {{ app_validator_ha_manager_log_format }}
@@ -24,8 +23,8 @@ prometheus:
 cluster:
   name: {{ app_validator_ha_cluster }}
   rpc_urls:
-{% for url in cluster_rpc_urls %}
-    - {{ url }}
+{% for url in _app_validator_ha_manager_rpc_urls %}
+    - {{ url if url is match('file://') else 'file://' ~ _app_validator_ha_manager_rpc_url_files[loop.index0] }}
 {% endfor %}
 
 failover:

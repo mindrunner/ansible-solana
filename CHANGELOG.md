@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.13.1 (2026-12-27)
+
+- `app_validator_ha` keeps the cluster RPC URLs of the HA manager out of the journal. solana-validator-ha logs the URLs of its configuration at every start, including the API keys in them. The role now writes each URL to its own file with mode `0600` in `app_validator_ha_manager_config_dir`, and the configuration lists them as `file://` entries, of which only the path is logged. This needs solana-validator-ha 0.1.28 or later, and the role stops with an older `app_validator_ha_manager_version`. The first run restarts the HA manager.
+
 ## 0.13.0 (2026-12-26)
 
 - Set `ops_solana_exporter_rpc_url_file` to `true` with an image that supports `-rpc-url-file`. Compose recreates the container when Ansible replaces the file. The default still uses `-rpc-url`.
