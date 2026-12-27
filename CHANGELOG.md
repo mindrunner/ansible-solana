@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.14.0 (2026-12-27)
+
+- `solana_common` removes the node account from admin groups and installs sudo rules for specific commands. Install sudo and visudo first. The node account must differ from `root`, `ops` and the Ansible login. Deploy the operator scripts and HA changes together with this role.
+- `firedancer_dist` now needs `firedancer_dist_cpu_arch` and `firedancer_dist_download_url`. Root owns the binary and scripts in `/usr/local/libexec/firedancer/` and the configuration in `/etc/firedancer/config.toml`. The node account restores vote history. Use the reboot playbook on a passive validator for starts and restarts.
+- If `set-identity` fails while switching to the passive identity, `ha-set-role.sh` tries to stop the validator and reports failure. Earlier errors, such as a failure to read the passive identity, can abort the switch before this safeguard runs.
+- Only `cluster-halt.sh execute` writes a pending halt stamp. It marks the halt complete once both HA shutdown and the switch to passive succeed. A normal failover writes no halt stamp.
+- While a halt stamp exists or `solana_cluster_restart` is true, the role skips starting and restarting the HA manager. Setting the restart flag alone leaves a running manager up.
+
+Move HA overrides to the [shared variables](docs/shared-variables.md) so the sudo rules match the HA configuration. Setting the restart flag only on the HA role can leave the node account able to enable the manager during a cluster restart.
+
+| Replace this HA override | Use this shared variable |
+| --- | --- |
+| `app_validator_ha_unit` | `solana_unit` |
+| `app_validator_ha_manager_service_enabled` | `solana_ha_manager_service_enabled` |
+| `app_validator_ha_cluster_restart` | `solana_cluster_restart` |
+
 ## 0.13.2 (2026-12-27)
 
 - `app_validator_ha` leaves `app_validator_ha_manager_rpc_url` in the configuration of the HA manager when it is also a cluster RPC endpoint. 0.13.1 moved it to a file like the others. solana-validator-ha shortens the errors of every URL it reads from a file to `RPC failure`, so the journal no longer said why the node was unhealthy.
