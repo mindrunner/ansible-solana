@@ -11,6 +11,14 @@ _app_validator_ha_set_role_script: "{{ app_validator_ha_bin_dir }}/ha-set-role.s
 _app_validator_ha_cluster_halt_script: "{{ app_validator_ha_bin_dir }}/cluster-halt.sh"
 _app_validator_ha_manager_unit: solana-validator-ha.service
 _app_validator_ha_manager_config: "{{ app_validator_ha_manager_config_dir }}/solana-validator-ha-config.yaml"
+# One file per endpoint. The HA manager logs the URLs of its configuration at
+# every start, and for a file:// entry it logs only the path.
+_app_validator_ha_manager_rpc_urls: >-
+  {{ app_validator_ha_manager_cluster_rpc_urls
+     if app_validator_ha_manager_cluster_rpc_urls | length > 0 else [app_validator_ha_rpc_url] }}
+_app_validator_ha_manager_rpc_url_files: >-
+  {{ range(_app_validator_ha_manager_rpc_urls | length)
+     | map('regex_replace', '^', app_validator_ha_manager_config_dir ~ '/cluster-rpc-url-') | list }}
 _app_validator_ha_failover_config: "{{ app_validator_ha_failover_config_dir }}/solana-validator-failover.yaml"
 
 _app_validator_ha_releases:

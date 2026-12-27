@@ -56,6 +56,13 @@
   no_log: true
   when: app_validator_ha_manager_enabled | bool
 
+- name: Check that the HA manager can read its RPC endpoints from files
+  ansible.builtin.assert:
+    that: app_validator_ha_manager_version is version('0.1.28', '>=')
+    fail_msg: Set app_validator_ha_manager_version to 0.1.28 or later. Older releases cannot read file:// entries.
+    quiet: true
+  when: app_validator_ha_manager_enabled | bool
+
 - name: Check that the peers have an address in the inventory
   ansible.builtin.assert:
     that: item in hostvars and hostvars[item]['ansible_host'] is defined

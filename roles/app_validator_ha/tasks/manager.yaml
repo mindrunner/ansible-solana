@@ -33,7 +33,24 @@
     group: "{{ app_validator_ha_group }}"
     mode: "0755"
 
-# The RPC URLs in this file usually carry an API key, so it has mode 0600.
+# The URLs usually carry an API key. A file:// entry names a file already.
+- name: Write the RPC endpoints of the HA manager
+  ansible.builtin.copy:
+    content: "{{ _app_validator_ha_manager_rpc_urls[index] }}\n"
+    dest: "{{ item }}"
+    owner: "{{ app_validator_ha_user }}"
+    group: "{{ app_validator_ha_group }}"
+    mode: "0600"
+  loop: "{{ _app_validator_ha_manager_rpc_url_files }}"
+  loop_control:
+    index_var: index
+  no_log: true
+  diff: false
+  when:
+    - _app_validator_ha_manager_peers | length > 0
+    - _app_validator_ha_manager_rpc_urls[index] is not match('file://')
+  notify: Restart the validator HA manager
+
 - name: Write the configuration of the HA manager
   ansible.builtin.template:
     src: solana-validator-ha-config.yaml.j2
@@ -42,6 +59,7 @@
     group: "{{ app_validator_ha_group }}"
     mode: "0600"
   no_log: true
+  diff: false
   when: _app_validator_ha_manager_peers | length > 0
   notify: Restart the validator HA manager
 
@@ -57,6 +75,24 @@
 
 - name: Reload systemd and restart the HA manager after a change
   ansible.builtin.meta: flush_handlers
+
+# Without peers the configuration is not rewritten and may still name them.
+- name: Look for the files of all RPC endpoints
+  ansible.builtin.find:
+    paths: "{{ app_validator_ha_manager_config_dir }}"
+    patterns: '^cluster-rpc-url-[0-9]+$'
+    use_regex: true
+  register: _app_validator_ha_manager_rpc_url_found
+  when: _app_validator_ha_manager_peers | length > 0
+
+- name: Remove the files of dropped RPC endpoints
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop: >-
+    {{ _app_validator_ha_manager_rpc_url_found.files | default([]) | map(attribute='path')
+       | reject('in', _app_validator_ha_manager_rpc_url_files) | list }}
+  when: _app_validator_ha_manager_peers | length > 0
 
 # After an executed cluster halt and during a cluster restart the HA manager
 # has to stay down, or it would promote this node. In check mode the unit of
