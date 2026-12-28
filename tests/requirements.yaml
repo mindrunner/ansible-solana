@@ -1,14 +1,18 @@
 ---
 # The dependencies in galaxy.yml and their own dependencies, from GitHub at a
-# fixed tag, so the checks run while galaxy.ansible.com is down. Install with
+# fixed commit, so the checks run while galaxy.ansible.com is down. Install with
 # --no-deps, or ansible-galaxy asks Galaxy for the dependencies.
+# The third-party collections are pinned to the commit behind the tag in the
+# comment, because a tag can be moved to other code. For a bump take the commit
+# from `git ls-remote <url> 'refs/tags/<tag>' 'refs/tags/<tag>^{}'`: the line
+# ending in ^{} if there is one.
 collections:
   - name: git+https://github.com/ansible-collections/community.docker.git
     type: git
-    version: 5.4.2
+    version: ade613b433b4511d918141ad926b88b5c623a207 # 5.4.2
   - name: git+https://github.com/ansible-collections/community.general.git
     type: git
-    version: 14.1.0
+    version: cc761228a823927e5e9e85a6d8b0683aa0269ddd # 14.1.0
   - name: git+https://github.com/ansible-collections/community.library_inventory_filtering.git
     type: git
-    version: 1.1.5
+    version: 5f70dd8678885157cb186e8b64382a30cab3e12f # 1.1.5
