@@ -17,6 +17,15 @@
     fail_msg: Set solana_entrypoints and solana_genesis_config (or agave_dist_entrypoints and agave_dist_genesis_config).
     quiet: true
 
+- name: Check the transaction log limit
+  ansible.builtin.assert:
+    that:
+      - agave_dist_log_messages_bytes_limit is integer
+      - 0 < agave_dist_log_messages_bytes_limit <= 18446744073709551615
+    fail_msg: Set agave_dist_log_messages_bytes_limit to an unquoted positive 64-bit integer or leave it unset.
+    quiet: true
+  when: agave_dist_log_messages_bytes_limit is not none
+
 - name: Check the Yellowstone settings
   ansible.builtin.assert:
     that:

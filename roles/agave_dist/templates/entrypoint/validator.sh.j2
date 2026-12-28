@@ -50,6 +50,9 @@ exec agave-validator \
 {% endif %}
   --ledger {{ agave_dist_ledger_dir }} \
   --log {{ agave_dist_log_path | default('-') }} \
+{% if agave_dist_log_messages_bytes_limit is not none %}
+  --log-messages-bytes-limit {{ agave_dist_log_messages_bytes_limit | int }} \
+{% endif %}
 {% set producer_mode = agave_dist_producer_mode | default(false) | bool %}
 {% if agave_dist_validator_mode | default(false) or producer_mode %}
 {% set start_staked = agave_dist_start_with_staked_identity | default(false) | bool %}
