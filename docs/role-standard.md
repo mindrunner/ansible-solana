@@ -135,7 +135,7 @@ Every pull request runs `tests/check.sh` on the oldest and the newest supported 
 - `ansible-playbook --syntax-check` on a play that applies every role from that install,
 - the unit tests in `tests/unit`, for plugins and for templates that are worth a test, when there are any.
 
-The tool versions are pinned in `tests/requirements.txt`. The collections from `dependencies` in `galaxy.yml` come from GitHub, pinned in `tests/requirements.yaml`. `meta/runtime.yml` names the oldest ansible-core.
+The tool versions are pinned in `tests/requirements.txt`. The collections from `dependencies` in `galaxy.yml` come from GitHub, pinned to commits in `tests/requirements.yaml`. `meta/runtime.yml` names the oldest ansible-core.
 
 ## Releases
 
