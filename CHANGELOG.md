@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.15.0 (2026-12-28)
+
+- Set `agave_dist_log_messages_bytes_limit` to an unquoted positive integer to pass `--log-messages-bytes-limit` to Agave. The role omits the flag by default. It rejects zero because Agave 4.5.2 would return only the `Log truncated` marker. Restart Agave to apply the new limit. Stored logs and `simulateTransaction` keep their previous behavior.
+
 ## 0.14.0 (2026-12-27)
 
 - `solana_common` removes the node account from admin groups and installs sudo rules for specific commands. Install sudo and visudo first. The node account must differ from `root`, `ops` and the Ansible login. Deploy the operator scripts and HA changes together with this role.

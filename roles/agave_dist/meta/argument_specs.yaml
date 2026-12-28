@@ -187,6 +187,13 @@ argument_specs:
         type: str
         default: '-'
         description: C(--log). C(-) logs to the journal.
+      agave_dist_log_messages_bytes_limit:
+        type: int
+        default: null
+        description:
+          - Set C(--log-messages-bytes-limit) for each executed transaction. Use an unquoted positive integer or leave unset for Agave's default.
+          - Agave 4.5.2 truncates at 10000 bytes by default. A zero limit leaves only the C(Log truncated) marker, so the role rejects it.
+          - Restart Agave to apply the limit. It does not change stored logs or the limit for C(simulateTransaction).
       agave_dist_rust_log_level:
         type: str
         default: info
