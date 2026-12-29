@@ -352,6 +352,13 @@ argument_specs:
         type: int
         default: 8
         description: C(--num-workers) of the scheduler.
+      agave_dist_harmonic_jito_proxy_enabled:
+        type: bool
+        default: "{{ solana_harmonic_jito_proxy_enabled | default(true) }}"
+        description:
+          - Receives Jito packets and bundles from the block engine in the Harmonic scheduler.
+          - Off passes C(--jito-proxy false), which needs Salsa 4.5.2 or later. On leaves the flag out.
+          - The default is the shared variable C(solana_harmonic_jito_proxy_enabled), or true.
       agave_dist_harmonic_tip_flags_on_validator:
         type: bool
         default: "{{ agave_dist_version | length > 0 and agave_dist_version is version('4.4', '>=') }}"

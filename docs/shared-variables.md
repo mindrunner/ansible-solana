@@ -20,6 +20,7 @@ Some values are the same for every role on a host. They have collection-wide nam
 | `solana_get_snapshot_path` | path | `/usr/local/bin/get-snapshot` | `agave_dist`, `app_cm_rs`, `firedancer_dist` | Snapshot fetch command that `app_cm_rs` installs and the node units call. |
 | `solana_grpc_port` | int | `10000` | `agave_dist`, `firedancer_dist` | Port of the gRPC geyser endpoint on the host. |
 | `solana_ha_manager_service_enabled` | bool | `true` | `app_validator_ha`, `solana_common` | Enable the HA manager and let the validator account re-enable it after a halt outside a cluster restart. |
+| `solana_harmonic_jito_proxy_enabled` | bool | `true` | `agave_dist`, `firedancer_dist` | Jito packets and bundles from Harmonic's block engine. `false` needs Salsa 4.5.2 or Samba 26.11.5. |
 | `solana_harmonic_scheduler_strategy` | str | `fba` | `agave_dist`, `firedancer_dist` | Strategy of Harmonic's scheduler or block mode: `fifo`, `fba` or `mrev`. |
 | `solana_identity_keypair` | str | empty | `agave_dist`, `firedancer_dist` | Validator identity keypair (JSON), the one with stake, on a host without key service. |
 | `solana_identity_pubkey` | str | empty | `agave_dist`, `app_doublezero`, `app_jpool_bond`, `app_marinade_bond`, `app_thevault_payment`, `app_validator_ha`, `ops_sol_monitor`, `ops_sol_treasury` | Public key of the validator identity. |

@@ -133,6 +133,8 @@ firedancer_dist_bam_url: "{{ solana_bam_url | default('') }}"
 # Harmonic's block mode in [tiles.bundle], for builds that parse it.
 firedancer_dist_harmonic_bundle_enabled: false
 firedancer_dist_harmonic_scheduler_strategy: "{{ solana_harmonic_scheduler_strategy | default('fba') }}"
+# Jito packets and bundles from Harmonic's block engine. Off needs Samba 26.11.5 or later.
+firedancer_dist_harmonic_jito_proxy_enabled: "{{ solana_harmonic_jito_proxy_enabled | default(true) }}"
 
 # fd_grpc_geyser next to the validator, for builds that ship it.
 firedancer_dist_fd_grpc_enabled: false

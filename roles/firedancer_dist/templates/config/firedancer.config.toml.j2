@@ -210,6 +210,9 @@ telemetry = {{ firedancer_dist_telemetry | bool | lower }}
     commission_bps = {{ firedancer_dist_jito_commission_bps | default(0) }}
     harmonic_block_mode = true
     strategy = "{{ firedancer_dist_harmonic_scheduler_strategy | default('fba') }}"
+{% if not (firedancer_dist_harmonic_jito_proxy_enabled | bool) %}
+    jito_proxy = false
+{% endif %}
 {% elif firedancer_dist_jito_config | length > 0 and firedancer_dist_block_engine_url | length > 0 %}
 [tiles.bundle]
     enabled = true

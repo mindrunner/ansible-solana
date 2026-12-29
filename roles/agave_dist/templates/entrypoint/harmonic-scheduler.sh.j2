@@ -15,5 +15,8 @@ exec harmonic-scheduler \
   --merkle-root-upload-authority {{ agave_dist_jito_config.merkle_root_upload_authority }} \
   --commission-bps {{ agave_dist_jito_commission_bps | default(0) }} \
 {% endif %}
+{% if not (agave_dist_harmonic_jito_proxy_enabled | bool) %}
+  --jito-proxy false \
+{% endif %}
   --strategy {{ agave_dist_harmonic_scheduler_strategy | default('fba') }} \
   --num-workers {{ agave_dist_harmonic_scheduler_num_workers | default(8) }}

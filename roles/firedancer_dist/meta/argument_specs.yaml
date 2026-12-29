@@ -450,6 +450,13 @@ argument_specs:
         description:
           - tiles.bundle.strategy of the Harmonic block mode.
           - The default is the shared variable C(solana_harmonic_scheduler_strategy), or C(fba).
+      firedancer_dist_harmonic_jito_proxy_enabled:
+        type: bool
+        default: "{{ solana_harmonic_jito_proxy_enabled | default(true) }}"
+        description:
+          - Receives Jito packets and bundles from the block engine in the Harmonic block mode.
+          - Off renders C(tiles.bundle.jito_proxy = false), which needs Samba 26.11.5 or later. On leaves the key out.
+          - The default is the shared variable C(solana_harmonic_jito_proxy_enabled), or true.
       firedancer_dist_fd_grpc_enabled:
         type: bool
         default: false
