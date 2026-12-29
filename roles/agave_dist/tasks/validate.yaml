@@ -101,6 +101,19 @@
     quiet: true
   when: agave_dist_harmonic_scheduler_enabled | bool
 
+# An older scheduler rejects the flag and never starts.
+- name: Check that the scheduler knows the Jito proxy switch
+  ansible.builtin.assert:
+    that:
+      - agave_dist_version is version('4.5.2', '>=')
+    fail_msg: >-
+      agave_dist_harmonic_jito_proxy_enabled false needs Salsa 4.5.2 or later.
+      Remove it or solana_harmonic_jito_proxy_enabled to run {{ agave_dist_version }}.
+    quiet: true
+  when:
+    - agave_dist_harmonic_scheduler_enabled | bool
+    - not (agave_dist_harmonic_jito_proxy_enabled | bool)
+
 - name: Check the dynamic port range
   ansible.builtin.assert:
     that:

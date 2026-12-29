@@ -50,6 +50,20 @@
     - firedancer_dist_harmonic_bundle_enabled | bool
     - firedancer_dist_validator_mode | bool
 
+# An older build rejects the key and never starts. Names without a version are not checked.
+- name: Check that the build knows the Jito proxy switch
+  ansible.builtin.assert:
+    that:
+      - firedancer_dist_version | regex_search('\d+\.\d+\.\d+') | default('26.11.5', true) is version('26.11.5', '>=')
+    fail_msg: >-
+      firedancer_dist_harmonic_jito_proxy_enabled false needs Samba 26.11.5 or later.
+      Remove it or solana_harmonic_jito_proxy_enabled to run {{ firedancer_dist_version }}.
+    quiet: true
+  when:
+    - firedancer_dist_harmonic_bundle_enabled | bool
+    - firedancer_dist_validator_mode | bool
+    - not (firedancer_dist_harmonic_jito_proxy_enabled | bool)
+
 - name: Check the XDP network interface
   ansible.builtin.assert:
     that:

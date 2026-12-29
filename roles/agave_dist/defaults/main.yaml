@@ -92,6 +92,8 @@ agave_dist_shred_receiver_addresses: "{{ solana_shred_receiver_addresses | defau
 agave_dist_harmonic_scheduler_enabled: false
 agave_dist_harmonic_scheduler_strategy: "{{ solana_harmonic_scheduler_strategy | default('fba') }}"
 agave_dist_harmonic_scheduler_num_workers: 8
+# Jito packets and bundles from Harmonic's block engine. Off needs Salsa 4.5.2 or later.
+agave_dist_harmonic_jito_proxy_enabled: "{{ solana_harmonic_jito_proxy_enabled | default(true) }}"
 # From 4.4 the tip flags go to agave-validator instead of the scheduler.
 agave_dist_harmonic_tip_flags_on_validator: "{{ agave_dist_version | length > 0 and agave_dist_version is version('4.4', '>=') }}"
 

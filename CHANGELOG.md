@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.16.0 (2026-12-29)
+
+- Set `solana_harmonic_jito_proxy_enabled` to `false` to turn off Jito packets and bundles from Harmonic's block engine. `firedancer_dist` then renders `jito_proxy = false` in `[tiles.bundle]` and `agave_dist` passes `--jito-proxy false` to `harmonic-scheduler`. This needs Samba 26.11.5 or Salsa 4.5.2. Older builds refuse to start with it, so the roles stop before installation if the version is lower. By default nothing changes. Restart the client with its scheduler to apply it, or reboot the host if it runs Firedancer, while the validator is passive.
+
 ## 0.15.0 (2026-12-28)
 
 - Set `agave_dist_log_messages_bytes_limit` to an unquoted positive integer to pass `--log-messages-bytes-limit` to Agave. The role omits the flag by default. It rejects zero because Agave 4.5.2 would return only the `Log truncated` marker. Restart Agave to apply the new limit. Stored logs and `simulateTransaction` keep their previous behavior.
